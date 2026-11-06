@@ -1,0 +1,6 @@
+# One entry per asset ID or file. Nothing enters assets/ without an entry here; QA fails otherwise.
+# AV-01:
+#   source: MPFB2
+#   licence: CC0
+#   author: makehumancommunity
+#   date: 2026-11-07

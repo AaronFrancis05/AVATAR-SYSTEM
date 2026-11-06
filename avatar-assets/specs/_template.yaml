@@ -1,0 +1,31 @@
+id: AV-00
+type: avatar                 # avatar | scene
+name: Placeholder
+identity:
+  age_range: 30s
+  gender: woman
+  region: East African
+  build: average
+height_m: 1.68
+look:
+  skin_tone: medium-dark
+  hair_style: short
+  hair_colour: black
+  eye_colour: brown
+  outfit: smart casual
+budgets:
+  lod0_tris: 60000
+  lod1_tris: 25000
+  lod2_tris: 10000
+rig:
+  mpfb_rig: game_engine
+  vrm_humanoid: true
+face:
+  arkit_set: reduced         # reduced (5-day build) | full (all 52 ARKit shapes)
+  visemes15: true
+physics:
+  spring_chains: []
+  cloth_bake: []
+licence:
+  source: MPFB2
+  licence: CC0

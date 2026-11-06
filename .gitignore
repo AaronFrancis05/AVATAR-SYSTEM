@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+cdk.out/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.local
+.env.*.local
+*.blend1
+*.blend.*.bak
+avatar-assets/renders/
+.turbo/
+coverage/

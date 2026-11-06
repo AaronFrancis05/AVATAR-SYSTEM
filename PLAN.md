@@ -1,0 +1,61 @@
+# Plan
+
+Live progress for the build. The full agreed plan, with every change from the source documents, is in [docs/build-plan.md](docs/build-plan.md). Requirement status is in [docs/requirements-trace.md](docs/requirements-trace.md).
+
+**Now:** foundation. **Next gate:** P1.
+
+## Step 0: AWS setup
+
+- [x] `avatar-system` profile signed in and account checked
+- [x] Agent Toolkit skills listed, `aws-mcp` profile list updated
+- [x] AWS rules added to `CLAUDE.md`
+- [x] GPU path checked: `g6.xlarge` offered, dry run passes, quota 0
+- [x] Budget alarms at $25, $50, $75
+- [x] 8 vCPU G quota requested
+- [ ] Quota approved
+- [ ] Session restarted so `aws-mcp` connects
+
+## Foundation
+
+- [x] Repo folders, ADRs, feasibility template, records
+- [x] S1 conventions, S2 asset QA, S3 web export (tested on a cube, Blender 5.1.2 and 5.2.3)
+- [x] Local client for the Blender MCP add-on
+- [x] First local commit
+- [ ] Private GitHub repo and first push (waiting on Aaron)
+- [ ] CDK stack: S3, KMS, SQS, IAM role, GPU launch template, nightly stop
+
+## Prototype 1 (Days 1-2)
+
+- [ ] Choose Blender 5.2.3 or 5.1.2 for hands-on work (Aaron)
+- [ ] Install MPFB 2, face packs and the VRM add-on
+- [ ] Agent worker: voice conversation over LiveKit, latency per stage (needs keys)
+- [ ] Amara: A1 to A9
+- [ ] Scenes C1, C7, C8, C2; motion M1, M5
+- [ ] Web player (B4) and demo page
+- [ ] 2D lip-sync with Aaron's video (needs GPU, video, consent note)
+- [ ] **Gate P1:** 50 conversations, median reply under 1.5 s, 30 fps on a low-end phone, cost per minute
+
+## Prototype 2 (Days 3-4)
+
+- [ ] Supabase schema with row-level security, REST API, client tokens, webhooks
+- [ ] Luganda and Swahili voices, code-switching, captions, listening behaviour
+- [ ] Consent page, dashboard v0, playground, RAG and tools, metering
+- [ ] Daniel, SC-02, SC-03, M2, M4
+- [ ] Batch video with C2PA, cloth bake, spring bones, five gestures
+- [ ] SC-04, sign preview on sample data, widget, web SDK, LiveKit plugin, asset QA in CI
+- [ ] **Gate P2:** create persona, talk live, render a video, preview a sign clip
+
+## Production v1.0 (Day 5)
+
+- [ ] Moderation, AI disclosure, audit log, revocation, abuse form
+- [ ] Metering, free-tier limits, test-mode credits, usage page
+- [ ] Sign review console, asset library, operator screen, thumbnails, 2D-to-3D fallback
+- [ ] Public pages, status page, API docs, runbook, retention jobs, recording
+- [ ] Deploy to Vercel, Supabase, AWS and LiveKit
+- [ ] **Gate v1.0:** deployed, smoke tests pass, budget alarms confirmed
+
+## Waiting on Aaron
+
+- LiveKit URL, key and secret, and an Anthropic API key, in `.env.local`
+- Blender version choice
+- Session restart

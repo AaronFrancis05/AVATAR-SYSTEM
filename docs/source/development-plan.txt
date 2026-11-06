@@ -1,0 +1,1870 @@
+Development plan
+Avatar System -- Development Plan
+ Nov 6, 2026 @Aaron
+At a glance
+The avatar system is built in 5 days, in three releases. Prototype 1 (Days 1-2) is one avatar
+talking live in a browser. Prototype 2 (Days 3-4) is a working platform alpha. Production
+v1.0 (Day 5) is deployed and ready for the first pilot users. GPUs run on AWS, paid for with
+the account's free credits first.
+Five days is enough to build and deploy a working v1.0 with Claude Code writing most of
+the code. It is not enough for the parts that depend on other people or on legal processes:
+Deaf community review, native-speaker rating panels, motion capture, a penetration test
+and data-protection registration. Those are listed under "After Day 5" and must be done
+before you charge customers or create avatars of real people beyond your own team.
+The system has two avatar families, and Blender builds only one of them:
+Family How it is made Where it is used Blender's role
+Photoreal avatars
+(2D lip-sync, Neural models Tutors, interviewers, None for the face.
+premium diffusion) trained on real, faceless content that Blender supplies
+ consented video of must look like real backgrounds, lighting
+3D mesh avatars a person people references and test
+(rigged characters renders
+exported as GLB or Built in Blender The low-bandwidth
+VRM) with MPFB 2 and 3D mode, kiosks, sign Everything: body,
+ scripts that Claude language signers, face shapes, clothes,
+ writes through gesture previews, rig, motion, physics
+ Blender MCP scenes bakes, export
+That split matters for feasibility. Blender and Claude can produce good stylised or semi-
+realistic rigged characters, full scenes and motion libraries. They cannot produce a
+photoreal talking person indistinguishable from video; that still comes from the neural
+pipeline in the research document.
+What this plan adds to earlier work: a concrete build order, a Blender asset pipeline,
+avatar and scene specifications, a prompt library to feed Claude in VS Code, and
+wireframes for every screen. Requirement IDs (FR-, NFR-, UC-, FT-) refer to the
+requirements pack.
+ Page 1 of 26
+ Development plan
+Built on: Realistic AI Avatar Platform -- Research Document and
+ Avatar Platform -- Requirements and Design Pack
+System overview
+The live system is the same five-layer stack as in the requirements pack; the new piece is
+an offline Blender pipeline whose output lands in a versioned asset library that both
+engines read from.
+system overview 5 layers plus the offline Blender pipeline
+The highlighted boxes in the avatar core are the parts the Blender pipeline supplies: 3D
+mesh avatars and the rig and preview renders for sign motion. Scenes, motion clips and
+physics bakes from the same library are used by both engines. Nothing in the Blender
+pipeline runs during a customer session; it produces files that are reviewed, versioned
+and then deployed.
+ Page 2 of 26
+ Development plan
+Features
+Prototype 1 proves the live loop, Prototype 2 proves the platform, and Production v1.0
+makes it usable by pilot customers. The last column is work that continues after Day 5.
+Area Feature P1 (Days P2 (Days 3-4) v1.0 (Day After Day 5
+Live 1-2) 5)
+conversation WebRTC session with 
+ streaming ASR, LLM and basic 
+Render modes TTS blinks 
+ End-of-turn detection and tuning per
+Avatars interruption (barge-in) 
+ Live captions and final language
+Voices transcript 1 (Amara)
+ Listening behaviour (nods, 1 2 
+ blinks, gaze) 1
+ Vision input (camera, English 
+ screen) backgrounds
+ 2D lip-sync on a template + Luganda, 
+ video Swahili
+ 3D mesh avatar rendered 
+ on the user's device
+ (GLB/VRM) 
+ 3D Gaussian head from one
+ photo 
+ Automatic 2D 3D fallback
+ on weak networks 
+ Premium diffusion mode
+ Stock 3D mesh avatars built 
+ in Blender
+ Stock photoreal avatar 2 6+
+ (consenting team member)
+ Instant photo avatar 1 licensed actors
+ Video twin from 2-5 min of
+ consented video 
+ Outfit, background and 
+ framing options
+ Stock voices more outfits
+ Consented voice cloning 3 all 7, rated by
+ languages native panels
+ Page 3 of 26
+ Development plan
+Area Feature P1 (Days P2 (Days 3-4) v1.0 (Day After Day 5
+Brain 1-2) basic 5) test sets
+Batch video basic
+Sign language Code-switching (e.g. 
+ Luganda-English) per avatar
+ Bring-your-own LLM and hosted 1 demo bake 
+ hosted default with Deaf
+ partners
+ Knowledge base (RAG) and 
+ tool calls basic liveness and
+ face/voice match
+ Memory across sessions 
+ Pipecat
+ Script to video, 3 aspect 
+ ratios, captions 
+ LiveKit 
+ Physics-baked 3D scene for basic 
+ 3D-avatar videos LiveKit
+ Studio editor, templates, 
+ bulk jobs, dubbing
+ Blender preview of SMPL-X
+ sign motion for review
+ Deaf review console
+Trust and Reviewed UgSL and ASL basic
+safety clips from text
+ demo
+Developer Consent capture (video + page
+ spoken phrase) 
+Asset pipeline
+ Moderation, AI disclosure,
+ audit log
+ C2PA signing of exported
+ video
+ Revocation that disables
+ derived assets
+ REST API and OpenAPI
+ docs
+ Web SDK and one-line
+ embed widget
+ LiveKit and Pipecat plugins
+ Playground and dashboard
+ Mobile SDKs, MCP server
+ Scripted Blender asset
+ builds via Claude and
+ Blender MCP
+ Page 4 of 26
+ Development plan
+Area Feature P1 (Days P2 (Days 3-4) v1.0 (Day After Day 5
+Billing 1-2) 5)
+ Automated asset QA live payments,
+ (budgets, rig, naming, glTF mobile money
+ validation) 
+ Asset library screen with
+ versions and licences 
+ Usage metering 
+ Prepaid credits (payment
+ test mode), free tier
+P1, P2 = Prototypes 1 and 2. "basic" means working but simple, for example consent
+capture that records the video and phrase but leaves automated face and voice matching
+for later.
+Releases
+Prototype 2 is the riskiest release: in two days the platform, the second avatar and the
+asset pipeline all have to work together.
+release roadmap 5 days, 3 gates
+Each gate is a go/no-go check at the end of the day. If a gate fails, cut scope from the next
+release rather than slipping the date; the cuts are listed in the last row of the table.
+ Page 5 of 26
+ Development plan
+Question it Prototype 1 (Days 1-2) Prototype 2 (Days 3- Production v1.0 (Day
+answers 4) 5)
+ Can our stack hold a Is it deployed, stable
+Who uses it natural live Can a developer build and safe enough to
+Avatars conversation on a on it, in three show pilot customers?
+Scenes phone, on AWS credits? languages, with
+ consented avatars First pilot users (free,
+Motion The team and video? under a pilot
+Physics agreement)
+Interfaces Amara (Blender 3D); 1 The team and 1-2 Same, polished
+ photoreal (consenting friendly testers
+Gate team member) Same, lightmaps baked
+ SC-01 neutral studio + Daniel (Blender 3D) for web
+If the gate
+fails Idle loop, visemes, + SC-02 classroom, Same
+ blinks SC-03 interview room,
+ None (static outfit) SC-04 signing Spring bones tuned
+ backdrop
+ Demo web page Dashboard, review
+ + listening set, 5 console, asset library,
+ Median live reply under keyframed gestures usage page
+ 1.5 s (target 1.0 s later);
+ 3D avatar plays at 30 fps One cloth bake for a Deployed on AWS,
+ on a low-end phone; batch video; spring Vercel and Supabase;
+ cost per minute bones on hair smoke tests pass;
+ measured budget alarms on
+ Use hosted API, web SDK, widget,
+ ASR/TTS/LLM APIs LiveKit plugin, Ship to one pilot only;
+ instead of self-hosted dashboard v0, keep billing in test
+ models; drop 2D mode playground mode
+ and keep 3D
+ Every demo flow
+ works end to end:
+ create persona, talk
+ live, render a video,
+ preview a sign clip
+ Drop sign preview and
+ the second avatar;
+ keep batch video and
+ the widget
+ Page 6 of 26
+ Development plan
+Development steps
+The 5-day plan assumes 2-3 people working full days, with Claude Code writing most of
+the code and Blender scripts. It leans on hosted services wherever building our own
+would cost a day: Supabase for the database, auth and file storage, Vercel for the
+dashboard and widget, LiveKit for media, Sunbird AI's API for Ugandan languages, and
+AWS for GPUs.
+Track Person Covers
+ Person A
+T1 Real-time and AWS GPU workers, LiveKit, agent
+backend Person B (with Claude + worker, API, batch jobs
+ Blender MCP)
+T2 Avatars and Person C 3D avatars, scenes, motion, physics,
+Blender 2D lip-sync, asset QA
+T3 Product and Dashboard, playground, widget,
+web consent page, billing, docs
+Working alone, keep T1 and T2 and cut T3 to the demo page and API docs.
+Day 0: set up AWS before Day 1
+New AWS accounts start with a GPU vCPU quota of 0, and AWS sometimes refuses
+increases for new accounts, so ask for GPU access a day early.
+ 1. Create the account. New accounts get $100 in credits plus up to $100 more for trying
+ services. A Free plan account closes after 6 months or when credits run out unless
+ upgraded, and covers only a subset of services; choose the Paid plan if GPU instances
+ are not offered on the Free plan (credits still apply first).
+ 2. Request GPU quota. In Service Quotas EC2, request "Running On-Demand G and
+ VT instances" = 8 vCPUs (two g6.xlarge) and "All G and VT Spot Instance Requests" =
+ 8 vCPUs, in one region close to your users (for example eu-west-1). Give the use case
+ in the request.
+ 3. Set budget alarms in AWS Budgets at $50, $100 and $150, emailed to you.
+ 4. Fallback if the quota is not approved by Day 1: run models on a local NVIDIA GPU, or
+ use hosted APIs for speech recognition, LLM and TTS during the 5 days and move to
+ AWS GPUs later. The plan still works; only cost per minute is unmeasured.
+ 5. Apply for AWS Activate startup credits as the next source once the free credits run
+ low.
+ Page 7 of 26
+ Development plan
+AWS item Choice Approximate cost
+ $0.80/h on demand, about $0.60/h
+Live GPU g6.xlarge: 1 NVIDIA L4 (22 GiB), 4 spot (us-east-1)
+worker vCPUs, 16 GiB RAM about $0.60/h while running
+Batch render g6.xlarge on spot, started only for cents per GB
+worker jobs Enough for 5 days if instances stop
+ when idle
+Storage S3 for renders and exports
+What $200 About 250 g6.xlarge hours on
+buys demand
+Use an NVIDIA deep-learning AMI so drivers and CUDA are ready. Stop every GPU
+instance when the day ends; a forgotten instance costs about $20 a day.
+Prototype 1: Days 1-2
+Day 1
+ 1. Morning, T1. Launch a g6.xlarge; create the repo, a Supabase project and a LiveKit
+ project.
+ 2. Morning, T2. Install Blender 5.2 LTS, MPFB 2, the VRM add-on and Blender MCP on the
+ asset workstation; run prompts S1-S3.
+ 3. Afternoon, T1. Agent worker over LiveKit: streaming speech recognition (faster-
+ whisper on the L4) hosted LLM streaming English TTS. Voice-only conversation
+ working by evening.
+ 4. Afternoon, T2. Amara (AV-01): prompts A1-A5 (spec, MPFB body, materials, hair,
+ outfit).
+ 5. Evening, T1. Log latency per stage for 20 test conversations.
+Day 2
+ 1. Morning, T2. Amara's mouth and eyes: visemes and blinks (A7, using the essential
+ mouth and eye shapes; the full ARKit-52 set comes after Day 5), rig check (A8), LODs
+ and export (A9). Scene SC-01 (C1-C2) and idle loop (M1).
+ 2. Morning, T3. Web player with React Three Fiber: load Amara's GLB, drive visemes
+ from TTS timing, blink, play the idle loop (B4).
+ 3. Afternoon, T2. 2D lip-sync on the L4 with a 2-minute video of a consenting team
+ member.
+ 4. Afternoon, T1. Connect the player to the live session; test on a low-end Android
+ phone.
+ Page 8 of 26
+ Development plan
+ 5. End of Day 2: Gate P1. 50 test conversations, median reply time, phone fps, GPU cost
+ per minute.
+Prototype 2: Days 3-4
+Day 3
+ 1. T1. Supabase tables (organisations, users, avatars, voices, consents, personas,
+ sessions, videos, usage) with row-level security; REST API for personas, sessions and
+ videos; short-lived client tokens; webhooks.
+ 2. T1. Luganda and Swahili voices through Sunbird AI's API; basic Luganda-English code-
+ switching.
+ 3. T3. Consent capture page (video of the person reading a random phrase, stored
+ privately); dashboard v0 and playground on Vercel.
+ 4. T2. Daniel (AV-02) by re-running Amara's scripts with a new spec (A1-A9); scenes SC-
+ 02 and SC-03 (C3-C4); listening set (M2).
+Day 4
+ 1. T1. Batch video: script TTS render (2D lip-sync, or Blender render of a 3D avatar)
+ captions C2PA signing S3, on a spot instance.
+ 2. T2. One cloth bake for a 3D batch video (PH1-PH2); spring bones on hair (PH3); 5
+ keyframed gestures (M3).
+ 3. T2. Signing backdrop SC-04 (C5) and the sign preview pipeline on sample SMPL-X
+ data (M6).
+ 4. T3. Embed widget and web SDK; LiveKit Agents plugin.
+ 5. T2. Asset QA in CI with headless Blender (B2).
+ 6. End of Day 4: Gate P2. Run every demo flow end to end.
+Production v1.0: Day 5
+ 1. Morning, T1. Moderation of scripts and LLM output, AI disclosure label, audit log,
+ consent revocation that disables the avatar and deletes its files.
+ 2. Morning, T3. Usage metering, free-tier limits and prepaid credits in payment test
+ mode; usage page.
+ 3. Morning, T3. Basic sign review console and asset library screen.
+ 4. Afternoon, all. Deploy: dashboard and widget on Vercel, data on Supabase, GPU
+ workers on AWS (one warm worker, more on demand), LiveKit.
+ 5. Afternoon, all. Smoke tests, budget alarms checked, short runbook, API docs.
+ 6. End of Day 5: Gate v1.0. Demo to the first pilot user.
+ Page 9 of 26
+ Development plan
+After Day 5
+These cannot be squeezed into 5 days because they depend on other people or on
+processes with their own pace. Do them before charging customers or creating avatars of
+people outside your team:
+ Automated liveness and face and voice matching for consent; lawyer review of the
+ consent flow.
+ Uganda PDPO registration, data protection impact assessment, penetration test.
+ Native-speaker rating panels for every voice; the remaining four launch languages.
+ Full ARKit-52 face set; four more stock 3D avatars; licensed actors for photoreal stock
+ avatars.
+ Motion capture for natural gestures.
+ Deaf partner review of sign previews; reviewed UgSL and ASL clips.
+ Live payments, mobile money, Gaussian photo heads, video twins, Pipecat plugin.
+The Blender + Claude + MCP pipeline
+Claude never edits a released asset by hand: it writes a Python script into the repo, runs it
+in Blender through Blender MCP, and the script -- not the .blend -- is the source of truth.
+Any asset can then be rebuilt, reviewed in a pull request and regenerated when specs
+change.
+Blender asset pipeline 7 steps, 2 review loops
+The review on the right uses Blender MCP's viewport screenshot tool, so Claude can see
+what it built and fix it before you look. CI then rebuilds the asset from scratch in headless
+Blender ( blender --background --python ... ) and runs the QA checks in the
+Workflows section; only a green build is exported to the library.
+ Page 10 of 26
+ Development plan
+Tools on the asset workstation
+Tool Role Licence
+Blender 5.2 LTS GPL; supported until July
+ Modelling, rigging, animation, 2028
+MPFB 2 add-on simulation, rendering Add-on GPLv3; assets and
+ output CC0
+Blender MCP Human base meshes, rigs, skin, MIT
+ clothing library
+VRM add-on for Open source
+Blender Lets Claude run Python in Blender, --
+Claude Code in VS read the scene, take viewport
+Code screenshots, fetch Poly Haven Open source
+glTF validator, gltf- assets, and call Hyper3D Rodin or
+transform Hunyuan3D
+ Export VRM 1.0 with humanoid
+ mapping and spring bones
+ Writes scripts, drives Blender MCP,
+ edits the web player
+ Validate and compress exported
+ files (Draco or meshopt, KTX2)
+Repository layout # one entry per asset: source, licence,
+ avatar-assets/ # master .blend, textures, exports per LOD
+ assets/
+ LICENSES.yaml # one Blender action per clip
+ # SMPL-X .npz files from recordings
+ author, date
+ avatars/AV-01_Amara/ # units, naming, budgets, shared helpers
+ scenes/SC-01_studio/ # MPFB base -> outfit -> face shapes -> LODs
+ motion/master/
+ motion/sign/ # idle, listening, retarget, bake
+ scripts/blender/ # GLB + VRM + compression
+ lib/conventions.py # budgets, rig, shape keys, naming, licence
+ avatars/build_avatar.py
+ scenes/build_scene_*.py # one YAML spec per asset ID
+ motion/*.py
+ physics/bake_cloth.py
+ export/export_web.py
+ qa/check_asset.py
+ preview_sign_motion.py
+ specs/
+ Page 11 of 26
+ Development plan
+ prompts/ # the prompt library, versioned
+ renders/ # previews (git-ignored, kept in object
+storage)
+ web/player/ # three.js / React Three Fiber test player
+Operating rules
+ 1. Save first. Blender MCP's code tool can run any Python; save the .blend before every
+ run, and keep work in git.
+ 2. One MCP client at a time. Run Blender MCP from VS Code only, not from Claude
+ Desktop at the same time.
+ 3. Localhost only. The Blender socket has no authentication; never expose it to a
+ network.
+ 4. Specs drive scripts. Each asset has specs/<ID>.yaml (budgets, look, rig, licence);
+ prompts point Claude at the spec instead of retyping it.
+ 5. Licence before import. Nothing enters assets/ without a LICENSES.yaml entry; CI
+ fails otherwise.
+Avatars
+Every Blender-made avatar is built from one MPFB 2 base, shares one rig and one face-
+shape standard, and ships in three levels of detail, so any motion or lip-sync data drives
+any avatar.
+Avatar types
+Type Source Formats Body Used for
+Presenter coverage
+(3D mesh) MPFB 2 base, GLB (web), 3D live mode,
+ customised by VRM 1.0 (web, Full body, kiosk, 3D batch
+Signer (3D Claude scripts with spring framed to videos
+mesh) bones), .blend upper body
+ SMPL-X body (master)
+ (preview) MPFB Upper body, Sign previews and
+ presenter .blend, MP4 full hands, reviewed sign
+ retargeted renders face clips
+ (product)
+ Page 12 of 26
+ Development plan
+Type Source Formats Body Used for
+ coverage
+Photo head One consented Model-specific Head and Low-bandwidth
+(Gaussian) photo via a LAM- splat file shoulders live mode from a
+ style model customer's photo
+Photoreal Consented video Model weights + Head to waist 2D lip-sync and
+(video) of a real person template video diffusion modes
+Why MPFB 2 for the base: it generates characters with adjustable age, build, gender and
+ethnicity, rigs them automatically (including Rigify), exports glTF, and its bundled assets
+and generated content are CC0, so you own the result outright. The add-on itself is
+GPLv3, which matters only if you redistribute the add-on, not the characters.
+SMPL-X caution: the SMPL-X body is free for non-commercial research only. Use it for
+internal sign previews; ship sign clips on the MPFB presenter rig, or buy a commercial
+SMPL-X licence.
+Stock cast (2 by Day 5, 6 planned)
+ID Working Look Default voice Built
+ name
+AV- Amara Woman, 30s, East African, Luganda / Days 1-2 (Prototype
+01 smart casual English 1)
+ English / Swahili Day 3 (Prototype 2)
+AV- Daniel Man, 40s, East African,
+02 blazer English / French After Day 5
+AV- Nia Woman, 20s, West Spanish / After Day 5
+03 African, casual Portuguese
+ Arabic / French After Day 5
+AV- Sofia Woman, 30s, Latin
+04 American, business English / Swahili After Day 5 (signer,
+ healthcare)
+AV- Omar Man, 30s, North African,
+05 smart casual
+AV- Grace Woman, 50s, East African,
+06 professional
+Names are placeholders. Have native speakers and community reviewers check each
+avatar's look, outfit and name before release.
+ Page 13 of 26
+ Development plan
+Technical specification (every 3D mesh avatar)
+Item Specification
+Units and scale
+ 1 Blender unit = 1 m; height 1.55-1.90 m; feet at
+Triangles origin; facing -Y in Blender (becomes +Z forward in
+Textures glTF)
+Draw calls LOD0 60k (batch renders), LOD1 25k (desktop
+Skeleton web), LOD2 10k (phones)
+Face shapes PBR (base colour, normal, roughness/metal/AO
+Visemes packed); 2048 px LOD0, 1024 px LOD1, 512 px LOD2;
+ KTX2 for web
+Secondary motion
+Naming 6 materials per LOD (skin, eyes, teeth/tongue,
+ hair, top, bottom)
+File size
+Licence record MPFB game-engine-friendly rig, 70 bones;
+ humanoid bones mapped to VRM humanoid
+ names; 15 bones per hand for signing
+ All 52 ARKit blendshape names (eyeBlinkLeft ...
+ tongueOut) as shape keys
+ 15 Oculus-style visemes (sil, PP, FF, TH, DD, kk, CH,
+ SS, nn, RR, aa, E, ih, oh, ou) as shape keys, built as
+ mixes of the ARKit shapes
+ VRM spring-bone chains for hair and loose cloth
+ edges; baked cloth only in batch renders
+ AV-01_Amara_LOD1.glb ; objects Body , Eyes ,
+ Teeth , Hair , Top , Bottom ; bones and shape keys
+ never renamed after release
+ LOD2 GLB 4 MB with Draco or meshopt
+ compression; LOD1 12 MB
+ assets/LICENSES.yaml entry per asset: source,
+ licence, author, date
+The face-shape standard is the key decision: ARKit-52 plus visemes is what most audio-
+to-face and lip-sync models output, so the same runtime can drive Amara, a Gaussian
+head and future avatars from one signal.
+ Page 14 of 26
+ Development plan
+3D scenes
+Six scenes cover every launch use case, four of them built in the 5 days. Each is a separate
+.blend linked to avatars rather than copying them, and each exports two ways: a light GLB
+for live web use and a full scene for batch renders.
+ID Scene Use case Key contents Mood and light Built
+ Default for all Soft key 45 , fill, rim; Day 2
+SC-01 Neutral avatars; video Curved cyclorama 5600 K
+ studio thumbnails backdrop, soft floor Day 3
+ AI tutor shadow Warm daylight, 4800 K
+SC- Classroom Day 3
+ AI interviewer Whiteboard (writable Neutral office, 5000 K, Day 4
+02 corner texture slot), bookshelf, even
+ Sign language clips plant, window light Flat, shadow-free front After
+SC- Interview light; high contrast Day 5
+ Faceless creator Desk, two chairs, wall art with skin and clothing After
+03 room videos slot, glass partition Cool key, coloured rim; Day 5
+ 9:16 and 16:9 cameras
+SC- Signing Healthcare and Plain mid-blue or grey
+ public information backdrop, no pattern, no Clean, bright, 5500 K
+04 backdrop props in signing space
+SC- Content Desk, monitor, mic arm,
+ LED strip with brand-
+05 studio colour slot
+SC- Clinic Counter, signage slot,
+ seating
+06 reception
+Rules every scene follows
+ Signing space stays clear. In front of the avatar, from waist to above the head and one
+ arm's length to each side, nothing may overlap hands in any camera. This is mandatory
+ for SC-04 and checked in QA.
+ Brand slots, not baked logos. Whiteboards, screens and signs use named texture
+ slots ( SLOT_brand , SLOT_board ) that the platform fills at render time.
+ Camera presets per scene. CAM_close (head and shoulders), CAM_mid (waist up,
+ default), CAM_wide (full scene), and CAM_sign (waist to above head, hands always in
+ frame). Each preset exists for 16:9, 9:16 and 1:1.
+ Budgets. Live-web scene GLB 50k triangles and 8 MB, baked lighting into
+ lightmaps; batch scene unlimited but must render a 720p frame in 2 s on one GPU
+ with EEVEE.
+ Assets only from known licences. Poly Haven assets (CC0) through Blender MCP's
+ Poly Haven tools; Sketchfab and AI-generated models (Hyper3D Rodin, Hunyuan3D)
+ only after checking each licence and logging it.
+ Page 15 of 26
+ Development plan
+Colour. Avoid backgrounds close to skin tones, and test every scene with all six
+avatars so no skin tone is washed out or lost against the background.
+Motion data
+Motion comes from three sources with different quality: keyframes Claude writes in
+Blender are fine for simple loops and tests, motion capture is needed for natural gestures,
+and sign language must come from Deaf signers. Every clip is stored once, on the shared
+rig, and named by ID.
+ID Clip set Length Source Quality bar Built
+range 8-12 s,
+MO- Idle loops: seamless Claude keyframes + No visible loop seam; Day 2 (1 loop),
+IDLE- breathing, weight 1-3 s noise modifiers no repeated pattern Day 4 (all 4)
+01-04 shift, small head inside 30 s
+ drift, blink pattern 1-4 s
+MO- Claude keyframes, Reads as attentive to Day 3
+LIS-01- Listening: nod, Per refined by hand the team and testers
+06 slow nod, tilt, "mm- utterance
+ hm", thinking Day 4: 5 keyframed Natural to native Day 4 (5), after
+MO- glance, smile placeholders. Later: viewers; no hand Day 5 (20,
+GES- motion capture, interpenetration mocap)
+01-20 Co-speech cleaned in Blender
+ gestures: open
+MO- palms, point Generated live from Lip-sync looks natural Day 2
+VIS left/right, count 1- TTS timing or an to native speakers Day 3
+ 3, explain, audio-to-face
+ welcome, emphasis model; not stored
+ beat as clips
+ Viseme timing
+MO- Expressions: Poses + Authored in Consistent across
+FACE neutral, warm, blends Blender from the avatars
+ encouraging, available face
+MO- concerned, Per sign / shapes
+SIGN surprised sentence
+ Recorded Deaf Deaf comprehension Day 4 preview
+ Sign language: signers SMPL-X 80% (FT-12) pipeline on
+ lexicon signs and fitting retarget to sample data;
+ sentences presenter rig real signs after
+ Day 5
+ Page 16 of 26
+ Development plan
+Formats and conventions
+ Master: Blender actions in motion/master/*.blend , one action per clip, frame rate
+ 30 fps.
+ Web: clips embedded as glTF animations in a motion-only GLB per set; the player
+ blends them on top of the live viseme and blink layer.
+ Sign data: SMPL-X parameters in .npz ( poses , trans , expression ,
+ mocap_frame_rate ), the format preview_sign_motion.py already reads.
+ Layers at runtime: base idle gesture (upper body mask) listening head motion 
+ face expression visemes and blinks on top. Visemes always win on the mouth.
+ Retargeting: every external clip (mocap, Mixamo-style libraries, SMPL-X) is retargeted
+ once to the shared rig in Blender and saved as a new action; the original is kept for
+ audit.
+Licences for outside motion: CMU's public motion capture library and your own mocap
+are safe starting points. Check terms before using any commercial motion library inside a
+product, because many allow use in your own projects but forbid redistributing the raw
+files, and a platform that serves animations to customers may count as redistribution.
+Physics
+Blender's simulations cannot run inside a live web session, so physics is split: batch
+renders use simulations baked in Blender, and live 3D sessions use lightweight spring
+bones that run in the browser.
+Element Batch video (offline) Live 3D session (real Notes
+Clothing time)
+ Blender cloth Bake is per motion clip;
+Hair simulation on the Skinned to the rig; 1-2 re-bake when the clip
+ outfit, pinned at collar spring-bone chains on changes
+Jewellery, and waist, collision with loose edges (jacket
+lanyards the body; baked per hem, scarf) Short hairstyles for
+ clip v1.0 avatars keep both
+ Spring-bone chains on cheap
+ Hair curves with hair cards (VRM spring
+ physics, or cloth on hair bones, run by three- Optional per avatar
+ cards; baked vrm in the browser)
+ Rigid or soft-body One spring bone each
+ pendulum; baked
+ Page 17 of 26
+ Development plan
+Element Batch video (offline) Live 3D session (real Notes
+ time)
+Scene props Rigid body for Keep props out of the
+ occasional moments None; props are static signing space
+Body soft (paper settling, plant
+tissue sway via wind force); Not simulated Not worth the cost for
+ baked v1.0
+ Not simulated
+How baked physics reaches each output
+ 1. Video renders: the cloth or hair bake stays in the .blend point cache and renders
+ directly. This is the main use.
+ 2. 3D web playback of a fixed clip: bake the simulation, then convert it to shape-key
+ animation or to bones, and export with the clip. glTF carries animation, not simulation.
+ 3. Live sessions: no bake; spring-bone settings (stiffness, drag, gravity, collider spheres
+ on head and shoulders) are tuned in Blender and exported as VRM 1.0 spring-bone
+ metadata.
+Physics quality checks
+ No cloth or hair passes through the body or hands in any camera preset.
+ No jitter in the first 10 frames (simulate a 20-frame pre-roll and trim it).
+ Bake time 2 minutes per 10-second clip on the asset workstation.
+ Spring bones settle within 1 second after the avatar stops moving.
+Workflows
+The build pipeline above makes an asset; this release workflow decides whether
+customers ever see it. People who will judge the result, native speakers for lip-sync and
+Deaf reviewers for signing, approve every release.
+ Page 18 of 26
+ Development plan
+asset release workflow staging to production with rollback
+Customers pin an asset version; a new version reaches a customer only when they opt in
+or the old one is retired, so a regression never changes a live tutor overnight.
+Build workflow per asset type
+3D avatar (prompts A1-A9):
+ 1. Write specs/AV-xx.yaml : look, height, outfit, voice, budgets.
+ 2. Generate the MPFB base body; apply skin, eyes, hair.
+ 3. Fit outfit from the MPFB library or a commissioned garment.
+ 4. Add or transfer the master ARKit-52 face shapes; build the 15 visemes.
+ 5. Validate the rig: humanoid mapping, hand bones, weight painting at shoulders and
+ wrists.
+ 6. Build LOD1 and LOD2 by decimation and texture downsizing.
+ 7. Set up spring bones; bake cloth for batch use.
+ 8. Export GLB and VRM; run QA; review in the web player with a lip-sync test clip.
+Scene (prompts C1-C8): spec layout blockout props (scripted or Poly Haven) 
+materials lights cameras for 3 aspect ratios brand slots lightmap bake for web 
+export QA with all six avatars.
+Motion clip (prompts M1-M7): source (keyframe, mocap or SMPL-X) retarget to the
+shared rig clean foot sliding and hand contacts make loops seamless test on two
+avatars of different heights export into the motion set GLB.
+Sign clip (prompts M6-M7 and the sign workflow in the requirements pack): recording
+with consent SMPL-X fitting preview render on SC-04 Deaf review corrections 
+retarget to presenter rig final render second review release.
+ Page 19 of 26
+ Development plan
+Asset QA checks (run by qa/check_asset.py in CI)
+Check Rule Applies to
+Scale and orientation Avatars, scenes
+Triangle and texture Height in range; feet at origin; facing -Y; Avatars, scenes
+budgets transforms applied All
+Naming Avatars
+Face shapes Per LOD limits in the avatar spec; scene
+ web limits Avatars
+Rig Exports
+glTF validity Object, bone, shape-key and file names Motion
+Animation match conventions Scenes, sign clips
+Signing space Avatars with
+Physics All 52 ARKit names and 15 viseme names physics
+Licence present; no shape moves vertices outside All
+Render smoke test the head All
+ Humanoid bones mapped; 15 bones per
+ hand; no zero-weight vertices
+ glTF validator reports zero errors; file size
+ within limit
+ Loops start and end on the same pose; 30
+ fps; no keys beyond clip range
+ Nothing occludes hands in CAM_sign
+ across a 10-pose test set
+ No cloth or hair intersection over a test clip;
+ settles within 1 s
+ Every file traceable to a LICENSES.yaml
+ entry
+ 5-frame EEVEE render completes without
+ errors
+Feasibility
+The Blender pipeline is feasible for a small team: scenes, rigs, exports, physics bakes and
+QA are well within what Claude can script through Blender MCP. Three items are hard and
+need a fallback planned now: ARKit face shapes, natural gestures, and sign language
+motion.
+ Page 20 of 26
+ Development plan
+Asset or task Claude + Feasibility Why Fallback
+ Blender High
+Repo setup, MCP alone Plain Python on --
+conventions, Blender's API;
+export and QA Yes testable in CI with Buy or download
+scripts Blender in CC0 props
+ background mode
+Scenes and props Yes High --
+from primitives High Modelling simple
+and Poly Haven Yes, by furniture, lighting Commission 3-5
+assets driving and cameras by garments; reuse
+ MPFB script works well across avatars
+Base human body
+(MPFB 2) MPFB generates Buy a small
+ rigged, CC0 CC0/royalty-free
+Outfits Partly Medium humans from hair set
+ parameters
+Hair Partly Medium Generate them
+ MPFB clothing with a dedicated
+ARKit-52 face Partly Low- library plus edits; Blender add-on
+shapes medium new garments by that builds ARKit
+ script are crude shape keys
+ (commercial,
+ Hair cards or check licence), or
+ MPFB hair are hire a rigger for
+ fine at web one master face
+ budgets; realistic and transfer it to
+ hair by script is all avatars
+ weak
+ Sculpting 52
+ clean, symmetric
+ shapes by script
+ is the hardest
+ asset; errors
+ show at once in
+ lip-sync
+ Page 21 of 26
+ Development plan
+Asset or task Claude + Feasibility Why Fallback
+ Blender
+Visemes from MCP alone High Each viseme is a --
+ARKit shapes Medium- weighted mix of
+ Yes high existing shapes Hand polish by an
+ Low animator
+Idle and listening Yes Simple keyframes
+loops Low and noise read Phone-video
+ well at small mocap or a short
+Co-speech No High amplitudes studio mocap
+ session, cleaned in
+gestures Medium- Keyframed Blender
+ high gestures look Record signers, fit
+Sign language No robotic SMPL-X, review
+ with Deaf partners
+motion Meaning depends (FT-12)
+ on precise
+Cloth and hair Yes handshapes and Shorter clips,
+ facial grammar; simpler outfits
+physics bakes must come from
+ Deaf signers Fewer chains
+Spring-bone setup Yes, via the
+for live use VRM add- Standard Blender
+ on for simulation,
+AI-generated 3D Blender scriptable and
+props (Hyper3D repeatable
+Rodin, Yes,
+Hunyuan3D) through Tuning is iterative
+Photoreal talking Blender but scriptable
+person MCP
+ Medium Fast for props; Poly Haven or
+ No topology and simple scripted
+ Not feasible licence need props
+ in Blender checking
+ The 2D lip-sync
+ Needs neural and diffusion
+ rendering trained pipeline
+ on real video
+ Page 22 of 26
+ Development plan
+Cost and time of the pipeline
+Item Estimate Basis
+Asset workstation A PC with an NVIDIA RTX-
+ class GPU and 32 GB RAM, or Blender MCP needs Blender
+Software a g6.xlarge on AWS reached by and VS Code on the same
+ remote desktop machine; EEVEE renders and
+GPU cloud Blender 5.2 LTS, MPFB 2, cloth bakes fit on either
+First avatar (Amara) to Blender MCP, VRM add-on:
+web-ready free Open-source tools; LTS
+ AWS g6.xlarge on the supported until July 2028
+Each further avatar account's credits
+Each scene About 1.5 days with Claude About $0.80/h on demand,
+Gesture motion capture writing the scripts $0.60/h spot
+(after Day 5)
+ About half a day Day 1 afternoon to Day 2
+ midday; includes debugging
+ 2-4 hours scripts every later avatar
+ A few days including cleaning reuses
+ Scripts reused; time goes on
+ review and fixes
+ Scripted layout, then review
+ Phone-video mocap or a one-
+ day studio session
+These are targets for the 5-day plan. Time the first avatar and the first scene on Days 1-2;
+if they run over, drop the second avatar and the sign preview from Prototype 2 rather than
+moving Day 5.
+Where Unreal Engine fits
+Unreal Engine is not in the 5-day plan, because installing and learning it would take most
+of the time and it adds nothing the first pilots need. It has a place after Day 5 in two roles,
+and one role to avoid.
+ Page 23 of 26
+ Development plan
+Role Use? Why
+MetaHuman as a more realistic 3D Yes, after Day
+avatar source 5 MetaHumans look far more realistic
+ than MPFB characters. Since June
+Premium batch videos rendered in Possibly, after 2025 they fall under the standard
+Unreal Day 5 Unreal Engine licence: free for
+ companies earning under $1 million
+Live sessions streamed from No, not for v1.0 a year, with a seat licence
+Unreal (Pixel Streaming) ($1,850/year) above that, and
+ usable in other engines and tools,
+ including commercial projects.
+ They would need heavy
+ simplification for web playback on
+ phones.
+ MetaHuman Animator can now
+ create lip-sync and head motion
+ from audio alone, which suits
+ offline renders of tutor or
+ presenter videos. Rendering runs
+ on the same AWS GPU instances.
+ Most deployments run one Unreal
+ instance per GPU per viewer, so
+ every live user needs their own
+ GPU. That works against the low-
+ cost, low-bandwidth goals; the 3D
+ mode in this plan renders on the
+ user's own phone instead.
+Two licence points to respect if you adopt MetaHuman: its terms forbid using
+MetaHumans to train or improve AI models, so MetaHuman renders cannot be used as
+training data for the neural avatars or the sign language models; and its creation tools
+depend on Epic's cloud services, so builds are not fully offline. Blender MCP has no
+equivalent tested for Unreal here, so Unreal work would be manual or need a separate
+integration.
+Risks and open questions
+Most of the risk sits in faces and motion, not in the pipeline itself.
+ Page 24 of 26
+ Development plan
+Risk Impact Mitigation
+AWS GPU quota not approved No GPU for self-hosted Request on Day 0; fall back to
+by Day 1 models a local GPU or hosted ASR,
+ LLM and TTS APIs; switch
+Free credits run out early Unexpected charges later
+5 days is too short for the full Rushed, fragile v1.0 Budget alarms at $50, $100,
+scope $150; stop instances every
+ night; spot for batch; apply for
+Scripted face shapes look 3D avatars feel uncanny AWS Activate
+wrong in lip-sync
+ Fixed cut list per gate; protect
+3D avatars judged less 3D mode used less the live loop, consent and
+trustworthy than photoreal safety over extra avatars or
+ones A bad script can damage scenes
+ files or the machine
+Blender MCP runs arbitrary Start with visemes and blinks
+Python with no only; full ARKit-52 after Day 5
+authentication on the local with an add-on or a rigger
+socket
+ Show both modes to testers
+Licence contamination from Legal exposure on Day 2 and Day 4
+downloaded or AI-generated Licence breach
+assets Reputational harm Asset workstation only; save
+ before each run; scripts
+SMPL-X used in a shipped committed and reviewed;
+product without a licence socket never exposed beyond
+ localhost
+Sign clips misunderstood or
+rejected by Deaf users LICENSES.yaml check in CI;
+ only CC0 or verified
+ commercial licences
+ Preview-only rule; retarget to
+ the MPFB rig before release
+ Day 4 builds the pipeline only;
+ no sign clip ships before Deaf
+ review
+Open questions
+ How many people will work on the 5 days? The plan assumes 2-3; solo means cutting
+ the dashboard and widget to a demo page.
+ Page 25 of 26
+ Development plan
+ Has the AWS GPU quota request been approved? If not by Day 1, which fallback: local
+ GPU or hosted APIs?
+ Which consenting team member provides the 2-minute video for the photoreal 2D
+ avatar?
+ Are stylised 3D avatars acceptable for paying tutor and interviewer customers, or only
+ for low-bandwidth and kiosk use?
+ After Day 5: buy a face-shape add-on, hire a rigger, or script the ARKit shapes in-
+ house?
+ Which Deaf partner organisation reviews the first sign previews?
+ Final names and looks for the six stock avatars, after community review.
+Sources
+Checked 6 November 2026.
+ MetaHuman licensing changes (CG Channel, June 2025): standard Unreal Engine
+ licence, free under $1M revenue, $1,850/year seats above, use in other engines, no AI
+ training, Animator from audio.
+ Pixel Streaming with many avatars (Unreal Engine forums): most deployments run one
+ Unreal instance per machine or GPU.
+ MPFB 2 open-source character generator (CG Channel, March 2025): features,
+ Blender 4.2+ support, GPLv3 add-on, CC0 assets and output.
+ Blender 5.2 LTS release page: released 14 July 2026, supported until July 2028; 5.2.3
+ latest point release (22 October 2026).
+ Blender MCP server listing (CodaOne): 22 tools including execute_blender_code ,
+ viewport screenshot, Poly Haven, Sketchfab, Hyper3D Rodin and Hunyuan3D; MIT
+ licence; no socket authentication.
+ The $0 AWS account in 2026 (AWS Builder Center): Free and Paid plans, $100 + up to
+ $100 credits, 6-month Free plan limit, Free plan covers a subset of services.
+ EC2 GPU instances guide (Thunder Compute, October 2026): new accounts start
+ with a GPU vCPU quota of 0; increases must be requested and are sometimes denied;
+ GPU families and prices.
+ g6.xlarge pricing in us-east-1 (DoiT): $0.8048/h on demand, about $0.60/h spot; 1 
+ NVIDIA L4, 4 vCPUs, 16 GiB RAM.
+ Other facts (SMPL-X licence terms, ARKit-52 and viseme standards, VRM spring
+ bones) are from general knowledge and the research document; confirm licence
+ terms with the vendors before purchase.
+ Page 26 of 26
+ Prompt library
+Prompt Library
+How to use these prompts
+Paste the session preamble once at the start of each Claude Code session in VS Code,
+then paste prompts in ID order; each prompt names its inputs, the files it must write, and
+how it proves it worked. Replace anything in <angle brackets> .
+Series Covers Count
+S Project setup and conventions 3
+A Avatars 9
+C Scenes, lights, cameras 8
+M Motion 7
+PH Physics 4
+B Batch jobs, QA, web integration 5
+The template every prompt follows
+GOAL: one sentence, the outcome
+INPUTS: spec files, earlier assets, data files
+CONSTRAINTS: budgets, names, licences, things not to touch
+STEPS: ordered actions
+OUTPUTS: exact file paths to write
+VERIFY: how Claude proves it worked (screenshot, render, QA script)
+STOP IF: conditions where Claude must stop and ask instead of guessing
+Write your own prompts in the same shape. The STOP IF line matters most: it is what
+keeps Claude from inventing a licence, overwriting a released asset or guessing a sign.
+ Page 1 of 24
+ Prompt library
+Session preamble (paste first, every session)
+ You are working on the avatar-assets repo with Blender connected through
+ Blender MCP.
+ Rules for this whole session:
+ 1. Never edit a released asset in place. Write or change a Python script
+ under
+ scripts/blender/, run it through Blender MCP, and commit the script.
+ 2. Before running any code in Blender, save the current .blend. Never delete
+ files
+ outside renders/ or a temp folder.
+ 3. Read scripts/blender/lib/conventions.py and the spec in
+ specs/<ASSET_ID>.yaml before
+ building. Follow them: 1 unit = 1 m, feet at origin, avatars face -Y,
+ names as
+ specified, budgets as specified.
+ 4. After each build step, take a viewport screenshot, look at it, and fix
+ problems
+ before reporting. Say what you checked.
+ 5. Only import assets that are CC0 or listed in assets/LICENSES.yaml. For
+ anything
+ else (Sketchfab, Hyper3D Rodin, Hunyuan3D), show me the licence and ask
+ first.
+ 6. Run scripts/blender/qa/check_asset.py on anything you export and show its
+ output.
+ 7. Never invent sign language. Sign motion only comes from files in
+ assets/motion/sign/.
+ 8. If a step fails twice, stop, explain what failed, and propose options.
+ Reply "ready" and list the Blender version and add-ons you can see.
+Project setup prompts (S1-S3)
+Run these once, on the morning of Day 1. Every later prompt depends on the conventions
+file and the QA script they create.
+S1 -- Repository and conventions
+ GOAL: Create the avatar-assets repo structure and a shared conventions
+ module.
+ INPUTS: The repository layout and avatar technical specification in the
+ development plan
+ (paste both sections below this prompt).
+ CONSTRAINTS: Python 3 compatible with Blender 5.2's bundled Python; no third-
+ party
+ packages beyond numpy; no Blender calls at import time.
+ Page 2 of 24
+ Prompt library
+ STEPS:
+ 1. Create the folders exactly as in the layout, with a README.md in each
+ explaining its purpose.
+ 2. Write scripts/blender/lib/conventions.py with constants: UNIT_M=1.0,
+ FORWARD='-Y', UP='Z',
+ AVATAR_HEIGHT_RANGE=(1.55,1.90), LOD_TRI_BUDGET=
+ {0:60000,1:25000,2:10000},
+ TEX_SIZE={0:2048,1:1024,2:512}, MAX_MATERIALS=6, ARKIT_52 (all 52 names
+ in Apple's
+ order), VISEMES_15, OBJECT_NAMES, CAMERA_PRESETS, FPS=30.
+ 3. Add helpers: asset_id_from_path(), require_spec(asset_id) that loads
+ specs/<id>.yaml
+ and fails clearly if a field is missing, and save_blend_safely(path) that
+ writes a
+ timestamped backup first.
+ 4. Create assets/LICENSES.yaml with a commented example entry, and
+ specs/_template.yaml.
+ 5. Add .gitignore (renders/, *.blend1, __pycache__) and .gitattributes using
+ Git LFS for
+ *.blend, *.glb, *.vrm, *.png, *.exr, *.npz.
+ OUTPUTS: the folder tree, conventions.py, LICENSES.yaml,
+ specs/_template.yaml,
+ .gitignore, .gitattributes.
+ VERIFY: Run `python -c "import ast,sys; ast.parse(open(p).read())"` on every
+ .py file;
+ print the tree; print len(ARKIT_52)==52 and len(VISEMES_15)==15.
+ STOP IF: Git LFS is not installed. Tell me how to install it instead of
+ skipping it.
+ Page 3 of 24
+ Prompt library
+S2 -- Asset QA script
+ GOAL: Write scripts/blender/qa/check_asset.py, which checks a .blend or
+ exported GLB
+ against its spec and exits non-zero on any failure.
+ INPUTS: conventions.py, specs/<ID>.yaml, the QA checks table in the
+ development plan.
+ CONSTRAINTS: Runnable headless: blender <file> --background --python
+ check_asset.py -- --id <ID>.
+ Report every failure, not just the first. Output a JSON report
+ too.
+ STEPS:
+ 1. Implement each check from the QA table: scale/orientation, triangle and
+ texture
+ budgets per LOD, naming, 52 ARKit + 15 viseme shape keys, humanoid bones
+ and 15 bones
+ per hand, zero-weight vertices, loop start/end poses for actions, licence
+ entry,
+ 5-frame EEVEE smoke render.
+ 2. For GLB files, call the glTF validator if installed and include its error
+ count.
+ 3. Print a readable table (check, result, detail) and write
+ renders/qa/<ID>.json.
+ OUTPUTS: scripts/blender/qa/check_asset.py
+ VERIFY: Build a throwaway test cube scene, run the script on it, and show
+ that it fails
+ with clear messages for the avatar checks. Delete the test file
+ afterwards.
+ STOP IF: A check needs information the spec does not have. List the missing
+ spec fields.
+ Page 4 of 24
+ Prompt library
+S3 -- Web export script
+ GOAL: Write scripts/blender/export/export_web.py, which exports an avatar or
+ scene to
+ GLB (and VRM for avatars) per LOD, then compresses and validates the
+ files.
+ INPUTS: conventions.py, specs/<ID>.yaml.
+ CONSTRAINTS: Use Blender's built-in glTF exporter; apply modifiers; export
+ shape keys,
+ skinning and animations; +Y up in glTF; KTX2 textures and
+ meshopt or Draco
+ compression via gltf-transform if available on PATH.
+ STEPS:
+ 1. Export LOD0, LOD1, LOD2 collections to
+ assets/<type>/<ID>/export/<ID>_LOD<n>.glb.
+ 2. For avatars with a VRM spec block, export VRM 1.0 with the VRM add-on,
+ using the
+ humanoid bone map and spring-bone settings from the spec.
+ 3. Run gltf-transform optimisation, then the glTF validator.
+ 4. Write a manifest JSON: file, size, triangles, materials, shape keys,
+ animations.
+ OUTPUTS: export_web.py; manifest per asset.
+ VERIFY: Export a simple test object and show the manifest and validator
+ output.
+ STOP IF: The VRM add-on is missing. Ask before installing anything.
+Avatar prompts (A1-A9)
+Run A1-A9 in order for each avatar. Within the 5 days, run A6 in its reduced form (mouth,
+jaw and eye shapes that the visemes and blinks need); run the full 52-shape version after
+Day 5. Later avatars reuse Amara's face shapes.
+ Page 5 of 24
+ Prompt library
+A1 -- Avatar spec
+ GOAL: Write specs/AV-<NN>.yaml for a new stock avatar.
+ INPUTS: Launch cast row: <ID, name, look, voice, first use>; the avatar
+ technical spec.
+ CONSTRAINTS: Use specs/_template.yaml fields only. Respectful, realistic,
+ non-caricatured
+ description; no real person's likeness.
+ STEPS: Fill identity (id, name, age range, gender, region, build, height_m),
+ look (skin
+ tone, hair style and colour, eye colour, outfit items and colours),
+ budgets per LOD,
+ rig (mpfb rig type, vrm humanoid: true), face (arkit52: true,
+ visemes15: true),
+ physics (spring_chains: [...], cloth_bake: [...]), licence (source:
+ MPFB2, CC0).
+ OUTPUTS: specs/AV-<NN>.yaml
+ VERIFY: Load it with require_spec(); print it back as a table.
+ STOP IF: Any look detail could read as a stereotype. Flag it for community
+ review.
+ Page 6 of 24
+ Prompt library
+A2 -- Base body from MPFB 2
+ GOAL: Create the avatar's base human with MPFB 2 from its spec.
+ INPUTS: specs/AV-<NN>.yaml
+ CONSTRAINTS: MPFB 2 only; no downloaded meshes. Apply the game-engine rig
+ with face and
+ hand bones; scale to height_m; feet at origin; facing -Y.
+ STEPS:
+ 1. Write scripts/blender/avatars/build_avatar.py with a function
+ build_base(spec).
+ 2. Use MPFB's Python API to create a human, set macro targets (gender, age,
+ muscle,
+ weight, proportions, ethnicity mix) from the spec, add eyes, eyebrows,
+ eyelashes,
+ teeth and tongue proxies, and add the rig.
+ 3. Rename objects to Body, Eyes, Teeth; apply scale; set origin at the feet.
+ 4. Save to assets/avatars/AV-<NN>_<Name>/AV-<NN>_<Name>.blend with
+ save_blend_safely.
+ OUTPUTS: build_avatar.py (build_base), the master .blend.
+ VERIFY: Front, side and 3/4 viewport screenshots; print height, triangle
+ count, bone count.
+ Compare the look with the spec in a short checklist.
+ STOP IF: You cannot find the MPFB API call for a step. Show me what you tried
+ and the
+ MPFB panel option that matches, instead of building the body by
+ hand.
+ Page 7 of 24
+ Prompt library
+A3 -- Skin, eyes and teeth materials
+ GOAL: Give the avatar physically based, web-safe materials.
+ INPUTS: The A2 .blend; spec look block.
+ CONSTRAINTS: Principled BSDF only; maximum 3 materials for Body/Eyes/Teeth;
+ textures
+ 2048 px at LOD0; subsurface for skin in Cycles but a baked look
+ for web.
+ STEPS: Start from MPFB's skin for the chosen tone; adjust base colour and
+ roughness to the
+ spec; add a subtle normal map for pores; eyes with a clear cornea and
+ wet
+ highlight; teeth slightly off-white. Bake web textures (base colour,
+ normal,
+ ORM packed) to assets/avatars/<ID>/textures/.
+ OUTPUTS: Materials in the .blend; baked textures.
+ VERIFY: Render SC-01-style 3-point light test at 1024 px in EEVEE and Cycles;
+ show both.
+ Check the skin is not grey, orange or washed out under 5600 K light.
+ STOP IF: The skin tone in the render differs visibly from the spec. Show a
+ comparison.
+A4 -- Hair
+ GOAL: Add a hairstyle that works both live on the web and in batch renders.
+ INPUTS: Spec hair style and colour.
+ CONSTRAINTS: Hair cards (textured planes) 6k triangles at LOD1; one Hair
+ material with
+ alpha-clip; no particle hair in the web export.
+ STEPS: Use an MPFB hair asset close to the spec, or build cards along the
+ scalp with a
+ script; set colour; add 1-3 bone chains for any hair longer than chin
+ length
+ (used for spring bones in PH3).
+ OUTPUTS: Hair object and material; bone chains named hair_<n>_<seg>.
+ VERIFY: Screenshots from 4 angles; check no scalp shows through and no cards
+ clip the face.
+ STOP IF: The style cannot be made within budget. Propose a shorter style.
+ Page 8 of 24
+ Prompt library
+A5 -- Outfit
+ GOAL: Dress the avatar in the spec's outfit, rigged and ready for cloth
+ baking.
+ INPUTS: Spec outfit items and colours; MPFB clothing library.
+ CONSTRAINTS: Two garment objects, Top and Bottom; 2 materials; no logos or
+ text;
+ garments must not hide the hands or wrists.
+ STEPS: Fit MPFB clothes or a licensed garment; transfer weights from the
+ body; add a
+ vertex group 'pin' at collar and waistband for cloth sim; hide body
+ faces fully
+ covered by clothing to save triangles.
+ OUTPUTS: Top, Bottom objects; pin groups; hidden-faces mask.
+ VERIFY: Pose test: arms up, arms crossed, hands at chest (signing pose).
+ Screenshot each.
+ No body poking through cloth.
+ STOP IF: A garment comes from outside MPFB. Show its licence first.
+ Page 9 of 24
+ Prompt library
+A6 -- Master face shapes (ARKit 52)
+ GOAL: Give the Body mesh all 52 ARKit blendshapes as shape keys.
+ INPUTS: The avatar .blend. For avatars after the first: the master face in
+ assets/avatars/AV-01_Amara/ (transfer route).
+ CONSTRAINTS: Exact ARKit names from conventions.ARKIT_52. Each shape moves
+ only head
+ vertices. Left/right pairs mirror exactly. Mouth shapes must not
+ push lips
+ through teeth.
+ STEPS (first avatar):
+ 1. Map each ARKit shape to MPFB face-rig bone poses where possible; pose,
+ then save the
+ result as a shape key; reset the pose.
+ 2. Sculpt or script the rest (e.g. cheekPuff, mouthFunnel, tongueOut) with
+ soft
+ proportional edits around named landmark vertices.
+ STEPS (later avatars): transfer shapes from the master face with a surface
+ deform or
+ data transfer setup, then fix eyes and mouth corners.
+ OUTPUTS: 52 shape keys on Body (and matching keys on Teeth for jaw shapes).
+ VERIFY: Render a contact sheet: 52 small images, each shape at value 1.0,
+ labelled.
+ Show it to me and list any shape you think looks wrong.
+ STOP IF: More than 5 shapes look wrong after two attempts. Recommend the add-
+ on or rigger
+ fallback instead of continuing.
+A7 -- Visemes
+ GOAL: Add the 15 viseme shape keys built from the ARKit shapes.
+ INPUTS: Body with A6 shapes.
+ CONSTRAINTS: Names from conventions.VISEMES_15; each viseme is a stored mix
+ of ARKit
+ shapes, recorded in specs/visemes.yaml so all avatars use the
+ same recipe.
+ STEPS: Write the recipe (e.g. PP = mouthClose 0.8 + mouthPressLeft/Right 0.4;
+ aa = jawOpen
+ 0.6 + mouthFunnel 0.1); create each viseme with 'new shape from mix';
+ add a test
+ action that cycles all visemes at 4 frames each.
+ OUTPUTS: 15 viseme keys; specs/visemes.yaml; action MO-VIS-TEST.
+ VERIFY: Contact sheet of 15 visemes, plus a 3 s render cycling them.
+ STOP IF: Two visemes look identical. Adjust the recipe and show both.
+ Page 10 of 24
+ Prompt library
+A8 -- Rig check and humanoid mapping
+ GOAL: Make the rig safe for motion retargeting, web playback and signing.
+ INPUTS: The avatar .blend.
+ CONSTRAINTS: 70 bones exported; 15 bones per hand; bone names never change
+ after release.
+ STEPS: Map rig bones to VRM humanoid names; check weights at shoulders,
+ elbows, wrists and
+ fingers; run a 12-pose test (T-pose, A-pose, arms up, fist, open hand,
+ pinch,
+ point, thumbs up, crossed arms, hands at chest, hand at face, wave).
+ OUTPUTS: Humanoid map in the spec; pose test action MO-RIG-TEST.
+ VERIFY: 12-pose contact sheet; list any pose with skin tearing or candy-
+ wrapper wrists.
+ STOP IF: Hands deform badly. Show me before adding corrective shape keys.
+A9 -- LODs and export
+ GOAL: Produce LOD1 and LOD2, export to the web, and pass QA.
+ INPUTS: The finished avatar .blend; export_web.py; check_asset.py.
+ CONSTRAINTS: Budgets per conventions; keep all shape keys and bones in every
+ LOD.
+ STEPS: Duplicate into LOD collections; decimate with protected face and hand
+ regions;
+ downsize textures; run export_web.py; run check_asset.py on every LOD.
+ OUTPUTS: assets/avatars/<ID>/export/*_LOD{0,1,2}.glb and .vrm; manifest; QA
+ JSON.
+ VERIFY: Load LOD2 in web/player, play MO-VIS-TEST and MO-IDLE-01, report fps
+ on the
+ reference phone profile, and show the QA table.
+ STOP IF: Any QA check fails. Fix and rerun; never export over a released
+ version.
+Scene prompts (C1-C8)
+C1 builds a reusable scene framework; C2-C6 build each scene from it; C7 and C8 add the
+shared lighting and camera presets and the web bake. Run C7 before C2 the first time.
+ Page 11 of 24
+ Prompt library
+C1 -- Scene framework
+ GOAL: Write scripts/blender/scenes/scene_lib.py, shared code that every scene
+ script uses.
+ INPUTS: conventions.py; the scene rules in the development plan.
+ CONSTRAINTS: Scenes link avatars from their .blend files
+ (bpy.data.libraries.load with
+ link=True); they never copy avatar data.
+ STEPS: Functions: new_scene(scene_id), link_avatar(avatar_id, location=
+ (0,0,0)),
+ add_floor_and_backdrop(kind), add_brand_slot(name, object),
+ apply_light_rig(name),
+ add_camera_presets(), signing_space_box() (an invisible box from waist
+ to above the
+ head, one arm's length each side, in front of the avatar) and
+ check_signing_space().
+ OUTPUTS: scene_lib.py
+ VERIFY: Build an empty test scene with Amara linked; screenshot; print the
+ signing-space
+ box dimensions; delete the test scene.
+ STOP IF: Linking fails because an avatar file is missing. Tell me which.
+C2 -- SC-01 Neutral studio
+ GOAL: Build the default studio scene used by every avatar.
+ INPUTS: scene_lib.py; Amara (AV-01).
+ CONSTRAINTS: 50k triangles in the web export; no props; backdrop mid-grey
+ (sRGB about
+ 0.55) so no skin tone is lost against it.
+ STEPS: Curved cyclorama (floor bending into wall, radius 1.5 m, 8 m wide);
+ soft contact
+ shadow under the avatar; light rig 'studio_3pt' (C7); camera presets
+ (C8).
+ OUTPUTS: scripts/blender/scenes/build_scene_SC01.py; assets/scenes/SC-
+ 01_studio/SC-01.blend
+ VERIFY: Render CAM_mid at 1280 720 with Amara and with Daniel; show both.
+ STOP IF: The background colour is close to an avatar's skin tone in the
+ render.
+ Page 12 of 24
+ Prompt library
+C3 -- SC-02 Classroom corner
+ GOAL: Build a warm classroom corner for the AI tutor.
+ INPUTS: scene_lib.py; Poly Haven (CC0) through Blender MCP for a plant and
+ wood textures.
+ CONSTRAINTS: Avatar stands or sits 0.5 m in front of a whiteboard; whiteboard
+ surface is
+ a brand slot SLOT_board (an image texture the platform
+ replaces); nothing
+ within the signing space.
+ STEPS: Scripted whiteboard on a wall, low bookshelf with simple book blocks,
+ one plant
+ (Poly Haven), window on the left with daylight 4800 K; light rig
+ 'daylight_soft'.
+ OUTPUTS: build_scene_SC02.py; SC-02.blend; LICENSES.yaml entries for every
+ Poly Haven asset.
+ VERIFY: Render CAM_mid 16:9 and 9:16; run check_signing_space(); put a test
+ image on
+ SLOT_board and render again.
+ STOP IF: A Poly Haven asset has no clear CC0 licence on its page.
+C4 -- SC-03 Interview room
+ GOAL: Build a neutral, professional interview room.
+ INPUTS: scene_lib.py; Daniel (AV-02).
+ CONSTRAINTS: Neutral colours (no strong reds or greens); even 5000 K light;
+ no logos;
+ wall art is a brand slot SLOT_wall.
+ STEPS: Desk (scripted), chair behind it for the avatar, empty chair implied
+ at camera
+ side, frosted glass partition behind, SLOT_wall frame; avatar seated
+ with hands
+ resting on the desk (seated pose action MO-POSE-SIT).
+ OUTPUTS: build_scene_SC03.py; SC-03.blend
+ VERIFY: Render CAM_close and CAM_mid; confirm hands are visible on the desk.
+ STOP IF: The seated pose makes arms pass through the desk.
+ Page 13 of 24
+ Prompt library
+C5 -- SC-04 Signing backdrop
+ GOAL: Build the backdrop used for every sign language clip.
+ INPUTS: scene_lib.py; the SMPL-X preview template and the presenter rig.
+ CONSTRAINTS: Plain mid-blue (sRGB about 0.20, 0.33, 0.55) or mid-grey; no
+ texture, no props,
+ no shadows on the backdrop; flat front light so hands and face
+ read clearly;
+ camera CAM_sign only (waist to above the head, hands always in
+ frame).
+ STEPS: Flat backdrop plane 2 m behind the avatar; two large soft front lights
+ at 30 and
+ a top fill; CAM_sign for 16:9, 9:16 and 1:1; signing-space check.
+ OUTPUTS: build_scene_SC04.py; SC-04.blend
+ VERIFY: Play 10 hand poses from MO-RIG-TEST and render a contact sheet from
+ CAM_sign;
+ every hand must be fully inside the frame and unshadowed.
+ STOP IF: Any hand leaves the frame in any aspect ratio. Adjust the camera
+ first.
+C6 -- SC-05 Content studio and SC-06 Clinic reception (after Day 5)
+ GOAL: Build the two remaining scenes using the same framework.
+ INPUTS: scene_lib.py; specs/SC-05.yaml and specs/SC-06.yaml.
+ CONSTRAINTS: As C2-C4. SC-05 needs 9:16 as its main aspect; SC-06 needs a
+ signage slot
+ SLOT_sign readable at 720p.
+ STEPS: SC-05: desk, monitor (screen is SLOT_screen), mic on an arm (kept out
+ of the
+ signing space), LED strip whose colour is a parameter. SC-06: counter,
+ seating,
+ SLOT_sign above the counter, bright 5500 K light.
+ OUTPUTS: build_scene_SC05.py, build_scene_SC06.py and their .blend files.
+ VERIFY: Render all camera presets; run check_signing_space().
+ STOP IF: The mic arm or counter blocks the hands in CAM_mid.
+ Page 14 of 24
+ Prompt library
+C7 -- Light rig presets
+ GOAL: Write scripts/blender/scenes/light_rigs.py with named, reusable light
+ rigs.
+ INPUTS: The mood and light column of the scenes table.
+ CONSTRAINTS: Area lights only; values in watts and kelvin; every rig aims at
+ the avatar's
+ chest height (1.25 m standing, 1.0 m seated).
+ STEPS: Define studio_3pt (key 45 right 400 W, fill 45 left 150 W, rim
+ behind 200 W,
+ 5600 K), daylight_soft (window area light 4800 K + bounce),
+ office_even (two broad
+ overheads 5000 K), sign_flat (two front lights at 30 + top fill, no
+ rim).
+ OUTPUTS: light_rigs.py
+ VERIFY: Render Amara on SC-01 with each rig; show a 4-image comparison.
+ STOP IF: Any rig blows out the skin (pure white areas on the face).
+C8 -- Camera presets and web bake
+ GOAL: Add camera presets to every scene and bake lighting for the live web
+ version.
+ INPUTS: scene_lib.py; export_web.py.
+ CONSTRAINTS: Presets CAM_close (head and shoulders), CAM_mid (waist up),
+ CAM_wide,
+ CAM_sign, each for 16:9, 9:16 and 1:1; 50 mm lens unless the
+ spec says
+ otherwise. Web version: lighting baked to lightmaps, 8 MB GLB.
+ STEPS: Create the 12 cameras per scene with names like CAM_mid_16x9; bake
+ diffuse
+ lighting of static objects to a 2048 px lightmap; export the scene
+ without
+ avatars for the web player.
+ OUTPUTS: Updated scene .blend files; assets/scenes/<ID>/export/<ID>_web.glb
+ VERIFY: Load the web GLB in web/player with Amara; screenshot; report file
+ size and fps.
+ STOP IF: The baked GLB is over 8 MB. Reduce lightmap size before trying
+ anything else.
+Motion prompts (M1-M7)
+Keyframed motion (M1-M4) is for loops, listening and placeholder gestures; anything that
+must look natural or carry meaning (gestures from mocap, sign language) goes through
+M7 and M6.
+ Page 15 of 24
+ Prompt library
+M1 -- Idle loops
+ GOAL: Create seamless idle loops MO-IDLE-01 to 04 on the shared rig.
+ INPUTS: Amara's .blend; conventions.FPS = 30.
+ CONSTRAINTS: 8-12 s each; first and last frames identical; amplitudes small
+ (chest rise
+ 1 cm, head drift 3 , weight shift 2 cm); no hand movement
+ beyond 1 cm
+ so it layers under gestures.
+ STEPS: Keyframe breathing on spine bones with a sine curve; add weight shift
+ on the hips;
+ add head drift with F-curve noise modifiers using different seeds per
+ loop; add a
+ blink pattern (eyeBlinkLeft/Right shape keys, 150 ms blinks every 2-6
+ s, never
+ evenly spaced); make curves cyclic.
+ OUTPUTS: scripts/blender/motion/make_idle.py; actions MO-IDLE-01..04 in
+ assets/motion/master/idle.blend
+ VERIFY: Render each loop twice back to back at 480p; confirm no visible jump
+ at the seam.
+ STOP IF: Feet slide on the floor. Fix with a foot lock before continuing.
+M2 -- Listening set
+ GOAL: Create listening clips MO-LIS-01 to 06 for the avatar to play while the
+ user speaks.
+ INPUTS: Idle loops; shape keys for smile and brows.
+ CONSTRAINTS: 1-3 s each; head and face only (upper-body mask) so they layer
+ on idle;
+ natural ease-in and ease-out; no clip loops.
+ STEPS: 01 nod (2 small nods), 02 slow single nod, 03 head tilt 6 with brows
+ raised,
+ 04 'mm-hm' (nod + lips pressed + slight smile), 05 thinking glance
+ (eyes up-right
+ then back), 06 warm smile.
+ OUTPUTS: scripts/blender/motion/make_listening.py; actions in listening.blend
+ VERIFY: Render a 12 s sequence: idle with listening clips on top at random
+ times; show it.
+ STOP IF: A clip looks mechanical (linear interpolation, identical timing).
+ Revise curves.
+ Page 16 of 24
+ Prompt library
+M3 -- Placeholder gestures
+ GOAL: Create 5 keyframed co-speech gestures to use until motion capture
+ replaces them.
+ INPUTS: Rig with 15 bones per hand; A8 pose test.
+ CONSTRAINTS: 1-4 s; upper body only; hands never cross through the body or
+ each other;
+ start and end in the idle rest pose so they blend cleanly. Name
+ each
+ MO-GES-0n-placeholder.
+ STEPS: 01 open palms (both hands, palms up, small outward move), 02 point
+ right,
+ 03 point left, 04 explain (one hand circles forward), 05 welcome (one
+ arm opens).
+ Use arcs, not straight lines; overlap timing so wrist trails elbow by
+ 2-3 frames.
+ OUTPUTS: scripts/blender/motion/make_gestures.py; actions in gestures.blend
+ VERIFY: Contact sheet of the key pose of each gesture plus a render of all
+ five in sequence.
+ STOP IF: A gesture would carry a meaning in sign language or local culture
+ that differs
+ from the intent. Flag it for review.
+M4 -- Expression presets
+ GOAL: Create facial expression poses: neutral, warm, encouraging, concerned,
+ surprised.
+ INPUTS: The face shapes available on the avatar.
+ CONSTRAINTS: Expressions use brows, eyes and cheeks; they must leave the
+ mouth free so
+ visemes can play on top; strength 0-1 as a single slider per
+ expression.
+ STEPS: Define each expression as a weighted mix of face shapes in
+ specs/expressions.yaml;
+ build a driver or action per expression; apply the same recipe to
+ every avatar.
+ OUTPUTS: specs/expressions.yaml; actions MO-FACE-*.
+ VERIFY: Contact sheet at strength 0.5 and 1.0 for each expression on two
+ avatars.
+ STOP IF: An expression changes the mouth shape so visemes look wrong.
+ Page 17 of 24
+ Prompt library
+M5 -- Lip-sync test clip
+ GOAL: Make a repeatable lip-sync test used by QA and by the web player.
+ INPUTS: A TTS audio file and its word or phoneme timings (JSON) from the
+ voice service;
+ specs/visemes.yaml.
+ CONSTRAINTS: Map phonemes to the 15 visemes with a lookup table in the repo;
+ blend
+ neighbouring visemes over 2-3 frames; jaw never closes fully
+ during vowels.
+ STEPS: Write scripts/blender/motion/lipsync_from_timings.py that reads the
+ JSON, keys the
+ viseme shape keys, adds blinks, and renders CAM_close with the audio.
+ OUTPUTS: lipsync_from_timings.py; renders/lipsync_test_<avatar>.mp4
+ VERIFY: Render the same sentence in English, Luganda and Swahili; watch each
+ and list
+ any visemes that arrive early or late.
+ STOP IF: The voice service gives no timings. Use forced alignment and tell me
+ which tool.
+M6 -- Sign preview
+ GOAL: Preview SMPL-X sign motion on the signing backdrop for review.
+ INPUTS: scripts/blender/preview_sign_motion.py (already written); a template
+ .blend with
+ an SMPL-X body; SC-04; a motion file assets/motion/sign/<file>.npz.
+ CONSTRAINTS: Sign motion only from recorded signers; never generate or edit
+ signs
+ yourself. SMPL-X renders are internal previews only (non-
+ commercial licence).
+ STEPS: Run the script headless with --demo first to check the pipeline; then
+ with the real
+ motion file and --out renders/sign/<file>.mp4; composite onto SC-04
+ with CAM_sign.
+ OUTPUTS: Preview MP4s for the review console.
+ VERIFY: Check every frame keeps both hands in frame; report any joints the
+ script skipped.
+ STOP IF: No real sign motion files exist yet. Run only the --demo check and
+ stop.
+ Page 18 of 24
+ Prompt library
+M7 -- Retarget external motion
+ GOAL: Retarget a motion clip from another skeleton (mocap file or SMPL-X)
+ onto the shared
+ MPFB rig and save it as a new action.
+ INPUTS: Source file (BVH or FBX from mocap, or SMPL-X .npz); the humanoid
+ bone map in
+ the avatar spec.
+ CONSTRAINTS: Keep the original file untouched; record source and licence in
+ LICENSES.yaml;
+ match rest poses before transferring; fix foot sliding and hand
+ contacts.
+ STEPS: Import the source; map bones by humanoid name; align rest poses; bake
+ the
+ retargeted motion to the MPFB rig; clean F-curves; trim to the clip
+ range;
+ test on two avatars of different heights.
+ OUTPUTS: scripts/blender/motion/retarget.py; the new action in the right
+ motion set.
+ VERIFY: Side-by-side render of source and retargeted motion.
+ STOP IF: The source licence is unknown, or it forbids redistribution in a
+ product.
+Physics prompts (PH1-PH4)
+PH1-PH2 are for batch video renders; PH3 is for live sessions; PH4 turns a bake into
+something the web player can show for a fixed clip.
+ Page 19 of 24
+ Prompt library
+PH1 -- Cloth setup
+ GOAL: Set up cloth simulation on an avatar's outfit for batch renders.
+ INPUTS: Avatar .blend with Top and Bottom and their 'pin' vertex groups (A5).
+ CONSTRAINTS: Cloth on the garments only; body gets a collision modifier
+ (thickness
+ outer 5 mm); quality steps 8; self-collision on for jackets
+ only; keep the
+ skinned version as the default and put the sim in a separate
+ 'sim' collection.
+ STEPS: Duplicate garments into the sim collection; add Cloth with the preset
+ closest to
+ the fabric in the spec (cotton, denim, wool); pin group from A5; add a
+ 20-frame
+ pre-roll that blends from rest pose into the clip's first pose.
+ OUTPUTS: scripts/blender/physics/setup_cloth.py; updated avatar .blend.
+ VERIFY: Simulate 60 frames of MO-GES-01; screenshot frames 1, 30 and 60.
+ STOP IF: Cloth explodes or passes through the body. Lower step size and
+ report settings.
+PH2 -- Bake and render a physics clip
+ GOAL: Bake cloth and hair for one clip and render it in a scene.
+ INPUTS: PH1 setup; a motion clip ID; a scene ID; a camera preset.
+ CONSTRAINTS: Bake to a disk cache under assets/cache/<avatar>/<clip>/ (git-
+ ignored);
+ trim the pre-roll from the render; bake 2 minutes per 10 s
+ clip.
+ STEPS: Write scripts/blender/physics/bake_cloth.py: link the avatar into the
+ scene, set
+ the clip, bake, render to renders/<scene>_<avatar>_<clip>.mp4 with
+ EEVEE.
+ OUTPUTS: bake_cloth.py; the MP4.
+ VERIFY: Play the MP4; list frames with interpenetration or jitter, if any.
+ STOP IF: The bake takes over 10 minutes. Simplify the garment first.
+ Page 20 of 24
+ Prompt library
+PH3 -- Spring bones for live use
+ GOAL: Add VRM 1.0 spring bones so hair and loose cloth move in the live web
+ player.
+ INPUTS: Bone chains from A4 (hair_*) and any cloth chains in the spec.
+ CONSTRAINTS: 4 chains per avatar; collider spheres on head, neck and both
+ shoulders;
+ settle within 1 s after motion stops; export through the VRM
+ add-on.
+ STEPS: Create spring-bone groups (stiffness 0.6-1.0, drag 0.4-0.6, gravity
+ 0.1-0.3 to
+ start); add colliders; export VRM; load in web/player with three-vrm;
+ tune by
+ playing MO-GES-01 and MO-IDLE-01.
+ OUTPUTS: Spring settings stored in the avatar spec; VRM export.
+ VERIFY: Screen recording or screenshots from the web player during and after
+ a gesture.
+ STOP IF: Hair passes through the head with colliders on. Report which chain.
+PH4 -- Bake to shape keys for web clips
+ GOAL: Turn a baked cloth simulation into animation the web player can play.
+ INPUTS: A PH2 bake for one clip.
+ CONSTRAINTS: glTF carries animation, not simulation; keep the result 3 MB
+ extra; only
+ for fixed clips (intros, product demos), never for live
+ sessions.
+ STEPS: Convert every N-th simulated frame to a shape key (N chosen to stay
+ within size),
+ key them in sequence, export the garment with the shape-key animation
+ in the clip
+ GLB.
+ OUTPUTS: assets/avatars/<ID>/export/<ID>_<clip>_cloth.glb
+ VERIFY: Play it in web/player next to the Blender render; compare.
+ STOP IF: The file exceeds 3 MB at N = 4. Use spring bones (PH3) instead.
+Batch, QA and web integration prompts (B1-B5)
+B2 and B4 are needed in the 5 days (Days 4 and 2); B1, B3 and B5 speed up later work.
+ Page 21 of 24
+ Prompt library
+B1 -- Thumbnails and previews for every asset
+ GOAL: Render a thumbnail and a 3-second preview for every avatar, scene and
+ motion clip.
+ INPUTS: All specs in specs/; SC-01 for avatars and clips.
+ CONSTRAINTS: 512 512 PNG thumbnails, 480p MP4 previews; EEVEE; output to
+ renders/library/<ID>.png and .mp4; skip assets whose source has
+ not changed.
+ STEPS: Write scripts/blender/batch/render_library.py that loops over specs,
+ links each
+ asset into SC-01, renders, and writes a library.json index (id, type,
+ version,
+ licence, thumbnail, preview).
+ OUTPUTS: render_library.py; renders/library/*; library.json.
+ VERIFY: Show 6 thumbnails in a grid and the library.json.
+ STOP IF: An asset fails QA. Skip it and list it.
+B2 -- QA in CI
+ GOAL: Rebuild and check assets automatically on every pull request.
+ INPUTS: check_asset.py; build scripts; export_web.py.
+ CONSTRAINTS: GitHub Actions on Linux; Blender 5.2 LTS headless; only rebuild
+ assets whose
+ script or spec changed; fail the build on any QA failure.
+ STEPS: Write .github/workflows/assets.yml: install Blender 5.2 LTS and MPFB
+ 2, detect
+ changed asset IDs, run each build script, export, run QA, upload the
+ QA JSON and
+ thumbnails as build artifacts.
+ OUTPUTS: assets.yml; a scripts/ci/changed_assets.py helper.
+ VERIFY: Open a test pull request that changes one scene; show the passing
+ run.
+ STOP IF: MPFB cannot be installed headless in CI. Propose caching a prepared
+ Blender.
+ Page 22 of 24
+ Prompt library
+B3 -- Synthetic hand-pose renders (after Day 5)
+ GOAL: Render labelled images of hands to supplement real sign language
+ training data.
+ INPUTS: Presenter rig; SC-04; a list of handshapes from the sign team.
+ CONSTRAINTS: Supplement only, never a replacement for recordings of Deaf
+ signers; vary skin
+ tone across all avatars, lighting, camera angle and sleeve
+ length; save joint
+ positions with every image.
+ STEPS: For each handshape, pose the hand, randomise the variables, render 4
+ cameras,
+ and write images plus a JSON of 2D and 3D joint positions.
+ OUTPUTS: scripts/blender/batch/render_handposes.py; datasets/synthetic_hands/
+ VERIFY: Show 12 random samples with joints drawn on top.
+ STOP IF: The sign team has not provided the handshape list. Do not invent
+ one.
+B4 -- Web player integration
+ GOAL: Build web/player: a React Three Fiber component that plays a 3D avatar
+ in a scene,
+ driven by live TTS events.
+ INPUTS: An avatar GLB or VRM (LOD1 desktop, LOD2 phone); a scene web GLB; the
+ motion set
+ GLB; specs/visemes.yaml.
+ CONSTRAINTS: Load with three.js GLTFLoader (and three-vrm for VRM spring
+ bones); layers:
+ idle gesture listening expression visemes and blinks on
+ top; pick LOD
+ by device; 30 fps on the reference phone.
+ STEPS: Component <AvatarPlayer avatarUrl sceneUrl motionUrl />; an event API
+ onViseme(id, weight, time),
+ onState('listening'|'thinking'|'speaking'), and
+ playGesture(id); a demo page that replays the M5 timing JSON with its
+ audio.
+ OUTPUTS: web/player/ (component, demo page, README).
+ VERIFY: Run the demo locally; report fps on desktop and in a mobile emulation
+ profile.
+ STOP IF: LOD2 plays below 30 fps on the phone profile. Report the slowest
+ part.
+ Page 23 of 24
+ Prompt library
+B5 -- Batch render job on AWS
+ GOAL: Run Blender renders for batch videos on an AWS spot GPU instance.
+ INPUTS: A video job JSON (avatar, scene, camera, motion clips, audio file,
+ captions);
+ the asset library on S3.
+ CONSTRAINTS: g6.xlarge spot; instance stops itself when the queue is empty;
+ output
+ uploaded to S3; no secrets in the repo (use the instance role).
+ STEPS: Write scripts/blender/batch/render_job.py (headless) and a small
+ worker that
+ pulls jobs from the queue, downloads assets, runs the render, adds
+ captions,
+ signs with C2PA, uploads, and reports status to the API.
+ OUTPUTS: render_job.py; worker script; a setup note for the AMI.
+ VERIFY: Submit one 10-second job and show the S3 output and the timing per
+ step.
+ STOP IF: A job would run longer than 30 minutes. Split it or ask.
+ Page 24 of 24
+ Wireframes
+Wireframes and Layouts
+These wireframes show layout and content, not visual style: grey boxes are content areas,
+short bars are placeholder text, and blue outlines mark the primary action on each screen.
+Screen numbers (W2-W8) match the site map.
+W1 Site map
+The dashboard holds 13 screens one level deep; the two screens end users see, consent
+capture and the widget, live outside it and work without a platform account.
+site map 21 screens in 3 areas
+For the 5-day build, Home, Personas with playground, the consent page, the widget, the
+basic sign review console, the asset library and Usage are built; the video studio is a
+simple form on Day 4 and becomes the full studio shown in W5 after Day 5.
+ Page 1 of 10
+ Wireframes
+W2 Dashboard home
+Home answers three questions in order: how much is being used, what to set up next, and
+what is waiting on the customer.
+W2 dashboard home desktop, sample values
+ Shell (all dashboard screens): top bar with organisation switcher, search and docs;
+ left navigation with the 11 sections; content area on a 12-column grid.
+ Stat cards link to Usage and billing; Get started disappears once all four steps are
+ done.
+ Needs attention lists consent waiting on an avatar subject, low credit and clips
+ waiting for review, each with its one action.
+ Recent sessions shows median reply time per session, so latency problems are visible
+ without opening Sessions.
+ Figures shown are sample values.
+W3 Create avatar and consent capture
+The wizard puts consent before media on purpose: the upload stays locked until the
+person in the photo has recorded consent on their own phone.
+ Page 2 of 10
+ Wireframes
+W3 create avatar (desktop) and consent capture (phone)
+ Wizard steps: Type Consent Media Review. Stock 3D avatars skip Consent,
+ because the platform holds their licence.
+ Consent link goes by SMS or email to the subject, not the customer, and expires after
+ 24 hours.
+ Phone page works without an account, in every launch language, on a 3G connection.
+ The phrase names the customer, the purpose and a one-time code, so a recording
+ cannot be reused for another customer.
+ Your rights opens the revocation page from the site map. Within the 5 days the
+ recording is stored and checked by a person; automated liveness and face matching
+ come after Day 5.
+W4 Persona builder and playground
+The builder and the playground share one screen so every change can be heard and seen
+at once; Save applies it, and Get embed code hands the developer the widget snippet.
+ Page 3 of 10
+ Wireframes
+W4 persona builder and playground desktop, sample conversation
+ Left: avatar picker (stock 3D, photoreal, consented photo avatars), voice and
+ language, brain (hosted model or the customer's endpoint), instructions, knowledge
+ files and tools, render mode (Auto picks 2D or 3D from the user's connection).
+ Right: live session with the persistent AI label, a state chip (listening, thinking,
+ speaking), captions over the video, microphone and text input, and End.
+ Latency line breaks the last reply into stages, which is how a developer sees whether
+ their own LLM endpoint is the slow part.
+ Transcript is saved with the session. The Luganda in the sample is illustrative; native
+ speakers review all tutor content.
+W5 Video studio
+The studio turns a script into a finished video: each scene picks its avatar, Blender scene,
+camera and gesture set, and Render queues one batch job on the GPU.
+ Page 4 of 10
+ Wireframes
+W5 video studio desktop, scene 2 selected
+ Script panel: one card per scene with its avatar, scene and length; the selected scene
+ is outlined.
+ Preview: a fast low-resolution draft with the AI-generated watermark always on;
+ aspect ratio switches 16:9, 9:16 and 1:1.
+ Inspector: per-scene choices come from the asset library (W8), so only QA-passed,
+ licensed assets can be picked.
+ Timeline: avatar, voice, captions and music tracks, with a playhead; captions can be
+ burned in or exported as a separate subtitle file.
+ Render shows a cost and time estimate before it queues; the result lands in Videos
+ with a download link and the job log.
+W6 Embed widget
+Customers add one script tag with a persona ID; the widget opens as a 360 px panel on
+desktop and full screen on a phone, and it falls back to the 3D avatar when the connection
+is too slow for video.
+ Page 5 of 10
+ Wireframes
+W6 embed widget desktop panel and phone full screen
+ Always shown: the AI label, captions, an End or close control, and a one-line notice
+ that the session is AI and may be recorded.
+ Input: hold-to-talk or open mic, with "Type instead" for noisy rooms and for users who
+ cannot speak.
+ Language chips switch the persona's language mid-session when the persona allows
+ it.
+ Low bandwidth: under about 300 kbps the widget drops video and renders the 3D
+ avatar locally from the GLB, with audio and visemes streamed; the chip tells the user
+ why it changed.
+ Theming: colour, corner radius, launcher position and greeting come from the
+ persona; nothing else on the customer's page is touched (shadow DOM).
+W7 Sign review console
+No sign-language clip ships until Deaf reviewers approve it; this console is where they
+watch each clip against its source text, rate it and send it back with timed comments.
+ Page 6 of 10
+ Wireframes
+W7 sign review console one clip under review
+ Queue: clips by ID and topic, with version and whether they were returned before.
+ Player: slow motion, front, side and hands close-up views, and a gloss track under the
+ scrubber so a comment pins to the exact sign.
+ Rating: five 1-5 scales; the release gate in the Development plan tab needs every
+ score at 4 or more from at least two Deaf reviewers.
+ Request changes returns the clip to the motion team with the notes and timed
+ comments; a new version re-enters the queue.
+ The console is built in the 5 days so the flow can be tested, but real reviews start after
+ Day 5, once paid Deaf partners are in place. The rating dots in the picture are
+ illustrative.
+W8 Asset library
+The asset library is where everything made in Blender with Claude and the MCP lands
+after CI; nothing reaches a persona or a video unless it passed QA, carries a licence entry
+and has a pinned version.
+ Page 7 of 10
+ Wireframes
+W8 asset library AV-01 selected
+ Filters: type (avatars, scenes, motion clips, physics bakes), QA status, licence and
+ how it was made (an MCP session or a CI rebuild from its spec).
+ Cards: ID, name, version, formats and LODs, with QA and licence chips.
+ Drawer: version history, the checks CI ran (glTF validator, triangle budget, viseme
+ count, licence file), the prompts and spec it was made from, and where it is used.
+ Pin version fixes which version personas and videos use, so a new build never
+ changes a live avatar by surprise. The numbers in the drawer are an example, not
+ measurements.
+W9 Layout system
+Every screen above is built from one responsive grid and one small set of shared
+components, so the five days go into features rather than one-off layouts.
+ Page 8 of 10
+ Wireframes
+W9 layout system 3 breakpoints
+Screen Desktop Tablet Phone
+W2 Home 4 stat cards in a row, 2 2 cards Cards stacked
+ list below
+W3 Create Stepper left, form Stepper on top One step per screen;
+avatar right consent on phone
+W4 Builder + Form 5 cols, Tabs: Configure / Tabs; playground full screen
+playground playground 7 cols Try it
+W5 Video studio Script, preview, Inspector in a View and render only;
+ inspector, timeline drawer editing needs a larger
+W6 Embed screen
+widget 360 px floating panel 360 px panel Full screen
+W7 Sign review
+ Queue, player, rating Queue in a Player, then rating below
+W8 Asset library side by side drawer
+ Filters, 3-col grid, 2-col grid, filters 1-col list, drawer full screen
+ drawer in a sheet
+Shared components
+Component Used in Rule
+App shell (nav rail, top bar, W2-W5, W7, Nav rail 64 px on desktop; bottom tabs
+breadcrumb) W8 on a phone
+ Page 9 of 10
+ Wireframes
+Component Used in Rule
+Avatar player W4, W5, W6,
+Primary button W7 2D video or 3D GLB; AI label and
+Status chip All captions always on
+Form field and dropdown W2, W7, W8 One per screen, accent outline;
+Drawer secondary buttons are plain outlines
+Consent banner W3, W4, W5
+ W5, W8 Green pass, amber fail or warning, grey
+ pending; always with a word, never
+ W3, W6 colour alone
+ Label above, 40 px tall, error text below
+ 320 px from the right on desktop; full
+ screen on a phone
+ Plain-language notice before any
+ recording or capture
+Spacing and type: an 8 px spacing step; Inter or the system font at 14 px body, 12 px
+captions, 20 px page titles.
+Accessibility: WCAG 2.2 AA contrast, keyboard access to every control, 44 px touch
+targets, captions on by default, and a text input on every voice screen.
+Build: React with Tailwind and shadcn/ui components on Vercel, with React Three
+Fiber inside the avatar player, matching the 5-day stack in the Development plan tab.
+ Page 10 of 10

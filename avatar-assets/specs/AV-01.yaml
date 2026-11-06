@@ -1,0 +1,33 @@
+id: AV-01
+type: avatar
+name: Amara                  # placeholder; community review before release
+identity:
+  age_range: 30s
+  gender: woman
+  region: East African
+  build: average
+height_m: 1.68
+look:
+  skin_tone: deep brown
+  hair_style: short natural
+  hair_colour: black
+  eye_colour: dark brown
+  outfit: smart casual, plain blouse and trousers
+voice:
+  languages: [Luganda, English]
+budgets:
+  lod0_tris: 60000
+  lod1_tris: 25000
+  lod2_tris: 10000
+rig:
+  mpfb_rig: game_engine
+  vrm_humanoid: true
+face:
+  arkit_set: reduced
+  visemes15: true
+physics:
+  spring_chains: []
+  cloth_bake: []
+licence:
+  source: MPFB2
+  licence: CC0
