@@ -18,6 +18,9 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | 2026-11-06 | Aaron records the 2D video and signs a consent note |
 | 2026-11-06 | Stay on the AWS Free plan for now; high AWS guidance |
 | 2026-11-06 | Blender Lab MCP add-on instead of the third-party one (ADR 2) |
+| 2026-11-06 | Blender 5.1.2 for hands-on work, not 5.2.3 |
+| 2026-11-06 | Hosted speech through LiveKit Inference until the GPU quota lands; no Deepgram or Cartesia keys |
+| 2026-11-06 | LLM is provider-agnostic through `LLM_CHAIN`; running on `groq,gemini`, with Claude and Grok supported but no keys yet |
 
 ## Accounts
 
@@ -25,7 +28,7 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 |---|---|
 | AWS | Profile `avatar-system`, account `760660184030`, `eu-north-1`, Free plan, $100 credits until 2027-05-06 |
 | AWS, do not use | Profiles `default` and `remwa` are account `355103369250` |
-| GitHub | `AaronFrancis05`; the repo will be private, no remote yet |
+| GitHub | `AaronFrancis05/AVATAR-SYSTEM`, private, `origin` |
 | Vercel | Team `taremwa-aaron-francis-projects` |
 | Supabase | Org "Land"; project not created yet |
 
@@ -33,7 +36,11 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 
 - The budget resets on 1 January. See `docs/runbook.md`.
 - GPU quota request `fdf263f8421b4c2bae7aa16510646b0772oEn8Il` was filed on 2026-11-06 for 8 vCPUs.
-- Portable Blender 5.2.3 is at `C:\Users\ARON\tools\blender-5.2.3-windows-x64`. Aaron's installed 5.1.2 has the MCP add-on.
+- Aaron's installed Blender 5.1.2 has the MCP add-on and is the hands-on version. Portable 5.2.3 is at `C:\Users\ARON\tools\blender-5.2.3-windows-x64` if needed.
 - `ktx` is not installed, so exports use meshopt only until it is.
 - Rekognition is not available in `eu-north-1`.
+- Aaron's Gemini key is free tier, which may let Google use content to improve its products (third-party sources; check Google's terms). Testing only: before any real person's conversation, move to a paid key or drop Gemini from `LLM_CHAIN`.
+- `VoxSign-Tech/Avatar-Implementation` on GitHub is public and is not this repo's remote.
+- Groq (`GROQ_API_KEY`, keys start `gsk_`) and xAI Grok (`XAI_API_KEY`) are different companies.
+- Gemini rejects deadlines under 10 s and `FallbackAdapter` sends 5 s; `_LiveGeminiLLM` raises it. The plugin also sends 2.5 models to `v1`, which rejects system prompts, so `_build_gemini` forces `v1beta`. Unit tests cannot show either; test LLM changes live, with a system prompt.
 - SMPL-X is non-commercial: internal previews only, and the template `.blend` needs Aaron's own registration.

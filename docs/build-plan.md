@@ -98,9 +98,9 @@ services/agent on g6.xlarge:  VAD and turn detection > ASR > LLM > TTS > viseme 
 | Part | Choice | Why |
 |---|---|---|
 | Media | LiveKit Cloud, Build tier | PDF's choice; the free tier covers the gate tests (verify limits at signup) |
-| Speech recognition | `faster-whisper` on the L4; Sunbird for Luganda and Swahili | `ASR_PROVIDER` switch falls back to Deepgram if the GPU is blocked |
+| Speech recognition | `faster-whisper` on the L4; Sunbird for Luganda and Swahili | `ASR_PROVIDER` switch uses hosted speech through LiveKit Inference until the GPU is available |
 | LLM | Any of Groq, Gemini, Claude or Grok, chosen by `LLM_CHAIN` and set per persona; later entries in the chain are fallbacks | Aaron's call on 2026-11-06: no lock-in to one vendor. Customers can still use their own OpenAI-compatible endpoint |
-| English TTS | Self-hosted Kokoro-82M (Apache-2.0) on the L4 | Fits A6 and the cost target, and exposes word timing. `TTS_PROVIDER` falls back to Cartesia |
+| English TTS | Self-hosted Kokoro-82M (Apache-2.0) on the L4 | Fits A6 and the cost target, and exposes word timing. `TTS_PROVIDER` uses LiveKit Inference until the GPU is available |
 | Luganda, Swahili TTS | Sunbird, one sentence at a time | No streaming API, so sentences are synthesised ahead of playback |
 | 2D lip-sync | MuseTalk 1.5, unless your research doc chose another | Real-time on a V100; L4 speed unmeasured; weights licence unclear |
 | REST API | Next.js routes on Vercel, OpenAPI from Zod schemas | One deploy, no extra server |
@@ -134,6 +134,7 @@ Each model stage (ASR, LLM, TTS, renderer) sits behind one interface, as NFR-MNT
 | Batch on Spot, request Spot quota | **On-demand**, stops itself when idle; On-Demand quota only | Spot and `CreateFleet` are denied on both the Free and Paid plans |
 | $200 credits, alarms at $50/$100/$150 | $100 credits, alarms at $25/$50/$75 | That's what your project has. Budget about 65 GPU hours, roughly $55 to $65 at nearby EU prices (Stockholm's rate unconfirmed) |
 | RTX workstation or remote desktop | Blender MCP on the laptop for authoring; renders and cloth bakes run headless on the GPU instance | Same scripts on both, and the MCP socket stays on localhost |
+| Blender 5.2 LTS | Blender 5.1.2 for hands-on work | Aaron's call on 2026-11-06. Add-on already works there, and the export scripts passed on both versions |
 | ARKit-52 is the hardest asset; reduced set in 5 days | Try MPFB's `faceunits01` (54 ARKit keys) and `visemes02` (15 visemes) first; hand-built reduced set is the fallback | May remove the plan's top risk. Pack licence must be confirmed first |
 | QA requires all 52 shapes, but the 5-day plan ships fewer | Add a `face.arkit_set` spec field; QA checks the declared set | Otherwise QA fails by design |
 | Visemes named `aa`, `ih` and so on | Map from MPFB's `viseme_*` names in `conventions.py` | Keeps one runtime standard |
@@ -211,7 +212,7 @@ Each stays marked as open in `docs/requirements-trace.md`:
 | **Now** | Copy the Pack PDFs, the Development Plan, and the Research Document if you have it, into `docs/source/` |
 | Day 1 | LiveKit Cloud URL, key and secret; at least one LLM key (Groq, Google, Anthropic or xAI). Put them in `.env.local`, never in chat |
 | Day 1 | Click Connect in the Blender MCP panel once Blender is open |
-| Day 1, if GPU blocked | Deepgram and Cartesia API keys, and a decision on upgrading to Paid |
+| Day 1, if GPU blocked | A decision on upgrading to Paid |
 | Day 2 | Your 2-minute video and a signed consent note (I'll give you a recording guide) |
 | Day 2 | A low-end Android phone for the fps test |
 | Day 3 | Sunbird API token; Resend API key; Google OAuth client for sign-in (optional, email works without it) |

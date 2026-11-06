@@ -21,14 +21,15 @@ Live progress for the build. The full agreed plan, with every change from the so
 - [x] S1 conventions, S2 asset QA, S3 web export (tested on a cube, Blender 5.1.2 and 5.2.3)
 - [x] Local client for the Blender MCP add-on
 - [x] First local commit
-- [ ] Private GitHub repo and first push (waiting on Aaron)
+- [x] Private GitHub repo and first push
 - [ ] CDK stack: S3, KMS, SQS, IAM role, GPU launch template, nightly stop
 
 ## Prototype 1 (Days 1-2)
 
-- [ ] Choose Blender 5.2.3 or 5.1.2 for hands-on work (Aaron)
+- [x] Blender 5.1.2 for hands-on work (Aaron)
 - [ ] Install MPFB 2, face packs and the VRM add-on
-- [ ] Agent worker: voice conversation over LiveKit, latency per stage (needs keys)
+- [x] Agent worker: LLM stage with `LLM_CHAIN`; 16 tests pass; Groq and Gemini called live, failover works both ways
+- [ ] Agent worker: voice conversation over LiveKit, latency per stage (LiveKit and LLM keys work)
 - [ ] Amara: A1 to A9
 - [ ] Scenes C1, C7, C8, C2; motion M1, M5
 - [ ] Web player (B4) and demo page
@@ -56,6 +57,4 @@ Live progress for the build. The full agreed plan, with every change from the so
 
 ## Waiting on Aaron
 
-- LiveKit URL, key and secret, and an Anthropic API key, in `.env.local`
-- Blender version choice
 - Session restart
