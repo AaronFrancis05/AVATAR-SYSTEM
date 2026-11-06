@@ -16,7 +16,7 @@ services/agent on g6.xlarge: VAD/turn detection > ASR > LLM > TTS > viseme timel
    |-- 2D mode: audio to services/lipsync, which publishes a video track
 ```
 
-Turn latency runs from the end-of-turn event to the first avatar audio and frame at the client. All stages stream: TTS starts on the LLM's first sentence, the renderer on the first audio chunk. Each stage (ASR, LLM, TTS, renderer) sits behind one interface (NFR-MNT-01), selected by `ASR_PROVIDER`, `TTS_PROVIDER` and persona settings.
+Turn latency runs from the end-of-turn event to the first avatar audio and frame at the client. All stages stream: TTS starts on the LLM's first sentence, the renderer on the first audio chunk. Each stage (ASR, LLM, TTS, renderer) sits behind one interface (NFR-MNT-01), selected by `ASR_PROVIDER`, `TTS_PROVIDER`, `LLM_CHAIN` and persona settings.
 
 ## Session states
 

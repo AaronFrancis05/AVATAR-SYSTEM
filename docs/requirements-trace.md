@@ -98,13 +98,13 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | NFR-SEC-03 | S | External pen test | NOT MET: after Day 5 |
 | NFR-PRV-01 | M | Delete raw media after 30 days | Planned D5 retention job |
 | NFR-PRV-02 | M | Access and deletion within 30 days | Manual via runbook |
-| NFR-PRV-03 | M | Cross-border transfer only with consent | Needs legal review: LLM and Sunbird calls leave the EU |
+| NFR-PRV-03 | M | Cross-border transfer only with consent | Needs legal review: LLM and Sunbird calls leave the EU; each vendor in `LLM_CHAIN` counts separately |
 | NFR-CMP-01 | M | Machine-readable AI marking | C2PA D4; audio marking open |
 | NFR-CMP-02 | M | AI disclosure at session start | Planned D5 |
 | NFR-ACC-01 | M | WCAG 2.2 AA | Planned; audit after Day 5 |
 | NFR-ACC-02 | M | Live captions in every session | Planned D3 |
 | NFR-OBS-01 | M | Per-stage metrics per session | Planned: Postgres and CloudWatch |
-| NFR-MNT-01 | M | Every model stage behind one interface | Planned D1 |
+| NFR-MNT-01 | M | Every model stage behind one interface | LLM stage built (`services/agent`), Groq and Gemini called live with failover both ways; ASR, TTS, renderer planned D1 |
 
 ## Use cases
 

@@ -99,7 +99,7 @@ services/agent on g6.xlarge:  VAD and turn detection > ASR > LLM > TTS > viseme 
 |---|---|---|
 | Media | LiveKit Cloud, Build tier | PDF's choice; the free tier covers the gate tests (verify limits at signup) |
 | Speech recognition | `faster-whisper` on the L4; Sunbird for Luganda and Swahili | `ASR_PROVIDER` switch falls back to Deepgram if the GPU is blocked |
-| LLM | Claude, `claude-haiku-5-5` for live latency, set per persona | Allowed by A6 as the hosted default; customers can use their own OpenAI-compatible endpoint |
+| LLM | Any of Groq, Gemini, Claude or Grok, chosen by `LLM_CHAIN` and set per persona; later entries in the chain are fallbacks | Aaron's call on 2026-11-06: no lock-in to one vendor. Customers can still use their own OpenAI-compatible endpoint |
 | English TTS | Self-hosted Kokoro-82M (Apache-2.0) on the L4 | Fits A6 and the cost target, and exposes word timing. `TTS_PROVIDER` falls back to Cartesia |
 | Luganda, Swahili TTS | Sunbird, one sentence at a time | No streaming API, so sentences are synthesised ahead of playback |
 | 2D lip-sync | MuseTalk 1.5, unless your research doc chose another | Real-time on a V100; L4 speed unmeasured; weights licence unclear |
@@ -153,7 +153,7 @@ Each model stage (ASR, LLM, TTS, renderer) sits behind one interface, as NFR-MNT
 | End of turn by a model, not a timer (FR-RTS-04) | LiveKit's model for English; voice-activity detection with a patience setting for Luganda and Swahili | LiveKit's model doesn't list either language. **FR-RTS-04 isn't met for those two.** This is FT-10's own fallback |
 | W6: drop to 3D under about 300 kbps | Fall back below 1.5 Mbit/s for 5 s | SRS says 2D needs about 1.5 Mbit/s; 300 kbit/s is the floor for 3D, so W6's number leaves 2D running on a link too slow for it |
 | Stock voices, one female and one male per language | Whatever Sunbird offers; checked against its live voice list | Older docs show one Luganda and one Swahili voice, which may leave FR-VOC-01 short |
-| Hosted LLM as an open model on the GPU | Claude API | One 22 GiB L4 can't hold a good LLM alongside ASR, TTS and lip-sync |
+| Hosted LLM as an open model on the GPU | Hosted Groq, Gemini, Claude or Grok API | One 22 GiB L4 can't hold a good LLM alongside ASR, TTS and lip-sync |
 | Kubernetes, two regions, 100 sessions, 10 s recovery | One warm worker, one Region, a session cap | Budget. Over the cap, sessions fail cleanly at the 30 s limit |
 | OpenTelemetry, Prometheus, Grafana | Per-stage metrics in Postgres, shown in the dashboard, plus CloudWatch | Meets FR-ADM-01 and NFR-OBS-01 with less to run |
 | Not in the Development Plan: abuse report form (FR-SAF-05), recording (FR-RTS-09), revocation identity code and deletion certificate (UC-11), operator screen | Added to Day 5 | All Must items. Recording is the first thing cut if time runs out |
@@ -200,7 +200,7 @@ Each stays marked as open in `docs/requirements-trace.md`:
 - **Blocks real people's avatars:** FR-CNS-02 liveness and face/voice match, FT-09 red-team, lawyer review, PDPO registration, DPIA.
 - **Features:** FR-AVT-02 photo avatars, FR-AVT-03 video twins, FR-VOC-02 voice cloning, Pipecat plugin, four of the seven languages, card payments, invisible watermark.
 - **Proof that needs people or money:** FT-01 at 500 sessions across four cities, FT-06 native rating panels, FT-07 ASR test sets, FT-08 scale to 100 sessions, FT-10 user trials.
-- **Data transfer:** hosted LLM and Sunbird calls send transcripts outside the EU, so NFR-PRV-03 needs legal review.
+- **Data transfer:** hosted LLM and Sunbird calls send transcripts outside the EU, so NFR-PRV-03 needs legal review. Each vendor in `LLM_CHAIN` counts separately.
 
 ## What I need from you
 
@@ -209,7 +209,7 @@ Each stays marked as open in `docs/requirements-trace.md`:
 | **Now** | Run `aws login` and the Toolkit wizard when I prompt you |
 | **Now** | Reconnect Supabase in your claude.ai connector settings |
 | **Now** | Copy the Pack PDFs, the Development Plan, and the Research Document if you have it, into `docs/source/` |
-| Day 1 | LiveKit Cloud URL, key and secret; Anthropic API key. Put them in `.env.local`, never in chat |
+| Day 1 | LiveKit Cloud URL, key and secret; at least one LLM key (Groq, Google, Anthropic or xAI). Put them in `.env.local`, never in chat |
 | Day 1 | Click Connect in the Blender MCP panel once Blender is open |
 | Day 1, if GPU blocked | Deepgram and Cartesia API keys, and a decision on upgrading to Paid |
 | Day 2 | Your 2-minute video and a signed consent note (I'll give you a recording guide) |
