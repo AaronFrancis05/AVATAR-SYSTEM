@@ -14,3 +14,4 @@ __pycache__/
 avatar-assets/renders/
 .turbo/
 coverage/
+tools/gatebot/audio/

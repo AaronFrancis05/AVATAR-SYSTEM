@@ -1,11 +1,19 @@
 # Agent worker
 
 Live conversation worker: LiveKit, speech recognition, LLM, speech, visemes. Python 3.12 with `uv`.
-So far only the LLM stage exists.
+Speech runs on LiveKit Inference until the GPU is available, using the LiveKit keys.
 
 ```
 uv sync
 uv run pytest
+uv run python -m avatar_agent.worker start
+```
+
+To test it, leave the worker running and play speech at it. Run `make_audio.ps1` once first.
+
+```
+powershell -File ../../tools/gatebot/make_audio.ps1
+uv run python -u ../../tools/gatebot/run.py --audio ../../tools/gatebot/audio
 ```
 
 ## LLM stage

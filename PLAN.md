@@ -29,7 +29,9 @@ Live progress for the build. The full agreed plan, with every change from the so
 - [x] Blender 5.1.2 for hands-on work (Aaron)
 - [ ] Install MPFB 2, face packs and the VRM add-on
 - [x] Agent worker: LLM stage with `LLM_CHAIN`; 16 tests pass; Groq and Gemini called live, failover works both ways
-- [ ] Agent worker: voice conversation over LiveKit, latency per stage (LiveKit and LLM keys work)
+- [x] Agent worker: voice conversation over LiveKit with per-stage latency, on LiveKit Inference; working, 14 of 15 turns replied
+- [x] `tools/gatebot`: headless client, plays speech, measures reply time, captures transcripts
+- [ ] Measure latency from a machine near LiveKit: the laptop's numbers are not valid (median 3.9 to 8.5 s; TLS 2 to 7 s, 1.2 GB RAM free)
 - [ ] Amara: A1 to A9
 - [ ] Scenes C1, C7, C8, C2; motion M1, M5
 - [ ] Web player (B4) and demo page
