@@ -27,12 +27,13 @@ Live progress for the build. The full agreed plan, with every change from the so
 ## Prototype 1 (Days 1-2)
 
 - [x] Blender 5.1.2 for hands-on work (Aaron)
-- [ ] Install MPFB 2, face packs and the VRM add-on
+- [x] Install MPFB 2.0.18, VRM 4.10.4 and face packs in Blender 5.1.2 (pinned in `tools/blender/addons.lock.json`)
+- [x] Install CC0 packs: system assets, `shirts01`, `pants01`
 - [x] Agent worker: LLM stage with `LLM_CHAIN`; 16 tests pass; Groq and Gemini called live, failover works both ways
 - [x] Agent worker: voice conversation over LiveKit with per-stage latency, on LiveKit Inference; working, 14 of 15 turns replied
 - [x] `tools/gatebot`: headless client, plays speech, measures reply time, captures transcripts
 - [x] Measured from a CPU server in `eu-north-1` (`infra/cpu-test`): Nova, 10 of 10 turns, reply median 1,373 ms, p95 1,663 ms; Flux slower at 1,546 ms. Laptop numbers are not valid
-- [ ] Amara: A1 to A9
+- [ ] Amara: A1 to A9 (A1, A2 done: `build_avatar.py`, 1.68 m, 53 bones, 47,140 tris by QA, 36,924 without hidden helpers; A3 next)
 - [ ] Scenes C1, C7, C8, C2; motion M1, M5
 - [ ] Web player (B4) and demo page
 - [ ] 2D lip-sync with Aaron's video (needs GPU, video, consent note)

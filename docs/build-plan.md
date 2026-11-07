@@ -135,7 +135,8 @@ Each model stage (ASR, LLM, TTS, renderer) sits behind one interface, as NFR-MNT
 | $200 credits, alarms at $50/$100/$150 | $100 credits, alarms at $25/$50/$75 | That's what your project has. Budget about 65 GPU hours, roughly $55 to $65 at nearby EU prices (Stockholm's rate unconfirmed) |
 | RTX workstation or remote desktop | Blender MCP on the laptop for authoring; renders and cloth bakes run headless on the GPU instance | Same scripts on both, and the MCP socket stays on localhost |
 | Blender 5.2 LTS | Blender 5.1.2 for hands-on work | Aaron's call on 2026-11-06. Add-on already works there, and the export scripts passed on both versions |
-| ARKit-52 is the hardest asset; reduced set in 5 days | Try MPFB's `faceunits01` (54 ARKit keys) and `visemes02` (15 visemes) first; hand-built reduced set is the fallback | May remove the plan's top risk. Pack licence must be confirmed first |
+| 70-bone rig | MPFB `game_engine` rig as shipped: 53 bones, 15 per hand, no face bones | Aaron's call on 2026-11-07. The face runs on shape keys, and hands meet the signing need. Revert to a 70-bone rig if motion, signing or retargeting needs it; bone names freeze at release, so decide before then |
+| ARKit-52 is the hardest asset; reduced set in 5 days | Try MPFB's `faceunits01` (52 ARKit keys, measured 2026-11-07; all names match) and `visemes02` (15 visemes) first; hand-built reduced set is the fallback | May remove the plan's top risk. Pack licence must be confirmed first |
 | QA requires all 52 shapes, but the 5-day plan ships fewer | Add a `face.arkit_set` spec field; QA checks the declared set | Otherwise QA fails by design |
 | Visemes named `aa`, `ih` and so on | Map from MPFB's `viseme_*` names in `conventions.py` | Keeps one runtime standard |
 | Same lip-sync path for all languages | Luganda and Swahili visemes come from the text, spread across the audio length | Sunbird gives no timing; both languages spell close to how they sound |

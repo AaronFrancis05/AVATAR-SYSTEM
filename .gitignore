@@ -12,6 +12,7 @@ __pycache__/
 *.blend1
 *.blend.*.bak
 avatar-assets/renders/
+avatar-assets/assets/avatars/*/*.blend
 .turbo/
 coverage/
 tools/gatebot/audio/

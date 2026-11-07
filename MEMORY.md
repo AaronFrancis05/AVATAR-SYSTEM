@@ -21,6 +21,8 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | 2026-11-06 | Blender 5.1.2 for hands-on work, not 5.2.3 |
 | 2026-11-06 | Hosted speech through LiveKit Inference until the GPU quota lands; no Deepgram or Cartesia keys |
 | 2026-11-06 | LLM is provider-agnostic through `LLM_CHAIN`; running on `groq,gemini`, with Claude and Grok supported but no keys yet |
+| 2026-11-07 | Keep the stopped CPU test server, bucket, parameter and role for Gate P1 |
+| 2026-11-07 | 53-bone MPFB `game_engine` rig instead of 70; revert if it fails later |
 
 ## Accounts
 
@@ -44,4 +46,6 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - `VoxSign-Tech/Avatar-Implementation` on GitHub is public and is not this repo's remote.
 - Groq (`GROQ_API_KEY`, keys start `gsk_`) and xAI Grok (`XAI_API_KEY`) are different companies.
 - Gemini rejects deadlines under 10 s and `FallbackAdapter` sends 5 s; `_LiveGeminiLLM` raises it. The plugin also sends 2.5 models to `v1`, which rejects system prompts, so `_build_gemini` forces `v1beta`. Unit tests cannot show either; test LLM changes live, with a system prompt.
+- `files.makehumancommunity.org` no longer resolves; `files2` is the only working MPFB pack mirror. Hashes are pinned in `tools/blender/addons.lock.json`.
+- MPFB and VRM add-ons loading in `--background` does not prove they are enabled in the open Blender; check `addon_utils.check` over MCP.
 - SMPL-X is non-commercial: internal previews only, and the template `.blend` needs Aaron's own registration.
