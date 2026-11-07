@@ -1,0 +1,67 @@
+{
+  "extensions": [
+    {
+      "file": "add-on-mpfb-v2.0.18.zip",
+      "licence": "GPL-3.0+",
+      "sha256": "c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad",
+      "urls": [
+        "https://extensions.blender.org/download/sha256:c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad/add-on-mpfb-v2.0.18.zip?repository=%2Fapi%2Fv1%2Fextensions%2F&blender_version_min=4.2.0"
+      ]
+    },
+    {
+      "file": "add-on-vrm-v4.10.4.zip",
+      "licence": "GPL-3.0+,MIT",
+      "sha256": "a711da721878d319a76eaaf9dc72c40de6b96d4ed95766f30666ecf7ae492f5b",
+      "urls": [
+        "https://extensions.blender.org/download/sha256:a711da721878d319a76eaaf9dc72c40de6b96d4ed95766f30666ecf7ae492f5b/add-on-vrm-v4.10.4.zip?repository=%2Fapi%2Fv1%2Fextensions%2F&blender_version_min=4.2.0&blender_version_max=5.3.0"
+      ]
+    }
+  ],
+  "packs": [
+    {
+      "file": "faceunits01.zip",
+      "urls": [
+        "https://files2.makehumancommunity.org/functional/faceunits01.zip",
+        "https://files.makehumancommunity.org/functional/faceunits01.zip"
+      ],
+      "licence": "CC0",
+      "sha256": "d113107bd7eb59f3af4df6fc0ec29bfcc593f496d0b336aec14f086a80ce7146"
+    },
+    {
+      "file": "visemes02.zip",
+      "urls": [
+        "https://files2.makehumancommunity.org/functional/visemes02.zip",
+        "https://files.makehumancommunity.org/functional/visemes02.zip"
+      ],
+      "licence": "CC0",
+      "sha256": "a69ab6fb95ddd5f56f70acc7e859f5f9c6ae613c527d577ea1571eff2183d29e"
+    },
+    {
+      "file": "makehuman_system_assets_cc0.zip",
+      "urls": [
+        "https://files2.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+        "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip"
+      ],
+      "licence": "CC0",
+      "sha256": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107"
+    },
+    {
+      "file": "shirts01_cc0.zip",
+      "urls": [
+        "https://files2.makehumancommunity.org/asset_packs/shirts01/shirts01_cc0.zip",
+        "https://files.makehumancommunity.org/asset_packs/shirts01/shirts01_cc0.zip"
+      ],
+      "licence": "CC0",
+      "sha256": "a5a723b0e84a109bb190fcfeac7f1de4138d875da3e30fe5b3340eac9f38bcd3"
+    },
+    {
+      "file": "pants01_cc0.zip",
+      "urls": [
+        "https://files2.makehumancommunity.org/asset_packs/pants01/pants01_cc0.zip",
+        "https://files.makehumancommunity.org/asset_packs/pants01/pants01_cc0.zip"
+      ],
+      "licence": "CC0",
+      "sha256": "e4e0ec60db34f279be291a83cfd7b342a7c5cf09bb7676682a5f39f4f6ac4ad9"
+    }
+  ]
+}
