@@ -38,6 +38,7 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - GPU quota request `fdf263f8421b4c2bae7aa16510646b0772oEn8Il` was filed on 2026-11-06 for 8 vCPUs.
 - Aaron's installed Blender 5.1.2 has the MCP add-on and is the hands-on version. Portable 5.2.3 is at `C:\Users\ARON\tools\blender-5.2.3-windows-x64` if needed.
 - `ktx` is not installed, so exports use meshopt only until it is.
+- Latency measured from the laptop is not valid (slow TLS, low RAM). Use `infra/cpu-test` and stop the server afterwards; it also stops itself 2 hours after boot.
 - Rekognition is not available in `eu-north-1`.
 - Aaron's Gemini key is free tier, which may let Google use content to improve its products (third-party sources; check Google's terms). Testing only: before any real person's conversation, move to a paid key or drop Gemini from `LLM_CHAIN`.
 - `VoxSign-Tech/Avatar-Implementation` on GitHub is public and is not this repo's remote.

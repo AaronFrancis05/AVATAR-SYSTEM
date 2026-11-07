@@ -81,7 +81,7 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 
 | ID | Pri | Requirement | v1.0 status |
 |---|---|---|---|
-| NFR-PERF-01 | M | p50 under 1.0 s, p95 under 1.5 s | Reported at Gate P1 against both this and the 1.5 s median |
+| NFR-PERF-01 | M | p50 under 1.0 s, p95 under 1.5 s | Interim, 10 turns, end of speech to first audio, hosted speech, in `eu-north-1`: median 1,373 ms, p95 1,663 ms. Gate P1 needs 50 conversations |
 | NFR-PERF-02 | M | 25 fps at 512x512, under 1% dropped | Measure on L4 at Day 2 |
 | NFR-PERF-03 | M | A/V offset within 45 ms | Measure at Gate P1 |
 | NFR-PERF-04 | S | Batch 720p within 2x duration | Measure D4 |
