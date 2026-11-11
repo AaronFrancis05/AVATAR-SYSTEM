@@ -48,4 +48,6 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - Gemini rejects deadlines under 10 s and `FallbackAdapter` sends 5 s; `_LiveGeminiLLM` raises it. The plugin also sends 2.5 models to `v1`, which rejects system prompts, so `_build_gemini` forces `v1beta`. Unit tests cannot show either; test LLM changes live, with a system prompt.
 - `files.makehumancommunity.org` no longer resolves; `files2` is the only working MPFB pack mirror. Hashes are pinned in `tools/blender/addons.lock.json`.
 - MPFB and VRM add-ons loading in `--background` does not prove they are enabled in the open Blender; check `addon_utils.check` over MCP.
+- Never call `bpy.ops.wm.open_mainfile` over the MCP socket: it hangs the open Blender (2026-11-11). Load a file headless instead: `blender file.blend --background --python script.py`.
+- Headless Blender buffers its stdout when redirected to a file, so nothing shows until it exits. Run long renders in the background and read the log after.
 - SMPL-X is non-commercial: internal previews only, and the template `.blend` needs Aaron's own registration.

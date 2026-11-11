@@ -4,6 +4,7 @@ In the open Blender, through tools/blender/send.py:
     import build_avatar; result = build_avatar.build_base(build_avatar.cv.require_spec("AV-01"))
 Headless:
     blender --background --python scripts/blender/avatars/build_avatar.py -- --id AV-01
+    blender AV-01_Amara.blend --background --python .../build_avatar.py -- --id AV-01 --only face
 
 Needs the MPFB add-on and the CC0 packs in tools/blender/addons.lock.json.
 """
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -466,12 +468,79 @@ def apply_materials(spec, hair_style=None):
             "textures": sorted(p.name for p in folder.iterdir())}
 
 
+FACE_PARTS = ("Teeth", "Tongue", "Eyes", "Eyebrows", "Eyelashes")
+
+
+def mirror_pairs(body):
+    """Rebuild every *Right key as the exact mirror of its *Left key (prompt A6 constraint).
+
+    The pack's own pairs differ by up to 1.1 mm (mouthSmile, measured 2026-11-11). The base
+    mesh is symmetric, so each vertex's mirror is its nearest neighbour across x = 0.
+    """
+    from mathutils.kdtree import KDTree
+
+    keys = body.data.shape_keys.key_blocks
+    basis = [v.co.copy() for v in keys[0].data]
+    tree = KDTree(len(basis))
+    for index, co in enumerate(basis):
+        tree.insert(co, index)
+    tree.balance()
+    mirror = [tree.find((-co.x, co.y, co.z))[1] for co in basis]
+    for left in [n for n in cv.ARKIT_52 if n.endswith("Left")]:
+        source, target = keys[left].data, keys[left[:-4] + "Right"].data
+        for index, partner in enumerate(mirror):
+            delta = source[partner].co - basis[partner]
+            target[index].co = basis[index] + Vector((-delta.x, delta.y, delta.z))
+
+
+def add_face_shapes(spec, hair_style=None):
+    """A6: all 52 ARKit face shapes from MPFB's CC0 faceunits01 pack, carried to the face parts.
+
+    Every avatar gets the full 52 so later ones can transfer from this master; QA checks only
+    the names the spec's face.arkit_set declares. Teeth, Tongue, Eyes, Eyebrows and Eyelashes
+    get a matching key wherever a shape moves the helper geometry they are fitted to (MPFB's
+    MHCLO interpolation), so jaw shapes move the teeth and blinks move the lashes. Right keys
+    are exact mirrors of Left keys. Garments and hair keep no face keys. Rerunning replaces,
+    never stacks.
+    """
+    face = services().FaceService
+    if not face.is_faceunits01_installed(force_recheck=True):
+        raise FileNotFoundError("faceunits01 pack not installed; see tools/blender/addons.lock.json")
+    body = bpy.data.objects["Body"]
+    for obj in bpy.data.objects:
+        if obj.type == "MESH" and obj.data.shape_keys:
+            for key in [k for k in obj.data.shape_keys.key_blocks if k.name in cv.ARKIT_52]:
+                obj.shape_key_remove(key)
+    face.load_targets(body, load_microsoft_visemes=False, load_meta_visemes=False, load_arkit_faceunits=True)
+    keys = body.data.shape_keys.key_blocks
+    missing = [n for n in cv.ARKIT_52 if n not in keys]
+    if missing:
+        raise ValueError(f"faceunits01 did not provide {missing}")
+    for name in cv.ARKIT_52:
+        keys[name].value = 0.0
+    mirror_pairs(body)
+    face.interpolate_targets(body)
+    for obj in bpy.data.objects:
+        if obj is not body and obj.type == "MESH" and obj.data.shape_keys and obj.name.split(".")[0] not in FACE_PARTS:
+            for key in [k for k in obj.data.shape_keys.key_blocks if k.name in cv.ARKIT_52]:
+                obj.shape_key_remove(key)
+    _, blend = paths(spec, hair_style)
+    carried = {o.name: len([k for k in o.data.shape_keys.key_blocks if k.name in cv.ARKIT_52])
+               for o in bpy.data.objects if o.type == "MESH" and o.data.shape_keys}
+    return {"blend": cv.save_blend_safely(str(blend)), "qa_checks": spec["face"]["arkit_set"],
+            "keys_per_object": carried}
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     spec = cv.require_spec(argv[argv.index("--id") + 1])
     hair_style = argv[argv.index("--hair") + 1] if "--hair" in argv else None
+    if "--only" in argv:  # one step on the open file, e.g. "face" for A6
+        print({"face": add_face_shapes}[argv[argv.index("--only") + 1]](spec, hair_style))
+        return
     print(build_base(spec, hair_style))
     print(apply_materials(spec, hair_style))
+    print(add_face_shapes(spec, hair_style))
 
 
 if __name__ == "__main__":
