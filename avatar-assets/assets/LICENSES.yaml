@@ -4,6 +4,8 @@
 #   licence: CC0
 #   author: makehumancommunity
 #   date: 2026-11-07
+  packs: [makehuman_system_assets, shirts01, pants01, faceunits01, visemes02]
+  note: hair is scripted in scripts/blender/avatars/hair.py, no outside asset
 AV-01:
   source: MPFB2
   licence: CC0

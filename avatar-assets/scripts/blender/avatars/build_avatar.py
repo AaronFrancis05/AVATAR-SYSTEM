@@ -51,6 +51,19 @@ PORE_NORMAL_STRENGTH = 0.08
 PORE_SEED = 1  # fixed, so a rebuild writes identical textures
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
+# Spec outfit -> CC0 MPFB garments and flat colours (sRGB). Chosen from a render of every plain
+# CC0 option; the packs' own textures carry distress marks and logos, so colours replace them.
+OUTFIT = {
+    "smart casual, plain blouse and trousers": {
+        "Top": ("toigo_basic_tucked_t-shirt", (0.13, 0.35, 0.38)),
+        "Bottom": ("toigo_wool_pants", (0.12, 0.12, 0.13)),
+    },
+}
+PIN_DEPTH_M = 0.03  # collar and waistband rows that cloth simulation keeps fixed
+
+# Small face parts share one 2048 atlas and one material, so the avatar stays within 6 materials.
+FACE_ATLAS = {"Teeth": (0.0, 0.5), "Tongue": (0.5, 0.5), "Eyebrows": (0.0, 0.0), "Eyelashes": (0.5, 0.0)}
+
 # (asset type, file fragment, object name). Face assets every avatar shares.
 FACE_ASSETS = (
     ("eyes", "high-poly/high-poly.mhclo", "Eyes"),
@@ -136,6 +149,73 @@ def paths(spec, hair_style=None):
     return root, root / f"{name}{suffix}.blend"
 
 
+def pin_rows(obj, keep):
+    """Vertex group 'pin': the verts `keep` selects, in world space, for cloth simulation."""
+    group = obj.vertex_groups.new(name="pin")
+    chosen = [v.index for v in obj.data.vertices if keep(obj.matrix_world @ v.co)]
+    group.add(chosen, 1.0, "REPLACE")
+    return len(chosen)
+
+
+def hide_under_garments(body, garments):
+    """Mask body vertices a garment covers, eroded one ring so hems and collars stay clean."""
+    from collections import defaultdict
+
+    from mathutils.bvhtree import BVHTree
+
+    graph = bpy.context.evaluated_depsgraph_get()
+    trees = [BVHTree.FromObject(g, graph) for g in garments]
+    mesh = body.data
+    body_group = body.vertex_groups["body"].index
+    rotation = body.matrix_world.to_3x3()
+    covered = set()
+    for vertex in mesh.vertices:
+        if not any(g.group == body_group and g.weight > 0.5 for g in vertex.groups):
+            continue  # helper geometry is already masked
+        origin = body.matrix_world @ vertex.co
+        normal = (rotation @ vertex.normal).normalized()
+        if any(t.ray_cast(origin + normal * 0.001, normal, 0.05)[0] is not None for t in trees):
+            covered.add(vertex.index)
+    neighbours = defaultdict(set)
+    for edge in mesh.edges:
+        a, b = edge.vertices
+        neighbours[a].add(b)
+        neighbours[b].add(a)
+    hidden = set(covered)
+    for _ in range(2):  # two rings, so nothing hidden shows inside a sleeve or collar
+        hidden = {i for i in hidden if neighbours[i] <= hidden}
+    hidden = sorted(hidden)
+    body.vertex_groups.new(name="Delete.outfit").add(hidden, 1.0, "REPLACE")
+    mask = body.modifiers.new("Hide under outfit", "MASK")
+    mask.vertex_group = "Delete.outfit"
+    mask.invert_vertex_group = True
+    return len(hidden)
+
+
+def add_outfit(spec, body, rig):
+    """A5: fitted Top and Bottom from MPFB, rigged by MPFB's weight transfer, with pin groups."""
+    svc = services()
+    outfit = spec["look"]["outfit"]
+    if outfit not in OUTFIT:
+        raise ValueError(f"{spec['id']}: no garment mapping for {outfit!r}")
+    neck_z = (rig.matrix_world @ rig.data.bones["neck_01"].head_local).z
+    garments = []
+    for name, (asset, _) in OUTFIT[outfit].items():
+        path = svc.AssetService.find_asset_absolute_path(f"{asset}/{asset}.mhclo", asset_subdir="clothes")
+        if path is None:
+            raise FileNotFoundError(f"MPFB garment not found: {asset}")
+        obj = svc.HumanService.add_mhclo_asset(path, body, asset_type="Clothes", material_type="MAKESKIN")
+        obj.name = name
+        garments.append(obj)
+        bpy.context.view_layer.update()
+        if name == "Top":
+            pin_rows(obj, lambda p: p.z > neck_z - PIN_DEPTH_M and (p.x ** 2 + (p.y + 0.03) ** 2) < 0.11 ** 2)
+        else:
+            top_z = max((obj.matrix_world @ v.co).z for v in obj.data.vertices)
+            pin_rows(obj, lambda p: p.z > top_z - PIN_DEPTH_M)
+    return hide_under_garments(body, garments)
+
+
 def build_base(spec, hair_style=None):
     """A2 and A4: body, face assets, rig and scripted hair, saved as the master or a variant."""
     clear_scene()
@@ -144,6 +224,7 @@ def build_base(spec, hair_style=None):
     add_face_assets(body)
     root, blend = paths(spec, hair_style)
     hair_styles.build(hair_style or spec["look"]["hair_style"], body, rig, root / "textures")
+    hidden = add_outfit(spec, body, rig)
     body.name = "Body"
     rig.name = f"{spec['id']}_rig"
     bpy.context.view_layer.update()
@@ -156,6 +237,10 @@ def build_base(spec, hair_style=None):
         "bones": len(rig.data.bones),
         "objects": {o.name: len(o.data.polygons) for o in meshes},
         "scales": {o.name: [round(v, 4) for v in o.scale] for o in [rig, body]},
+        "body_modifiers": [(m.type, getattr(m, "vertex_group", "")) for m in body.modifiers],
+        "hidden_under_outfit": hidden,
+        "pins": {o.name: len([v for v in o.data.vertices if any(g.group == o.vertex_groups["pin"].index for g in v.groups)])
+                 for o in meshes if "pin" in o.vertex_groups},
     }
     report["blend"] = cv.save_blend_safely(str(blend))
     return report
@@ -173,7 +258,7 @@ def save_png(pixels, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     height, width = pixels.shape[:2]
     image = bpy.data.images.new(path.stem, width, height, alpha=True)
-    image.pixels.foreach_set(np.clip(pixels, 0, 1).ravel())
+    image.pixels.foreach_set(np.clip(pixels, 0, 1).astype(np.float32).ravel())
     image.filepath_raw = str(path)
     image.file_format = "PNG"
     image.save()
@@ -291,11 +376,77 @@ def apply_eyes(spec, eyes, folder):
     bsdf.inputs["Coat Roughness"].default_value = 0.03
 
 
-def apply_teeth(teeth):
-    material = teeth.material_slots[0].material
+def quadrant(pixels, size):
+    """Resample an RGBA image to size x size by block mean or nearest repeat."""
+    height = pixels.shape[0]
+    if height > size:
+        f = height // size
+        return pixels.reshape(size, f, size, f, 4).mean(axis=(1, 3))
+    if height < size:
+        return np.repeat(np.repeat(pixels, size // height, axis=0), size // height, axis=1)
+    return pixels
+
+
+def apply_face_atlas(objects, folder):
+    """Teeth, Tongue, Eyebrows and Eyelashes: one 2048 atlas, one alpha-clipped material."""
+    size = cv.TEX_SIZE[0]
+    half = size // 2
+    atlas = np.zeros((size, size, 4), dtype=np.float32)
+    for name, (ox, oy) in FACE_ATLAS.items():
+        obj = objects[name]
+        pixels = quadrant(load_pixels(texture_path(obj)), half)
+        x, y = int(ox * size), int(oy * size)
+        atlas[y:y + half, x:x + half] = pixels
+        uv = obj.data.uv_layers.active.data
+        for loop in uv:
+            loop.uv = (loop.uv.x * 0.5 + ox, loop.uv.y * 0.5 + oy)
+    path = save_png(atlas, folder / "face_parts_base_color.png")
+    material = objects["Teeth"].material_slots[0].material
     material.name = "Teeth"
-    bsdf = next(n for n in material.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.35
+    tree, bsdf = principled(material)
+    image = image_node(tree, path)
+    tree.links.new(image.outputs["Color"], bsdf.inputs["Base Color"])
+    clip = tree.nodes.new("ShaderNodeMath")
+    clip.operation = "GREATER_THAN"
+    clip.inputs[1].default_value = 0.5
+    tree.links.new(image.outputs["Alpha"], clip.inputs[0])
+    tree.links.new(clip.outputs[0], bsdf.inputs["Alpha"])
+    material.surface_render_method = "DITHERED"
+    bsdf.inputs["Roughness"].default_value = 0.4
+    for name in FACE_ATLAS:
+        obj = objects[name]
+        for slot in obj.material_slots:
+            slot.material = material
+
+
+def fabric_normal(folder):
+    """A fine weave normal map shared by both garments; seeded, so it rebuilds identically."""
+    size = 512
+    y, x = np.mgrid[0:size, 0:size]
+    noise = np.random.default_rng(PORE_SEED + 1).standard_normal((size, size)).astype(np.float32)
+    weave = 0.5 * (np.sin(x * 2 * np.pi / 4) + np.sin(y * 2 * np.pi / 4)) + 0.6 * (noise - blur(noise, 1))
+    grad_y, grad_x = np.gradient(weave / np.abs(weave).max())
+    normal = np.dstack((-grad_x * 2.0, -grad_y * 2.0, np.ones_like(weave)))
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    return save_png(np.dstack((normal * 0.5 + 0.5, np.ones_like(weave))), folder / "fabric_normal.png")
+
+
+def apply_garments(spec, objects, folder):
+    normal = fabric_normal(folder)
+    for name, (_, colour) in OUTFIT[spec["look"]["outfit"]].items():
+        obj = objects[name]
+        material = obj.material_slots[0].material
+        material.name = name
+        tree, bsdf = principled(material)
+        bsdf.inputs["Base Color"].default_value = (*[c ** 2.2 for c in colour], 1.0)  # sRGB to linear
+        bsdf.inputs["Roughness"].default_value = 0.85
+        bsdf.inputs["Specular IOR Level"].default_value = 0.3
+        bump = tree.nodes.new("ShaderNodeNormalMap")
+        bump.inputs["Strength"].default_value = 0.4
+        tree.links.new(image_node(tree, normal, non_color=True).outputs["Color"], bump.inputs["Color"])
+        tree.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        for slot in obj.material_slots:
+            slot.material = material
 
 
 def apply_materials(spec, hair_style=None):
@@ -305,8 +456,13 @@ def apply_materials(spec, hair_style=None):
     objects = bpy.data.objects
     apply_skin(spec, objects["Body"], folder)
     apply_eyes(spec, objects["Eyes"], folder)
-    apply_teeth(objects["Teeth"])
+    apply_face_atlas(objects, folder)
+    apply_garments(spec, objects, folder)
+    used = {s.material for o in bpy.data.objects if o.type == "MESH" for s in o.material_slots}
+    for material in [m for m in bpy.data.materials if m not in used]:
+        bpy.data.materials.remove(material, do_unlink=True)
     return {"blend": cv.save_blend_safely(str(blend)),
+            "materials": sorted(m.name for m in bpy.data.materials),
             "textures": sorted(p.name for p in folder.iterdir())}
 
 
