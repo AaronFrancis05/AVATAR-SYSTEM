@@ -31,12 +31,13 @@ BUN_SINK = 0.02  # how far the dome's base sits below the top of the head
 BUN_TURNS = 9  # coils of braid wrapped around the dome; they overlap, so no gaps show
 BUN_COIL_SEGMENTS = 22  # per turn
 
-# Long wavy: centre part, cards falling past the shoulders, face kept clear.
-CARDS = 150
+# Long wavy: centre part; strands hug the head down to the ears, then fall in waves past the
+# shoulders. Two layers: a wide inner layer for volume, a narrower lifted layer for detail.
+CARD_LAYERS = ((110, 0.05, 0.0, 0.010), (80, 0.035, 0.006, 0.016))  # count, width, lift, wave
 CARD_SEGMENTS = 14
-CARD_WIDTH = 0.045
-CARD_LENGTH = (0.34, 0.46)
-FACE_CLEAR_X = 0.085
+CARD_LENGTH = (0.36, 0.48)
+RELEASE_DROP = 0.07  # strands leave the scalp this far below the head centre, near the ears
+FACE_CLEAR_X = 0.075
 
 
 def build(style, body, rig, folder):
@@ -96,26 +97,28 @@ def strand_atlas(size=1024):
         shade = np.zeros((size, half), dtype=np.float32)
         for _ in range(count):
             centre = rng.uniform(0.04, 0.96) * half
-            amp = rng.uniform(0.03, 0.07) * half
-            freq, phase = rng.uniform(2.5, 4.0), rng.uniform(0, 2 * math.pi)
+            amp = rng.uniform(0.03, 0.06) * half if opaque else rng.uniform(0.05, 0.11) * half
+            freq, phase = rng.uniform(1.6, 3.2), rng.uniform(0, 2 * math.pi)
             width = rng.uniform(0.010, 0.022) * half
             wave = 2 * math.pi * (freq * rows + phase)
             taper = np.ones_like(rows) if opaque else 1 - 0.6 * rows ** 3
             dist = np.abs(cols[None, :] - (centre + amp * np.sin(wave))[:, None]) / (width * taper[:, None])
             strand = np.clip(1 - dist, 0, 1) ** 1.2
             if not opaque:
-                strand *= (1 - rows ** 6)[:, None]  # soft tips
+                end = rng.uniform(0.72, 1.0)  # strands end at different lengths, so tips are ragged
+                strand *= (np.clip((end - rows) / 0.12, 0, 1) * np.clip(rows / 0.12, 0, 1))[:, None]
             tone = rng.uniform(0.7, 1.3) * (0.6 + 0.6 * (0.5 + 0.5 * np.cos(wave)))  # sheen on crests
             shade = shade * (1 - strand) + strand * tone[:, None]
             cover = 1 - (1 - cover) * (1 - strand)
-        rgb = HAIR_BLACK * np.clip(shade, 0.35, 1.6)[..., None]
-        alpha = np.ones_like(cover) if opaque else cover
+        rgb = HAIR_BLACK * np.clip(shade, 0.35, 1.2 if opaque else 1.5)[..., None] * (0.8 if opaque else 1.0)
+        edge = np.clip(np.minimum(cols, half - cols) / (0.07 * half), 0, 1)[None, :]  # no straight edges
+        alpha = np.ones_like(cover) if opaque else cover * edge
         out[:, side * half:(side + 1) * half] = np.dstack((rgb, alpha))
     # Under the clip the colour stays dark, so no light fringe shows at strand edges.
     return out
 
 
-def hair_material(base, normal=None, clip=None, double_sided=False):
+def hair_material(base, normal=None, clip=None, double_sided=False, roughness=0.55, specular=0.5):
     material = bpy.data.materials.new("Hair")
     material.use_nodes = True
     tree = material.node_tree
@@ -141,7 +144,8 @@ def hair_material(base, normal=None, clip=None, double_sided=False):
         tree.links.new(threshold.outputs[0], bsdf.inputs["Alpha"])
         material.surface_render_method = "DITHERED"
     material.use_backface_culling = not double_sided
-    bsdf.inputs["Roughness"].default_value = 0.55
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Specular IOR Level"].default_value = specular
     return material
 
 
@@ -343,61 +347,80 @@ def build_updo(body, rig, folder):
     return finish(bm, rig, body.users_collection[0], material)
 
 
-def grow_card(start, side, length, bvh, centre):
-    """A strand path from the scalp: down and away from the part, kept off the body and face."""
+def grow_card(root, side, length, lift, scalp, body, centre, release_z):
+    """A strand path: combed over the scalp away from the part, released near the ears, then
+    falling with a gentle outward drift. Returns (points, normals) with normals facing out."""
     step = length / CARD_SEGMENTS
-    direction = Vector((side * 0.5, 0.15, -1.0)).normalized()
-    points = [start.copy()]
-    point = start.copy()
+    points, normals = [root.copy()], []
+    point = root.copy()
     for k in range(CARD_SEGMENTS):
-        point = point + direction * step
-        nearest, normal, _, _ = bvh.find_nearest(point)
-        margin = 0.006 + 0.012 * (k + 1) / CARD_SEGMENTS
-        if nearest is not None and (point - nearest).dot(normal) < margin:
-            point = nearest + normal * margin
-        if point.y < centre.y - 0.02 and abs(point.x) < FACE_CLEAR_X and point.z > centre.z - 0.13:
-            point.x = math.copysign(FACE_CLEAR_X, point.x or side)
+        if point.z > release_z:
+            ahead = point + Vector((side * 0.45, 0.0, -1.0)).normalized() * step
+            location, normal, _, _ = scalp.find_nearest(ahead)
+            if location is None:
+                location, normal = ahead, Vector((side, 0, 0))
+            volume = 0.003 + 0.008 * min(1.0, (k + 1) * step / 0.09)  # hair thickens away from the root
+            point = location + normal * (volume + lift)
+        else:
+            point = point + Vector((side * 0.12, 0.04, -1.0)).normalized() * step
+            location, normal, _, _ = body.find_nearest(point)
+            margin = 0.012 + lift
+            if location is not None and (point - location).dot(normal) < margin:
+                point = location + normal * margin
+            normal = Vector((point.x - centre.x, point.y - centre.y, 0))
+            normal = normal.normalized() if normal.length > 1e-6 else Vector((side, 0, 0))
+        if point.y < centre.y - 0.03 and abs(point.x) < FACE_CLEAR_X and point.z > centre.z - 0.16:
+            point.x = math.copysign(FACE_CLEAR_X, side)  # never across the eyes or mouth
         points.append(point.copy())
-        direction = (direction * 0.5 + Vector((0, 0, -0.5))).normalized()
-    return points
+        normals.append(normal)
+    normals.insert(0, normals[0])
+    return points, normals
 
 
 def build_wavy(body, rig, folder):
     rng = np.random.default_rng(SEED)
     centre, radius = head_frame(body)
-    bm = scalp_shell(body, 0.003)
+    bm = scalp_shell(body, 0.0)
+    scalp = BVHTree.FromBMesh(bm)
     uv = bm.loops.layers.uv.new("UVMap")
+    for vert in bm.verts:
+        vert.co += vert.normal * 0.003
     up = Vector((0, 0.1, 1)).normalized()
     spherical_uv(bm, uv, list(bm.faces), centre, up,
                  lambda a, p: (0.02 + 0.46 * ((a + math.pi) % (2 * math.pi)) / (2 * math.pi), p / math.pi))
 
     faces = list(bm.faces)
     areas = np.array([f.calc_area() for f in faces])
-    roots = [faces[i] for i in rng.choice(len(faces), CARDS, p=areas / areas.sum())]
     graph = bpy.context.evaluated_depsgraph_get()
-    bvh = BVHTree.FromObject(body, graph)
-    for number, face in enumerate(roots):
-        corner = face.verts[int(rng.integers(len(face.verts)))].co
-        start = face.calc_center_median().lerp(corner, float(rng.uniform(0, 0.8)))
-        side = 1.0 if start.x > 0.008 else -1.0 if start.x < -0.008 else (1.0 if number % 2 else -1.0)
-        path = grow_card(start, side, float(rng.uniform(*CARD_LENGTH)), bvh, centre)
-        phase = float(rng.uniform(0, 2 * math.pi))
-        pairs = []
-        for i, point in enumerate(path):
-            s = i / CARD_SEGMENTS
-            tangent = path[min(i + 1, CARD_SEGMENTS)] - path[max(i - 1, 0)]
-            outward = Vector((point.x - centre.x, point.y - centre.y, 0))
-            outward = outward.normalized() if outward.length > 1e-6 else FRONT
-            across = tangent.cross(outward).normalized()
-            middle = point + outward * 0.005 * math.sin(2 * math.pi * 2.5 * s + phase)
-            half = CARD_WIDTH * (1 - 0.35 * s) / 2
-            pairs.append((bm.verts.new(middle - across * half), bm.verts.new(middle + across * half), s))
-        for (a0, b0, s0), (a1, b1, s1) in zip(pairs, pairs[1:]):
-            face = bm.faces.new((a0, b0, b1, a1))
-            face.smooth = True
-            for loop, coord in zip(face.loops, ((0.5, s0), (1.0, s0), (1.0, s1), (0.5, s1))):
-                loop[uv].uv = coord
+    body_tree = BVHTree.FromObject(body, graph)
+    for count, width, lift, wave in CARD_LAYERS:
+        for number, index in enumerate(rng.choice(len(faces), count, p=areas / areas.sum())):
+            face = faces[index]
+            corner = face.verts[int(rng.integers(len(face.verts)))].co
+            root = face.calc_center_median().lerp(corner, float(rng.uniform(0, 0.8)))
+            side = 1.0 if root.x > 0.006 else -1.0 if root.x < -0.006 else (1.0 if number % 2 else -1.0)
+            release_z = centre.z - RELEASE_DROP + float(rng.uniform(-0.03, 0.02))  # no straight edge
+            path, normals = grow_card(root, side, float(rng.uniform(*CARD_LENGTH)), lift,
+                                      scalp, body_tree, centre, release_z)
+            phase = float(rng.uniform(0, 2 * math.pi))
+            twist = float(rng.uniform(-0.35, 0.35))
+            pairs = []
+            for i, (point, normal) in enumerate(zip(path, normals)):
+                s = i / CARD_SEGMENTS
+                tangent = (path[min(i + 1, CARD_SEGMENTS)] - path[max(i - 1, 0)]).normalized()
+                across = tangent.cross(normal).normalized()
+                across.rotate(Matrix.Rotation(twist * s, 3, tangent))
+                free = max(0.0, min(1.0, (release_z - point.z) / 0.05))  # 0 on the scalp
+                swing = free * wave * math.sin(2 * math.pi * 2.2 * s + phase)
+                middle = point + normal * swing + across * (0.5 * swing)
+                half = width * (0.45 + 0.55 * min(1.0, s / 0.3)) * (1 - 0.35 * s) / 2  # narrow at the root
+                pairs.append((bm.verts.new(middle - across * half), bm.verts.new(middle + across * half), s))
+            for (a0, b0, s0), (a1, b1, s1) in zip(pairs, pairs[1:]):
+                face = bm.faces.new((a0, b0, b1, a1))
+                face.smooth = True
+                for loop, coord in zip(face.loops, ((0.5, s0), (1.0, s0), (1.0, s1), (0.5, s1))):
+                    loop[uv].uv = coord
 
     base = save_png(strand_atlas(), folder / "hair_wavy_base_color.png")
-    material = hair_material(base, clip=0.35, double_sided=True)
+    material = hair_material(base, clip=0.3, double_sided=True, roughness=0.7, specular=0.25)
     return finish(bm, rig, body.users_collection[0], material)
