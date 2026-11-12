@@ -131,6 +131,11 @@ def _parse_spec(text):
     return root
 
 
+def read_yaml(path):
+    """Read a small YAML file in the specs subset (recipes such as specs/visemes.yaml)."""
+    return _parse_spec(Path(path).read_text(encoding="utf-8"))
+
+
 def _lookup(spec, dotted):
     node = spec
     for part in dotted.split("."):

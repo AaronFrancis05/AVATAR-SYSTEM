@@ -5,6 +5,7 @@ In the open Blender, through tools/blender/send.py:
 Headless:
     blender --background --python scripts/blender/avatars/build_avatar.py -- --id AV-01
     blender AV-01_Amara.blend --background --python .../build_avatar.py -- --id AV-01 --only face
+    ... --only visemes     # A7, from the recipe in specs/visemes.yaml
 
 Needs the MPFB add-on and the CC0 packs in tools/blender/addons.lock.json.
 """
@@ -531,16 +532,114 @@ def add_face_shapes(spec, hair_style=None):
             "keys_per_object": carried}
 
 
+VISEME_FRAMES = 4  # MO-VIS-TEST holds each viseme this many frames (prompt A7)
+
+
+def viseme_recipe():
+    """specs/visemes.yaml: one entry per runtime viseme name, shared by every avatar."""
+    recipe = cv.read_yaml(cv.repo_root() / "specs" / "visemes.yaml")
+    entries = recipe.get("visemes", {})
+    missing = [n for n in cv.VISEMES_15 if n not in entries]
+    if missing:
+        raise ValueError(f"specs/visemes.yaml lacks {missing}")
+    return recipe, entries
+
+
+def viseme_test_action(objects):
+    """MO-VIS-TEST: cycle the 15 visemes, VISEME_FRAMES each, on every mesh that has them."""
+    scene = bpy.context.scene
+    scene.render.fps = cv.FPS
+    scene.frame_start = 1
+    scene.frame_end = len(cv.VISEMES_15) * VISEME_FRAMES
+    for obj in objects:
+        key = obj.data.shape_keys
+        if key.animation_data and key.animation_data.action:
+            bpy.data.actions.remove(key.animation_data.action)
+        for index, name in enumerate(cv.VISEMES_15):
+            if name not in key.key_blocks:
+                continue
+            block = key.key_blocks[name]
+            frame = index * VISEME_FRAMES + 1
+            for at, value in ((frame - VISEME_FRAMES, 0.0), (frame, 1.0), (frame + VISEME_FRAMES, 0.0)):
+                if 1 <= at <= scene.frame_end:
+                    block.value = value
+                    block.keyframe_insert("value", frame=at)
+            block.value = 0.0
+        action = key.animation_data.action
+        action.name = "MO-VIS-TEST" if obj.name == "Body" else f"MO-VIS-TEST-{obj.name}"
+        action.use_fake_user = True
+    scene.frame_set(1)
+
+
+def add_visemes(spec, hair_style=None):
+    """A7: the 15 runtime visemes from specs/visemes.yaml, carried to the face parts.
+
+    Each recipe entry is either a visemes02 target name (CC0, authored by MakeHuman, the agreed
+    route in docs/build-plan.md) or a `mix` of ARKit keys and weights, made with "new shape
+    from mix". Keys are renamed to the runtime names in conventions.VISEMES_15, so the player
+    never sees pack names. Rerunning replaces, never stacks.
+    """
+    face = services().FaceService
+    recipe, entries = viseme_recipe()
+    body = bpy.data.objects["Body"]
+    viseme_names = set(cv.VISEMES_15) | set(cv.MPFB_VISEME_MAP)
+    for obj in bpy.data.objects:
+        if obj.type == "MESH" and obj.data.shape_keys:
+            for key in [k for k in obj.data.shape_keys.key_blocks if k.name in viseme_names]:
+                obj.shape_key_remove(key)
+    pack_names = {name: entry for name, entry in entries.items() if isinstance(entry, str)}
+    if pack_names:
+        face.load_targets(body, load_microsoft_visemes=False, load_meta_visemes=True, load_arkit_faceunits=False)
+    keys = body.data.shape_keys.key_blocks
+    for name, entry in entries.items():
+        if isinstance(entry, str):
+            if entry not in keys:
+                raise ValueError(f"visemes02 did not provide {entry} for {name}")
+            keys[entry].value = 0.0
+        else:
+            for arkit, weight in entry["mix"].items():
+                keys[arkit].value = float(weight)
+            body.shape_key_add(name=f"viseme_{name}", from_mix=True)
+            for arkit in entry["mix"]:
+                keys[arkit].value = 0.0
+            keys[f"viseme_{name}"].value = 0.0
+    for name in [k.name for k in keys if k.name.startswith("viseme_") and k.name not in pack_names.values()
+                 and k.name[7:] not in entries]:
+        body.shape_key_remove(keys[name])  # pack visemes the recipe does not use
+    face.interpolate_targets(body)
+    rename = {entry: name for name, entry in pack_names.items()}
+    rename.update({f"viseme_{name}": name for name, entry in entries.items() if not isinstance(entry, str)})
+    carried = {}
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or not obj.data.shape_keys:
+            continue
+        for key in obj.data.shape_keys.key_blocks:
+            if key.name in rename:
+                key.name = rename[key.name]
+        if obj is not body and obj.name.split(".")[0] not in FACE_PARTS:
+            for key in [k for k in obj.data.shape_keys.key_blocks if k.name in cv.VISEMES_15]:
+                obj.shape_key_remove(key)
+        count = len([k for k in obj.data.shape_keys.key_blocks if k.name in cv.VISEMES_15])
+        if count:
+            carried[obj.name] = count
+    viseme_test_action([bpy.data.objects[n] for n in carried])
+    _, blend = paths(spec, hair_style)
+    return {"blend": cv.save_blend_safely(str(blend)), "source": recipe.get("source"),
+            "keys_per_object": carried, "actions": sorted(a.name for a in bpy.data.actions)}
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     spec = cv.require_spec(argv[argv.index("--id") + 1])
     hair_style = argv[argv.index("--hair") + 1] if "--hair" in argv else None
     if "--only" in argv:  # one step on the open file, e.g. "face" for A6
-        print({"face": add_face_shapes}[argv[argv.index("--only") + 1]](spec, hair_style))
+        steps = {"face": add_face_shapes, "visemes": add_visemes}
+        print(steps[argv[argv.index("--only") + 1]](spec, hair_style))
         return
     print(build_base(spec, hair_style))
     print(apply_materials(spec, hair_style))
     print(add_face_shapes(spec, hair_style))
+    print(add_visemes(spec, hair_style))
 
 
 if __name__ == "__main__":

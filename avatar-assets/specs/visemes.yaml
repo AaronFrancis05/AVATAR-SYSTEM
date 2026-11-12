@@ -1,0 +1,30 @@
+# The 15 runtime visemes every avatar shares (prompt A7). Keys are named as listed here;
+# the player and the agent's viseme timeline use these names and nothing else.
+#
+# Each entry is either a target name from MPFB's CC0 visemes02 pack (the agreed route in
+# docs/build-plan.md: authored shapes, measured 2026-11-12 as not plain ARKit mixes) or a
+# mix of ARKit keys, e.g.
+#   PP:
+#     mix:
+#       mouthClose: 0.8
+#       mouthPressLeft: 0.4
+#       mouthPressRight: 0.4
+# A later avatar built without the pack can switch an entry to a mix with no code change.
+source: visemes02
+licence: CC0
+visemes:
+  sil: viseme_sil            # rest; the pack target moves nothing
+  PP: viseme_PP              # p, b, m
+  FF: viseme_FF              # f, v
+  TH: viseme_TH
+  DD: viseme_DD              # d, t, n
+  kk: viseme_kk              # k, g
+  CH: viseme_CH              # ch, j, sh
+  SS: viseme_SS              # s, z
+  nn: viseme_nn
+  RR: viseme_RR
+  aa: viseme_aa
+  E: viseme_E
+  ih: viseme_I
+  oh: viseme_O
+  ou: viseme_U

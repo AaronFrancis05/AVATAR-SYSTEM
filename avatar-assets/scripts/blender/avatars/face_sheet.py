@@ -1,13 +1,17 @@
 """A6/A7 check: labelled contact sheet of face shapes at 1.0, plus three measured tests.
 
-    blender AV-01_Amara.blend --background --python face_sheet.py -- --id AV-01 --out <folder> [--set visemes|all]
+    blender AV-01_Amara.blend --background --python face_sheet.py -- --id AV-01 --out <folder> [--set visemes|all] [--clip]
 
 Renders the rest face first, then each shape (the spec's ARKit set by default, "all" for 52),
 close up from the front. Tests: every *Left shape against its *Right partner reflected across
 x = 0; no shape moves a vertex below the head; lip vertices inside the Teeth mesh per mouth
-shape, against the rest count. Nothing is saved to the .blend.
+shape, against the rest count. For the viseme set, the closest pair of shapes (prompt A7
+stops if two look identical). --clip also renders MO-VIS-TEST, 3 s at 30 fps, as MP4.
+Nothing is saved to the .blend.
 """
 import math
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -62,6 +66,62 @@ def mirror_errors(body, names):
     return errors
 
 
+def closest_pair(body, names):
+    """The two shapes that differ least: RMS distance in mm over the vertices either moves."""
+    keys = body.data.shape_keys.key_blocks
+    basis = np.array([v.co for v in keys[0].data])
+    deltas = {n: np.array([v.co for v in keys[n].data]) - basis for n in names if n in keys}
+    best = None
+    for i, a in enumerate(list(deltas)):
+        for b in list(deltas)[i + 1:]:
+            moved = (np.linalg.norm(deltas[a], axis=1) > 1e-5) | (np.linalg.norm(deltas[b], axis=1) > 1e-5)
+            if not moved.any():
+                continue
+            rms = float(np.sqrt(((deltas[a] - deltas[b])[moved] ** 2).sum(axis=1).mean())) * 1000
+            if best is None or rms < best[2]:
+                best = (a, b, round(rms, 2))
+    return best
+
+
+def render_clip(out, which):
+    """MO-VIS-TEST at 30 fps with a rest hold after it, 3 s in all.
+
+    Frames go to <out>/<set>_clip/ as PNG; ffmpeg, when installed, joins them into
+    <out>/<set>_clip.mp4 (this Blender build has no video output of its own).
+    """
+    scene = bpy.context.scene
+    scene.render.fps = cv.FPS
+    scene.frame_start = 1
+    scene.frame_end = 3 * cv.FPS
+    frames = out / f"{which}_clip"
+    frames.mkdir(exist_ok=True)
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.filepath = str(frames / "frame_")
+    bpy.ops.render.render(animation=True)
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return f"{frames} (PNG frames only: ffmpeg not found)"
+    clip = out / f"{which}_clip.mp4"
+    subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-framerate", str(cv.FPS), "-i", str(frames / "frame_%04d.png"),
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)], check=True)
+    return str(clip)
+
+
+def mute_actions():
+    """Detach the shape-key actions so tiles show the value set_shape sets. Returns a restorer."""
+    stashed = []
+    for obj in bpy.data.objects:
+        key = obj.data.shape_keys if obj.type == "MESH" else None
+        if key and key.animation_data and key.animation_data.action:
+            stashed.append((key, key.animation_data.action))
+            key.animation_data.action = None
+
+    def restore():
+        for key, action in stashed:
+            key.animation_data.action = action
+    return restore
+
+
 def below_head(body, names):
     """Shapes that move any vertex below the head."""
     keys = body.data.shape_keys.key_blocks
@@ -107,7 +167,7 @@ def lips_inside_teeth(body, teeth, names):
         return inside
 
     rest = count(None)
-    return {"rest": rest, **{n: count(n) for n in names if n in MOUTH_KEYS and n in keys}}
+    return {"rest": rest, **{n: count(n) for n in names if (n in MOUTH_KEYS or n in cv.VISEMES_15) and n in keys}}
 
 
 def stage(rig):
@@ -159,11 +219,13 @@ def main():
     body = bpy.data.objects["Body"]
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     names = shape_names(spec, which)
+    restore_actions = mute_actions()
     have = {k.name for k in body.data.shape_keys.key_blocks}
     missing = [n for n in names if n not in have]
     print("MIRROR_MM", mirror_errors(body, names) if which != "visemes" else {})
     print("BELOW_HEAD", below_head(body, names))
     print("LIPS_INSIDE_TEETH", lips_inside_teeth(body, bpy.data.objects["Teeth"], names))
+    print("CLOSEST_PAIR", closest_pair(body, names) if which == "visemes" else None)
     print("MISSING", missing)
 
     label = stage(rig)
@@ -187,6 +249,11 @@ def main():
     image.file_format = "PNG"
     image.save()
     print("SHEET", image.filepath_raw)
+    if "--clip" in argv:
+        set_shape(None)  # every key back to 0 so only the action drives them
+        restore_actions()
+        label.data.body = "MO-VIS-TEST"
+        print("CLIP", render_clip(out, which))
 
 
 main()

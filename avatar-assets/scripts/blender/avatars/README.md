@@ -2,8 +2,9 @@
 
 MPFB base, outfit, face shapes, LODs.
 
-- `build_avatar.py`: A2 to A6, body, rig, face assets, hair, outfit and the 52 ARKit face keys
-  from `specs/AV-NN.yaml`. `--only face` reruns A6 alone on an open file.
+- `build_avatar.py`: A2 to A7, body, rig, face assets, hair, outfit, the 52 ARKit face keys and
+  the 15 visemes from `specs/AV-NN.yaml` and `specs/visemes.yaml`. `--only face` or
+  `--only visemes` reruns one step on an open file.
 - `hair.py`: scripted braided updo and long wavy variants, no outside hair asset.
 - `face_sheet.py`: A6 and A7 check, labelled contact sheet of every shape at 1.0, with the
   mirror, head-only and lips-against-teeth tests. Nothing is saved.
