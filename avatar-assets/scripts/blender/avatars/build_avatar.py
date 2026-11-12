@@ -6,6 +6,8 @@ Headless:
     blender --background --python scripts/blender/avatars/build_avatar.py -- --id AV-01
     blender AV-01_Amara.blend --background --python .../build_avatar.py -- --id AV-01 --only face
     ... --only visemes     # A7, from the recipe in specs/visemes.yaml
+    ... --only mask        # redo the body mask under the outfit (from the garments' .mhclo binding)
+    ... --only rig         # A8, VRM humanoid map, 4 bone influences per vertex, MO-RIG-TEST action
 
 Needs the MPFB add-on and the CC0 packs in tools/blender/addons.lock.json.
 """
@@ -15,12 +17,13 @@ from pathlib import Path
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import conventions as cv  # noqa: E402
 import hair as hair_styles  # noqa: E402
+import rig_poses  # noqa: E402
 
 MPFB = "bl_ext.user_default.mpfb"
 
@@ -63,6 +66,10 @@ OUTFIT = {
     },
 }
 PIN_DEPTH_M = 0.03  # collar and waistband rows that cloth simulation keeps fixed
+HIDE_RAY_M = 0.3    # a bound body vertex is masked if cloth lies within this along its normal
+HIDE_NEAR_M = 0.02  # ...or if it is this far outside the cloth surface (skin already through it)
+FOOTPRINT_ISLAND_MAX = 300  # skin islands this small inside a garment's footprint count as under it
+OPENING_MARGIN_RINGS = 4  # rings of skin left visible next to an opening; 2 showed a gap at the collar
 
 # Small face parts share one 2048 atlas and one material, so the avatar stays within 6 materials.
 FACE_ATLAS = {"Teeth": (0.0, 0.5), "Tongue": (0.5, 0.5), "Eyebrows": (0.0, 0.0), "Eyelashes": (0.5, 0.0)}
@@ -160,39 +167,170 @@ def pin_rows(obj, keep):
     return len(chosen)
 
 
-def hide_under_garments(body, garments):
-    """Mask body vertices a garment covers, eroded one ring so hems and collars stay clean."""
-    from collections import defaultdict
+def shaped_vertices(obj):
+    """World positions and normals of `obj` as shaped and posed, with masks and subdivision off.
 
-    from mathutils.bvhtree import BVHTree
-
+    MPFB keeps the body's macros and face targets as shape keys, so `vertex.co` is the unshaped
+    base mesh; anything measured against the garments must use these positions instead.
+    """
+    switched = [(m, m.show_viewport) for m in obj.modifiers if m.type != "ARMATURE"]
+    for m, _ in switched:
+        m.show_viewport = False
     graph = bpy.context.evaluated_depsgraph_get()
-    trees = [BVHTree.FromObject(g, graph) for g in garments]
+    evaluated = obj.evaluated_get(graph)
+    mesh = evaluated.to_mesh()
+    rotation = obj.matrix_world.to_3x3()
+    points = [(obj.matrix_world @ v.co, (rotation @ v.normal).normalized()) for v in mesh.vertices]
+    evaluated.to_mesh_clear()
+    for m, shown in switched:
+        m.show_viewport = shown
+    bpy.context.view_layer.update()
+    return points
+
+
+class render_subdivision:
+    """Context: garments at their render subdivision, so measurements match the rendered cloth."""
+
+    def __init__(self, garments):
+        self.mods = [m for g in garments for m in g.modifiers if m.type == "SUBSURF"]
+
+    def __enter__(self):
+        self.saved = [(m, m.levels, m.show_viewport) for m in self.mods]
+        for m in self.mods:
+            m.levels, m.show_viewport = m.render_levels, m.show_render
+        bpy.context.view_layer.update()
+        return self
+
+    def __exit__(self, *exc):
+        for m, levels, shown in self.saved:
+            m.levels, m.show_viewport = levels, shown
+        bpy.context.view_layer.update()
+
+
+def garment_footprint(body, garments):
+    """Body skin under the outfit by design: the vertices each garment is bound to in its .mhclo
+    (every garment vertex follows 3 body vertices), grown to the faces they touch."""
+    mhclo_class = importlib.import_module(f"{MPFB}.entities.clothes.mhclo").Mhclo
     mesh = body.data
     body_group = body.vertex_groups["body"].index
-    rotation = body.matrix_world.to_3x3()
-    covered = set()
-    for vertex in mesh.vertices:
-        if not any(g.group == body_group and g.weight > 0.5 for g in vertex.groups):
-            continue  # helper geometry is already masked
-        origin = body.matrix_world @ vertex.co
-        normal = (rotation @ vertex.normal).normalized()
-        if any(t.ray_cast(origin + normal * 0.001, normal, 0.05)[0] is not None for t in trees):
-            covered.add(vertex.index)
+    skin = {v.index for v in mesh.vertices if any(g.group == body_group and g.weight > 0.5 for g in v.groups)}
+    bound = set()
+    for garment, mhclo_path in garments.items():
+        mhclo = mhclo_class()
+        mhclo.load(str(mhclo_path))
+        if len(mhclo.verts) != len(garment.data.vertices):
+            raise ValueError(f"{garment.name}: {mhclo_path} binds {len(mhclo.verts)} vertices, mesh has "
+                             f"{len(garment.data.vertices)}")
+        for binding in mhclo.verts.values():
+            bound.update(v for v, w in zip(binding["verts"], binding["weights"]) if w > 0)
+    footprint = {i for p in mesh.polygons if any(v in bound for v in p.vertices) for i in p.vertices} & skin
+    # The binding is sparse where the body is dense (a nipple, for one), leaving small islands of
+    # skin inside the footprint. Fill islands; the openings (neck, arms, legs) are far larger.
+    neighbours = vertex_neighbours(mesh)
+    outside, filled = skin - footprint, set()
+    unvisited = set(outside)
+    while unvisited:  # whole connected components, so an opening is never split into small pieces
+        start = unvisited.pop()
+        island, stack = {start}, [start]
+        while stack:
+            for j in neighbours[stack.pop()] & unvisited:
+                unvisited.discard(j)
+                island.add(j)
+                stack.append(j)
+        if len(island) <= FOOTPRINT_ISLAND_MAX:
+            filled |= island
+    return footprint | filled
+
+
+def vertex_neighbours(mesh):
+    from collections import defaultdict
+
     neighbours = defaultdict(set)
     for edge in mesh.edges:
         a, b = edge.vertices
         neighbours[a].add(b)
         neighbours[b].add(a)
-    hidden = set(covered)
-    for _ in range(2):  # two rings, so nothing hidden shows inside a sleeve or collar
-        hidden = {i for i in hidden if neighbours[i] <= hidden}
-    hidden = sorted(hidden)
+    return neighbours
+
+
+def near_cloth(trees, point, normal):
+    """True if the skin is hidden by cloth: cloth lies over the point along its normal, or the
+    skin has come through the cloth (just outside its surface, so no cloth is in front of it).
+    Skin just under a hem or collar edge with no cloth over it is not hidden: it shows through
+    the opening, so masking it would leave a hole."""
+    if any(t.ray_cast(point + normal * 0.001, normal, HIDE_RAY_M)[0] is not None for t in trees):
+        return True
+    for tree in trees:
+        location, cloth_normal, _, _ = tree.find_nearest(point, HIDE_NEAR_M)
+        if location is not None and (point - location).dot(cloth_normal) > 0:
+            return True
+    return False
+
+
+def hide_under_garments(body, garments, margin_rings=OPENING_MARGIN_RINGS):
+    """Mask the body skin a garment covers, so it cannot show through the cloth (A8 fix).
+
+    `garments` maps each garment object to its .mhclo. The garment footprint, kept where cloth
+    is over the skin or the skin has come through it (cloth at render subdivision), less the
+    rings next to each opening (OPENING_MARGIN_RINGS). Rerunning replaces the group and reuses the modifier.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    mesh = body.data
+    for garment in garments:  # BVHTree.FromObject works in object space; positions here are world
+        if garment.matrix_world != Matrix.Identity(4):
+            raise ValueError(f"{garment.name} is not at the world origin; the cloth test assumes it is")
+    footprint = garment_footprint(body, garments)
+    shaped = shaped_vertices(body)
+    with render_subdivision(garments):
+        graph = bpy.context.evaluated_depsgraph_get()
+        trees = [BVHTree.FromObject(g, graph) for g in garments]
+        covered = {i for i in footprint if near_cloth(trees, *shaped[i])}
+    neighbours = vertex_neighbours(mesh)
+    # Keep a few rings of skin visible next to every garment opening (neck, arms, legs, and the
+    # uncovered skin joined to them), so no hole shows at a hem, cuff or collar. Uncovered
+    # pockets inside the footprint are under the cloth and get no margin: a margin around them
+    # would uncover skin that already passes through the cloth.
+    body_group = body.vertex_groups["body"].index
+    skin = {v.index for v in mesh.vertices if any(g.group == body_group and g.weight > 0.5 for g in v.groups)}
+    shown, stack = skin - footprint, list(skin - footprint)
+    while stack:  # grow the openings through uncovered skin only
+        for j in neighbours[stack.pop()]:
+            if j in skin and j not in covered and j not in shown:
+                shown.add(j)
+                stack.append(j)
+    margin = set(shown)
+    for _ in range(margin_rings):
+        margin |= {j for i in margin for j in neighbours[i]}
+    hidden = sorted(covered - margin)
+    if "Delete.outfit" in body.vertex_groups:
+        body.vertex_groups.remove(body.vertex_groups["Delete.outfit"])
     body.vertex_groups.new(name="Delete.outfit").add(hidden, 1.0, "REPLACE")
-    mask = body.modifiers.new("Hide under outfit", "MASK")
+    mask = body.modifiers.get("Hide under outfit") or body.modifiers.new("Hide under outfit", "MASK")
     mask.vertex_group = "Delete.outfit"
     mask.invert_vertex_group = True
     return len(hidden)
+
+
+def outfit_garments(spec):
+    """{garment object: its .mhclo path} for the spec's outfit, from the objects in the file."""
+    outfit = spec["look"]["outfit"]
+    if outfit not in OUTFIT:
+        raise ValueError(f"{spec['id']}: no garment mapping for {outfit!r}")
+    garments = {}
+    for name, (asset, _) in OUTFIT[outfit].items():
+        path = services().AssetService.find_asset_absolute_path(f"{asset}/{asset}.mhclo", asset_subdir="clothes")
+        if path is None:
+            raise FileNotFoundError(f"MPFB garment not found: {asset}")
+        garments[bpy.data.objects[name]] = path
+    return garments
+
+
+def remask_outfit(spec, hair_style=None):
+    """Rerun the outfit mask on an existing file (A8 fix: skin poked through the t-shirt)."""
+    hidden = hide_under_garments(bpy.data.objects["Body"], outfit_garments(spec))
+    _, blend = paths(spec, hair_style)
+    return {"blend": cv.save_blend_safely(str(blend)), "hidden_under_outfit": hidden}
 
 
 def add_outfit(spec, body, rig):
@@ -202,14 +340,14 @@ def add_outfit(spec, body, rig):
     if outfit not in OUTFIT:
         raise ValueError(f"{spec['id']}: no garment mapping for {outfit!r}")
     neck_z = (rig.matrix_world @ rig.data.bones["neck_01"].head_local).z
-    garments = []
+    garments = {}
     for name, (asset, _) in OUTFIT[outfit].items():
         path = svc.AssetService.find_asset_absolute_path(f"{asset}/{asset}.mhclo", asset_subdir="clothes")
         if path is None:
             raise FileNotFoundError(f"MPFB garment not found: {asset}")
         obj = svc.HumanService.add_mhclo_asset(path, body, asset_type="Clothes", material_type="MAKESKIN")
         obj.name = name
-        garments.append(obj)
+        garments[obj] = path
         bpy.context.view_layer.update()
         if name == "Top":
             pin_rows(obj, lambda p: p.z > neck_z - PIN_DEPTH_M and (p.x ** 2 + (p.y + 0.03) ** 2) < 0.11 ** 2)
@@ -533,6 +671,7 @@ def add_face_shapes(spec, hair_style=None):
 
 
 VISEME_FRAMES = 4  # MO-VIS-TEST holds each viseme this many frames (prompt A7)
+MAX_BONE_INFLUENCES = 4  # joints per vertex that glTF and three.js skinning read (prompt A8)
 
 
 def viseme_recipe():
@@ -628,18 +767,157 @@ def add_visemes(spec, hair_style=None):
             "keys_per_object": carried, "actions": sorted(a.name for a in bpy.data.actions)}
 
 
+def vrm_bone_attr(name):
+    """VRM 1.0 human bone name (leftUpperArm) -> the VRM add-on's property (left_upper_arm)."""
+    return "".join(f"_{c.lower()}" if c.isupper() else c for c in name)
+
+
+def map_humanoid(spec, rig):
+    """Write spec rig.humanoid_map into the VRM add-on's VRM 1.0 humanoid; fail on any error."""
+    humanoid = spec["rig"].get("humanoid_map") or {}
+    missing = sorted(b for b in humanoid.values() if b not in rig.data.bones)
+    if not humanoid or missing:
+        raise ValueError(f"{spec['id']}: rig.humanoid_map is empty or names missing bones {missing}")
+    ext = rig.data.vrm_addon_extension
+    ext.spec_version = "1.0"
+    bones = ext.vrm1.humanoid.human_bones
+    for human_bone, bone in humanoid.items():
+        getattr(bones, vrm_bone_attr(human_bone)).node.bone_name = bone
+    errors = list(bones.error_messages())
+    if errors:
+        raise ValueError(f"VRM humanoid rejected the map: {errors}")
+    return len(humanoid)
+
+
+def skin_garments_to_body(rig, body, garments):
+    """Give each garment vertex the bone weights of the body skin under it (A8 fix).
+
+    MPFB's fitted garment weights move the cloth differently from the skin, so posed skin
+    slid out through the shirt at the shoulders. Each garment vertex now takes the weights of
+    the nearest skin face (inverse-distance mix of its corners), so cloth and skin move together.
+    Written by hand: the garments carry shape keys, so a DataTransfer modifier cannot be applied.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    deform = [b.name for b in rig.data.bones if b.use_deform]
+    body_columns = {g.index: g.name for g in body.vertex_groups if g.name in deform}
+    body_weights = [{body_columns[e.group]: e.weight for e in v.groups if e.group in body_columns and e.weight > 0}
+                    for v in body.data.vertices]
+    body_group = body.vertex_groups["body"].index
+    skin = {v.index for v in body.data.vertices if any(g.group == body_group and g.weight > 0.5 for g in v.groups)}
+    shaped = [p for p, _ in shaped_vertices(body)]
+    faces = [tuple(p.vertices) for p in body.data.polygons if all(i in skin for i in p.vertices)]
+    tree = BVHTree.FromPolygons(shaped, faces)
+    changed = {}
+    for garment in garments:
+        points = [p for p, _ in shaped_vertices(garment)]
+        mixed = []
+        for point in points:
+            _, _, face_index, _ = tree.find_nearest(point)
+            corners = faces[face_index]
+            inverse = [1.0 / max((shaped[i] - point).length, 1e-6) for i in corners]
+            total = sum(inverse)
+            weights = {}
+            for i, share in zip(corners, inverse):
+                for bone, weight in body_weights[i].items():
+                    weights[bone] = weights.get(bone, 0.0) + weight * share / total
+            mixed.append(weights)
+        for group in [g for g in garment.vertex_groups if g.name in deform]:
+            garment.vertex_groups.remove(group)
+        groups = {}
+        for index, weights in enumerate(mixed):
+            for bone, weight in weights.items():
+                if bone not in groups:
+                    groups[bone] = garment.vertex_groups.new(name=bone)
+                groups[bone].add([index], weight, "REPLACE")
+        changed[garment.name] = len(mixed)
+    return changed
+
+
+def limit_influences(rig, max_bones=MAX_BONE_INFLUENCES):
+    """Keep each vertex's strongest `max_bones` bone weights and renormalise them to 1.
+
+    Web skinning (glTF, three.js) reads 4 joints per vertex; doing it here means the file we
+    pose-test is the one that ships. Only groups named after deform bones are touched, so
+    MPFB's mask and pin groups stay as they are. Returns vertices changed per object.
+    """
+    deform = {b.name for b in rig.data.bones if b.use_deform}
+    changed = {}
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or not any(m.type == "ARMATURE" and m.object == rig for m in obj.modifiers):
+            continue
+        groups = {g.index: g for g in obj.vertex_groups if g.name in deform}
+        count = 0
+        for vertex in obj.data.vertices:
+            weights = sorted(((e.weight, e.group) for e in vertex.groups if e.group in groups and e.weight > 0),
+                             reverse=True)
+            total = sum(w for w, _ in weights[:max_bones])
+            needs_norm = weights and abs(total - 1.0) > 1e-4
+            if len(weights) <= max_bones and not needs_norm:
+                continue
+            for _, group in weights[max_bones:]:
+                groups[group].remove([vertex.index])
+            for weight, group in weights[:max_bones]:
+                groups[group].add([vertex.index], weight / total, "REPLACE")
+            count += 1
+        changed[obj.name] = count
+    return changed
+
+
+def rig_test_action(rig):
+    """MO-RIG-TEST: the 12 A8 poses, one every POSE_FRAMES, with a marker per pose.
+
+    Stored with a fake user and left unassigned, so the rig stays at rest in the file.
+    """
+    old = bpy.data.actions.get("MO-RIG-TEST")
+    if old:
+        bpy.data.actions.remove(old)
+    rig.animation_data_create()
+    rig.animation_data.action = None
+    channel = "rotation_quaternion" if rig.pose.bones[0].rotation_mode == "QUATERNION" else "rotation_euler"
+    for name, frame in rig_poses.pose_frames().items():
+        rig_poses.apply(rig, rig_poses.POSES[name])
+        for bone in rig.pose.bones:
+            bone.keyframe_insert(channel, frame=frame, group=bone.name)
+            bone.keyframe_insert("location", frame=frame, group=bone.name)
+    action = rig.animation_data.action
+    action.name = "MO-RIG-TEST"
+    action.use_fake_user = True
+    for name, frame in rig_poses.pose_frames().items():
+        action.pose_markers.new(name).frame = frame
+    rig.animation_data.action = None
+    rig_poses.reset(rig)
+    return action
+
+
+def add_rig_test(spec, hair_style=None):
+    """A8: VRM humanoid map from the spec and the 12-pose action MO-RIG-TEST. Rerun replaces."""
+    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    mapped = map_humanoid(spec, rig)
+    rig_poses.reset(rig)
+    reskinned = skin_garments_to_body(rig, bpy.data.objects["Body"], outfit_garments(spec))
+    limited = limit_influences(rig)
+    action = rig_test_action(rig)
+    _, blend = paths(spec, hair_style)
+    return {"blend": cv.save_blend_safely(str(blend)), "humanoid_bones": mapped, "garments_reskinned": reskinned,
+            "influences_limited": limited,
+            "action": action.name, "poses": [m.name for m in action.pose_markers],
+            "frames": [int(v) for v in action.frame_range]}
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     spec = cv.require_spec(argv[argv.index("--id") + 1])
     hair_style = argv[argv.index("--hair") + 1] if "--hair" in argv else None
     if "--only" in argv:  # one step on the open file, e.g. "face" for A6
-        steps = {"face": add_face_shapes, "visemes": add_visemes}
+        steps = {"mask": remask_outfit, "face": add_face_shapes, "visemes": add_visemes, "rig": add_rig_test}
         print(steps[argv[argv.index("--only") + 1]](spec, hair_style))
         return
     print(build_base(spec, hair_style))
     print(apply_materials(spec, hair_style))
     print(add_face_shapes(spec, hair_style))
     print(add_visemes(spec, hair_style))
+    print(add_rig_test(spec, hair_style))
 
 
 if __name__ == "__main__":
