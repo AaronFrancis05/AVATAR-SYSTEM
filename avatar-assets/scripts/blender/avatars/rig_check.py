@@ -8,8 +8,9 @@ vertices with more than 4 bone influences (web skinning keeps 4), weights far fr
 the hierarchy, and how many joint vertices blend parent and child at shoulders, elbows, wrists
 and finger knuckles. Poses (from MO-RIG-TEST, or built live with --twist-share): per region,
 edge stretch, face area loss, folded faces, wrist and elbow girth (candy-wrapper), visible skin
-from under the cloth that comes out through it (poke-through), and masked skin no cloth covers
-any more (holes, since the body is masked under clothes).
+from under the cloth that comes out through it (poke-through), masked skin no cloth covers
+any more (holes, since the body is masked under clothes), one arm inside the other, and forearm
+or hand inside the clothes.
 Writes rig_check.json and rig_sheet.png (body view over a left-hand close-up per pose).
 Nothing is saved to the .blend.
 """
@@ -27,8 +28,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import conventions as cv  # noqa: E402
 import rig_poses  # noqa: E402
-from build_avatar import (HIDE_RAY_M, garment_footprint, near_cloth, outfit_garments,  # noqa: E402
-                          render_subdivision, vertex_neighbours, vrm_bone_attr)
+from build_avatar import (HIDE_RAY_M, POKE_DEPTH_M, cloth_side, covered_by_cloth,  # noqa: E402
+                          garment_footprint, outfit_garments, render_subdivision, vertex_neighbours,
+                          vrm_bone_attr)
 
 W = 512
 COLUMNS = 6
@@ -41,13 +43,19 @@ REGION_PCT = 1.0
 GIRTH_MIN = 0.8            # mean ring radius about the bone axis, deformed / rest: candy-wrapper
 TWIST_MIN_DEG = 20         # ...only counted when the joint is twisted, since a bend also narrows it
 HOLE_MAX = 0               # masked skin vertices no cloth hides (a see-through hole)
-POKE_DEPTH_M = 0.02        # skin from under the cloth now this far outside its surface: poke-through
 POKE_MAX = 0
 HEM_RINGS = 3              # rings of skin next to a garment opening, reported but not flagged
 JOINT_RADIUS = {"shoulder": 0.09, "elbow": 0.07, "wrist": 0.05}
 JOINT_CHILD = {"shoulder": "upperarm", "elbow": "lowerarm", "wrist": "hand"}
 JOINT_PARENT = {"shoulder": "clavicle", "elbow": "upperarm", "wrist": "lowerarm"}
 RING_HALF_WIDTH = 0.012
+# Arm through arm or cloth: a vertex behind the nearest surface (within the search radius) by more
+# than OVERLAP_DEPTH_M. A lone vertex at a thin crease can read as behind, so a few are allowed.
+FOREARM_BONES = ("lowerarm", "hand", "thumb") + rig_poses.FINGERS
+OVERLAP_SEARCH_M = 0.04
+OVERLAP_DEPTH_M = 0.002
+OVERLAP_MAX = 3
+GARMENT_MIN_FACES = 20     # a joint region (cloth or visible skin) needs this many faces to be measured
 
 
 def arg(argv, name, default=None):
@@ -222,34 +230,40 @@ def girth(rest, now, ring, rest_axis, now_axis):
     return float(radius(now[ring], now_axis) / max(radius(rest[ring], rest_axis), 1e-9))
 
 
-def cloth_side(trees, point):
-    """(distance, side) to the nearest garment surface: side < 0 is under the cloth."""
-    best = None
-    for tree in trees:
-        loc, normal, _, dist = tree.find_nearest(point)
-        if loc is not None and (best is None or dist < best[0]):
-            best = (dist, (point - loc).dot(normal))
-    return best or (math.inf, 1.0)
-
-
 def twist_deg(rig, name):
     """Roll of a bone about its own axis relative to its parent: swing-twist split of matrix_basis."""
     q = rig.pose.bones[name].matrix_basis.to_quaternion()
     return math.degrees(2.0 * math.atan2(q.y, q.w)) if abs(q.w) > 1e-9 or q.y else 0.0
 
 
-class Regions:
-    """Skin vertex sets per side for shoulder, elbow, wrist and fingers, fixed at rest."""
+def shown_by_masks(obj):
+    """Vertices the object's Mask modifiers keep: the skin a render can show."""
+    kept = np.ones(len(obj.data.vertices), dtype=bool)
+    for mask in [m for m in obj.modifiers if m.type == "MASK" and m.vertex_group in obj.vertex_groups]:
+        index = obj.vertex_groups[mask.vertex_group].index
+        member = np.array([any(g.group == index and g.weight > mask.threshold for g in v.groups)
+                           for v in obj.data.vertices])
+        kept &= ~member if mask.invert_vertex_group else member
+    return kept
 
-    def __init__(self, rig, rest, skin, weights, bone_names):
+
+class Regions:
+    """Visible skin vertex sets per side for shoulder, elbow, wrist and fingers, fixed at rest.
+
+    Skin the outfit mask hides is left out of the joint measures: it never renders, and the
+    cloth over it is measured instead (GarmentRegions).
+    """
+
+    def __init__(self, rig, rest, skin, weights, bone_names, shown=None):
         self.sets, self.rings = {}, {}
+        seen = skin if shown is None else skin & shown
         for side in ("l", "r"):
             for joint, child in JOINT_CHILD.items():
                 h = np.array(rig.data.bones[f"{child}_{side}"].head_local)
-                self.sets[f"{joint}_{side}"] = skin & (np.linalg.norm(rest - h, axis=1) < JOINT_RADIUS[joint])
+                self.sets[f"{joint}_{side}"] = seen & (np.linalg.norm(rest - h, axis=1) < JOINT_RADIUS[joint])
             fingers = [bone_names.index(b) for b in bone_names if b.endswith(f"_{side}")
                        and b.split("_")[0] in rig_poses.FINGERS + ("thumb",)]
-            self.sets[f"fingers_{side}"] = skin & (weights[:, fingers].sum(axis=1) > 0.3)
+            self.sets[f"fingers_{side}"] = seen & (weights[:, fingers].sum(axis=1) > 0.3)
             for joint in ("elbow", "wrist"):  # ring across the joint, on the parent bone's axis
                 parent = rig.data.bones[f"{JOINT_PARENT[joint]}_{side}"]
                 a, b = np.array(parent.head_local), np.array(parent.tail_local)
@@ -258,33 +272,89 @@ class Regions:
                 radial = np.linalg.norm((rest - b) - np.outer(along, d), axis=1)
                 self.rings[f"{joint}_{side}"] = (skin & (np.abs(along) < RING_HALF_WIDTH) & (radial < 0.08),
                                                  f"{JOINT_PARENT[joint]}_{side}")
+        # Whole arm and forearm-to-fingertips per side, by each vertex's strongest bone.
+        strongest = np.array(bone_names)[weights.argmax(axis=1)]
+        self.arm, self.fore = {}, {}
+        for side in ("l", "r"):
+            kind = np.array([n.split("_")[0] if n.endswith(f"_{side}") else "" for n in strongest])
+            self.fore[side] = skin & np.isin(kind, FOREARM_BONES)
+            self.arm[side] = self.fore[side] | (skin & (kind == "upperarm"))
 
 
-def measure_pose(rig, body, regions, topo, rest, rest_faces, dominant, bone_names, hidden, watched, garments):
-    edges, faces = topo
-    now, normals = evaluated(body)
+class GarmentRegions:
+    """Cloth vertex sets around the shoulders and elbows, for a garment skinned to the rig.
+
+    The garment's posed shape is computed here by linear skinning from its own weights (what
+    the Armature modifier does), so it matches the base mesh even with render subdivision on.
+    """
+
+    def __init__(self, rig, garment, bone_names):
+        self.name = garment.name
+        self.rest, _ = evaluated(garment)  # call at rest with only the Armature modifier on
+        weights = weight_matrix(garment, bone_names)
+        self.weights = weights / np.maximum(weights.sum(axis=1, keepdims=True), 1e-9)
+        self.edges, self.faces = topology(garment.data)
+        self.rest_faces = face_vectors(self.rest, self.faces)
+        self.dominant = self.weights[np.array([f[0] for f in self.faces])].argmax(axis=1)
+        self.sets, self.face_sets = {}, {}
+        for side in ("l", "r"):
+            for joint in ("shoulder", "elbow"):
+                h = np.array(rig.data.bones[f"{JOINT_CHILD[joint]}_{side}"].head_local)
+                verts = np.linalg.norm(self.rest - h, axis=1) < JOINT_RADIUS[joint]
+                faces = np.array([all(verts[i] for i in f) for f in self.faces])
+                if faces.sum() >= GARMENT_MIN_FACES:
+                    self.sets[f"{joint}_{side}"], self.face_sets[f"{joint}_{side}"] = verts, faces
+
+    def measure(self, mats):
+        skinned = np.einsum("vb,bij->vij", self.weights, mats)
+        now = np.einsum("vij,vj->vi", skinned, np.c_[self.rest, np.ones(len(self.rest))])[:, :3]
+        stats = surface_stats(self.rest, now, self.edges, self.faces, self.rest_faces, self.dominant, mats)
+        return {f"{self.name.lower()}_{n}": region_row(stats, self.edges, verts, self.face_sets[n])
+                for n, verts in self.sets.items()}
+
+
+def surface_stats(rest, now, edges, faces, rest_faces, dominant, mats):
+    """Per-edge length ratio, per-face area ratio and folded faces, posed against rest."""
     now_faces = face_vectors(now, faces)
-    mats = bone_matrices(rig, bone_names)
     expected = np.einsum("fij,fj->fi", mats[dominant][:, :3, :3], rest_faces)
-    folded = (np.einsum("fi,fi->f", expected, now_faces) < 0)
     rest_len = np.linalg.norm(rest[edges[:, 0]] - rest[edges[:, 1]], axis=1)
     now_len = np.linalg.norm(now[edges[:, 0]] - now[edges[:, 1]], axis=1)
-    edge_ratio = now_len / np.maximum(rest_len, 1e-9)
-    area_ratio = np.linalg.norm(now_faces, axis=1) / np.maximum(np.linalg.norm(rest_faces, axis=1), 1e-12)
+    return {"edge_ratio": now_len / np.maximum(rest_len, 1e-9),
+            "area_ratio": np.linalg.norm(now_faces, axis=1) / np.maximum(np.linalg.norm(rest_faces, axis=1), 1e-12),
+            "folded": np.einsum("fi,fi->f", expected, now_faces) < 0}
+
+
+def region_row(stats, edges, verts, f):
+    """Stretch, collapse and fold for one region, flagged past REGION_PCT."""
+    e = verts[edges[:, 0]] & verts[edges[:, 1]]
+    edge_ratio, area_ratio, folded = stats["edge_ratio"][e], stats["area_ratio"][f], stats["folded"][f]
+    bad_edges = (edge_ratio < EDGE_RANGE[0]) | (edge_ratio > EDGE_RANGE[1])
+    row = {"edges": int(e.sum()), "faces": int(f.sum()),
+           "edge_min": round(float(edge_ratio.min()), 2) if e.any() else 1.0,
+           "edge_max": round(float(edge_ratio.max()), 2) if e.any() else 1.0,
+           "edge_out_pct": round(100 * float(bad_edges.mean()), 1) if e.any() else 0.0,
+           "area_min": round(float(area_ratio.min()), 2) if f.any() else 1.0,
+           "area_out_pct": round(100 * float((area_ratio < AREA_MIN).mean()), 1) if f.any() else 0.0,
+           "folded": int(folded.sum()), "folded_pct": round(100 * float(folded.mean()), 1) if f.any() else 0.0}
+    row["flags"] = [flag for flag, key in (("stretch", "edge_out_pct"), ("collapse", "area_out_pct"),
+                                           ("fold", "folded_pct")) if row[key] > REGION_PCT]
+    return row
+
+
+def measure_pose(rig, body, regions, topo, rest, rest_faces, dominant, bone_names, hidden, watched, garments,
+                 cloth=()):
+    edges, faces = topo
+    now, normals = evaluated(body)
+    mats = bone_matrices(rig, bone_names)
+    stats = surface_stats(rest, now, edges, faces, rest_faces, dominant, mats)
     if not hasattr(regions, "faces"):
         regions.faces = {n: np.array([all(v[i] for i in face) for face in faces]) for n, v in regions.sets.items()}
     out = {}
     for name, verts in regions.sets.items():
-        e = verts[edges[:, 0]] & verts[edges[:, 1]]
-        f = regions.faces[name]
-        if not e.any():
+        if regions.faces[name].sum() < GARMENT_MIN_FACES:  # e.g. the sliver of skin the shirt leaves at a shoulder
             continue
-        bad_edges = (edge_ratio[e] < EDGE_RANGE[0]) | (edge_ratio[e] > EDGE_RANGE[1])
-        row = {"edge_min": round(float(edge_ratio[e].min()), 2), "edge_max": round(float(edge_ratio[e].max()), 2),
-               "edge_out_pct": round(100 * float(bad_edges.mean()), 1),
-               "area_min": round(float(area_ratio[f].min()), 2),
-               "area_out_pct": round(100 * float((area_ratio[f] < AREA_MIN).mean()), 1),
-               "folded": int(folded[f].sum()), "folded_pct": round(100 * float(folded[f].mean()), 1)}
+        row = region_row(stats, edges, verts, regions.faces[name])
+        flags = row.pop("flags")
         if name in regions.rings:
             ring, parent = regions.rings[name]
             bone = rig.data.bones[parent]
@@ -292,23 +362,18 @@ def measure_pose(rig, body, regions, topo, rest, rest_faces, dominant, bone_name
             row["girth"] = round(girth(rest, now, ring, (np.array(bone.head_local), np.array(bone.tail_local)),
                                        (np.array(pose_bone.head), np.array(pose_bone.tail))), 2)
             row["twist_deg"] = round(twist_deg(rig, f"{JOINT_CHILD[name.split('_')[0]]}_{name[-1]}"))
-        flags = []
-        if row["edge_out_pct"] > REGION_PCT:
-            flags.append("stretch")
-        if row["area_out_pct"] > REGION_PCT:
-            flags.append("collapse")
-        if row["folded_pct"] > REGION_PCT:
-            flags.append("fold")
         if row.get("girth", 1.0) < GIRTH_MIN and abs(row.get("twist_deg", 0)) > TWIST_MIN_DEG:
             flags.append("candy-wrapper")
         row["flags"] = flags
         out[name] = row
+    for garment in cloth:
+        out.update(garment.measure(mats))
     # Masked skin no cloth is over or touching any more (a see-through hole), and unmasked skin
     # in the outfit's footprint now outside the cloth (poke-through), as the build measures it.
     graph = bpy.context.evaluated_depsgraph_get()
     trees = [BVHTree.FromObject(g, graph) for g in garments]
 
-    exposed = sum(1 for i in hidden if not near_cloth(trees, Vector(now[i]), Vector(normals[i]).normalized()))
+    exposed = sum(1 for i in hidden if not covered_by_cloth(trees, Vector(now[i]), Vector(normals[i]).normalized()))
 
     def outside_cloth(i):
         p, n = Vector(now[i]), Vector(normals[i]).normalized()
@@ -322,7 +387,33 @@ def measure_pose(rig, body, regions, topo, rest, rest_faces, dominant, bone_name
                            "flags": ["poke-through"] if len(poked) > POKE_MAX else []}
     if poked:
         out["poke_through"]["centroid"] = [round(float(x), 3) for x in now[poked].mean(axis=0)]
+    # Arm through arm, and forearm or hand through the clothes (a crossed or folded arm pose).
+    if not hasattr(regions, "arm_faces"):
+        regions.arm_faces = {s: [f for f in faces if all(regions.arm[s][i] for i in f)] for s in ("l", "r")}
+    points = [Vector(p) for p in now]
+    for src, dst in (("l", "r"), ("r", "l")):
+        tree = BVHTree.FromPolygons(points, regions.arm_faces[dst])
+        out[f"arm_{src}_into_arm_{dst}"] = inside(now, np.flatnonzero(regions.arm[src]), [tree], "arm-overlap")
+    for side in ("l", "r"):
+        out[f"forearm_{side}_into_cloth"] = inside(now, np.flatnonzero(regions.fore[side]), trees, "arm-into-cloth")
     return out
+
+
+def inside(now, verts, trees, flag):
+    """Vertices behind the nearest surface of any tree, deeper than OVERLAP_DEPTH_M."""
+    deep = []
+    for i in verts:
+        p = Vector(now[i])
+        for tree in trees:
+            loc, normal, _, dist = tree.find_nearest(p, OVERLAP_SEARCH_M)
+            if loc is not None and (p - loc).dot(normal) < 0 and dist > OVERLAP_DEPTH_M:
+                deep.append((i, dist))
+                break
+    row = {"vertices": len(deep), "depth_mm": round(1000 * max((d for _, d in deep), default=0.0), 1),
+           "flags": [flag] if len(deep) > OVERLAP_MAX else []}
+    if deep:
+        row["centroid"] = [round(float(x), 3) for x in now[[i for i, _ in deep]].mean(axis=0)]
+    return row
 
 
 # ---- render -----------------------------------------------------------------------------------
@@ -438,7 +529,8 @@ def main():
     rest_faces = face_vectors(rest, topo[1])
     first = np.array([f[0] for f in topo[1]])
     dominant = weights[body.name][first].argmax(axis=1)
-    regions = Regions(rig, rest, skin, weights[body.name], bone_names)
+    regions = Regions(rig, rest, skin, weights[body.name], bone_names, shown_by_masks(body))
+    cloth = [GarmentRegions(rig, g, bone_names) for g in garments]  # at rest, before render subdivision
     hidden_group = body.vertex_groups["Delete.outfit"].index
     hidden = [v.index for v in body.data.vertices if skin[v.index]
               and any(g.group == hidden_group and g.weight > 0.5 for g in v.groups)]
@@ -475,7 +567,7 @@ def main():
         for name in frames:
             pose(name)
             report["poses"][name] = measure_pose(rig, body, regions, topo, rest, rest_faces, dominant,
-                                                 bone_names, hidden, watched, garments)
+                                                 bone_names, hidden, watched, garments, cloth)
             if name == "pinch":
                 tip = (rig.pose.bones["thumb_03_l"].tail - rig.pose.bones["index_03_l"].tail).length
                 report["poses"][name]["pinch_bone_gap_mm"] = round(tip * 1000, 1)
