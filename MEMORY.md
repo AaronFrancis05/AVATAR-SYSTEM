@@ -23,6 +23,7 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | 2026-11-06 | LLM is provider-agnostic through `LLM_CHAIN`; running on `groq,gemini`, with Claude and Grok supported but no keys yet |
 | 2026-11-07 | Keep the stopped CPU test server, bucket, parameter and role for Gate P1 |
 | 2026-11-07 | 53-bone MPFB `game_engine` rig instead of 70; revert if it fails later |
+| 2026-11-12 | A8 passed on the 53-bone rig (12-pose test, 4 influences per vertex); keep it |
 
 ## Accounts
 
