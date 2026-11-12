@@ -24,12 +24,19 @@ ROWS = 30
 ROW_SEGMENTS = 12
 ROW_WIDTH = 0.011
 ROW_HEIGHT = 0.0045
+ROW_LIFT = 0.003  # a cornrow's base sits this far off the skin, clear of the scalp cap...
+ROW_TIP_LIFT = 0.0006  # ...and this far where it runs past the cap's edge to the hairline
 BRAID_TILE_M = 0.03  # one texture tile along a braid holds 3 stitches of 1 cm
 BUN_AXIS = Vector((0, 0.5, 1)).normalized()  # crown, tilted back
 BUN_RADII = (0.068, 0.068, 0.062)  # half-width, half-depth, height of the bun dome
 BUN_SINK = 0.02  # how far the dome's base sits below the top of the head
 BUN_TURNS = 9  # coils of braid wrapped around the dome; they overlap, so no gaps show
 BUN_COIL_SEGMENTS = 22  # per turn
+HAIRLINE_SMOOTH = 3  # bins each side averaged into the hairline, so the cap's edge has no steps
+CAP_LIFT = 0.002  # the scalp cap sits this far off the skin...
+CAP_EDGE_LIFT = 0.0004  # ...tapering to this at its edge, so no shelf shows at the nape
+CAP_INSET = 0.1  # rad: the cap stops about one braid segment above the hairline, so the braids'
+                 # tapered tips lie on skin past its edge instead of over a band of bare cap
 
 # Long wavy: centre part; strands hug the head down to the ears, then fall in waves past the
 # shoulders. Two layers: a wide inner layer for volume, a narrower lifted layer for detail.
@@ -192,6 +199,25 @@ def scalp_shell(body, offset):
     return bm
 
 
+def head_surface(body):
+    """BVH of the body's skin (helper geometry left out), to put the cap's edge on the skin."""
+    graph = bpy.context.evaluated_depsgraph_get()
+    bm = bmesh.new()
+    bm.from_object(body, graph)
+    deform = bm.verts.layers.deform.active
+    skin = body.vertex_groups["body"].index
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(v[deform].get(skin, 0) > 0.5 for v in f.verts)],
+                     context="FACES")
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    return tree
+
+
+def direction_at(axis, azimuth, polar):
+    e1, e2 = frame(axis)
+    return axis * math.cos(polar) + (e1 * math.cos(azimuth) + e2 * math.sin(azimuth)) * math.sin(polar)
+
+
 def frame(axis):
     """Two unit vectors across `axis`, the first pointing as far forward as it can."""
     e1 = (FRONT - axis * FRONT.dot(axis)).normalized()
@@ -256,10 +282,19 @@ def ridge(bm, uv, points, normals, width, height, taper=0.08):
             coords = ((across_u[k], va), (across_u[k + 1], va), (across_u[k + 1], vb), (across_u[k], vb))
             for loop, coord in zip(face.loops, coords):
                 loop[uv].uv = coord
+    # Close both ends, facing out along the braid, so no open end shows at the hairline.
+    for (verts, v), outward in ((sections[0], points[0] - points[1]), (sections[-1], points[-1] - points[-2])):
+        face = bm.faces.new(verts)
+        face.normal_update()
+        if face.normal.dot(outward) < 0:
+            face.normal_flip()
+        for loop, u in zip(face.loops, across_u):
+            loop[uv].uv = (u, v)
 
 
 def hairline(bm, centre, axis, bins=72):
-    """Polar angle of the scalp's edge, per azimuth bin, so rows start where hair starts."""
+    """Polar angle of the scalp's edge, per azimuth bin and smoothed, so rows start where hair
+    starts and the cap's edge is a clean curve rather than the body mesh's quad steps."""
     polar = np.zeros(bins)
     for vert in bm.verts:
         azimuth, p = angles_about(vert.co, centre, axis)
@@ -267,6 +302,8 @@ def hairline(bm, centre, axis, bins=72):
             polar[int((azimuth % (2 * math.pi)) / (2 * math.pi) * bins) % bins], p)
     for i in np.flatnonzero(polar == 0):  # an empty bin borrows from its neighbours
         polar[i] = max(polar[(i - 1) % bins], polar[(i + 1) % bins])
+    window = np.arange(-HAIRLINE_SMOOTH, HAIRLINE_SMOOTH + 1)
+    polar = np.array([polar[(i + window) % bins].mean() for i in range(bins)])  # circular average
 
     def at(azimuth):
         x = (azimuth % (2 * math.pi)) / (2 * math.pi) * bins
@@ -282,8 +319,18 @@ def build_updo(body, rig, folder):
     scalp = BVHTree.FromBMesh(bm)  # rows and the bun sit on the real scalp, never on an ear
     edge = hairline(bm, centre, BUN_AXIS)
     uv = bm.loops.layers.uv.new("UVMap")
+    skin = head_surface(body)
+    rim = {v for e in bm.edges if e.is_boundary for v in e.verts}
+    for vert in rim:  # the cap's edge onto a smooth curve just inside the hairline, on the skin
+        azimuth, _ = angles_about(vert.co, centre, BUN_AXIS)
+        location = skin.ray_cast(centre, direction_at(BUN_AXIS, azimuth, edge(azimuth) - CAP_INSET))[0]
+        if location is not None and (location - vert.co).length < 0.03:
+            vert.co = location
+    bm.normal_update()
+    next_ring = {n for v in rim for e in v.link_edges for n in e.verts} - rim
     for vert in bm.verts:
-        vert.co += vert.normal * 0.002
+        lift = CAP_EDGE_LIFT if vert in rim else (CAP_LIFT + CAP_EDGE_LIFT) / 2 if vert in next_ring else CAP_LIFT
+        vert.co += vert.normal * lift
     for face in bm.faces:
         for loop in face.loops:
             loop[uv].uv = (0.03, 0.5)  # the scalp strip of the tile shows between rows
@@ -324,19 +371,21 @@ def build_updo(body, rig, folder):
     e1, e2 = frame(BUN_AXIS)
     for row in range(ROWS):
         azimuth = 2 * math.pi * (row + 0.5) / ROWS
-        start, end = edge(azimuth) - 0.03, base_polar + 0.04
+        start, end = edge(azimuth), base_polar + 0.04  # braid ends cover the cap's edge
         if start <= end + 0.1:
             continue
         points, normals = [], []
         for i in range(ROW_SEGMENTS + 1):
             polar = start + (end - start) * i / ROW_SEGMENTS
-            direction = BUN_AXIS * math.cos(polar) + (e1 * math.cos(azimuth) + e2 * math.sin(azimuth)) * math.sin(polar)
+            direction = direction_at(BUN_AXIS, azimuth, polar)
             location, normal, _, _ = scalp.ray_cast(centre, direction)  # stays on this azimuth
             if location is None:
                 location, normal, _, _ = scalp.find_nearest(centre + direction * radius)
             if location is None:
                 break
-            points.append(location + normal * 0.003)
+            # On the cap the braid clears it; past the cap's edge its tip rests on the skin.
+            onto_skin = max(0.0, min(1.0, (polar - (edge(azimuth) - CAP_INSET - 0.05)) / 0.05))
+            points.append(location + normal * (ROW_LIFT * (1 - onto_skin) + ROW_TIP_LIFT * onto_skin))
             normals.append(normal)
         if len(points) > 2:
             ridge(bm, uv, points, normals, ROW_WIDTH, ROW_HEIGHT)

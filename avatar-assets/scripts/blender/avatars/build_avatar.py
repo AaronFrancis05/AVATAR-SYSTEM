@@ -6,6 +6,7 @@ Headless:
     blender --background --python scripts/blender/avatars/build_avatar.py -- --id AV-01
     blender AV-01_Amara.blend --background --python .../build_avatar.py -- --id AV-01 --only face
     ... --only visemes     # A7, from the recipe in specs/visemes.yaml
+    ... --only hair        # rebuild the scripted hair (hair.py) on the file
     ... --only mask        # redo the body mask under the outfit (from the garments' .mhclo binding)
     ... --only rig         # A8, VRM humanoid map, 4 bone influences per vertex, MO-RIG-TEST action
 
@@ -324,6 +325,29 @@ def outfit_garments(spec):
             raise FileNotFoundError(f"MPFB garment not found: {asset}")
         garments[bpy.data.objects[name]] = path
     return garments
+
+
+def rebuild_hair(spec, hair_style=None):
+    """Rerun A4's scripted hair on an existing file: the old Hair object, mesh, material and
+    images go first, so the new ones keep their names and no stale texture is reused."""
+    root, blend = paths(spec, hair_style)
+    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    old = bpy.data.objects.get("Hair")
+    if old is not None:
+        materials = [slot.material for slot in old.material_slots if slot.material]
+        mesh = old.data
+        bpy.data.objects.remove(old)
+        bpy.data.meshes.remove(mesh)
+        for material in [m for m in materials if m.users == 0]:
+            images = [n.image for n in material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image]
+            bpy.data.materials.remove(material)
+            for image in [i for i in images if i.users == 0]:
+                bpy.data.images.remove(image)
+    rig_poses.reset(rig)
+    hair = hair_styles.build(hair_style or spec["look"]["hair_style"], bpy.data.objects["Body"], rig,
+                             root / "textures")
+    return {"blend": cv.save_blend_safely(str(blend)), "hair": hair.name, "vertices": len(hair.data.vertices),
+            "materials": sorted(m.name for m in bpy.data.materials)}
 
 
 def remask_outfit(spec, hair_style=None):
@@ -910,7 +934,8 @@ def main():
     spec = cv.require_spec(argv[argv.index("--id") + 1])
     hair_style = argv[argv.index("--hair") + 1] if "--hair" in argv else None
     if "--only" in argv:  # one step on the open file, e.g. "face" for A6
-        steps = {"mask": remask_outfit, "face": add_face_shapes, "visemes": add_visemes, "rig": add_rig_test}
+        steps = {"hair": rebuild_hair, "mask": remask_outfit, "face": add_face_shapes, "visemes": add_visemes,
+                 "rig": add_rig_test}
         print(steps[argv[argv.index("--only") + 1]](spec, hair_style))
         return
     print(build_base(spec, hair_style))

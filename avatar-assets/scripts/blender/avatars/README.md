@@ -6,6 +6,7 @@ MPFB base, outfit, face shapes, LODs.
   the 15 visemes from `specs/AV-NN.yaml` and `specs/visemes.yaml`. `--only face` or
   `--only visemes` reruns one step on an open file.
 - `hair.py`: scripted braided updo and long wavy variants, no outside hair asset.
+  `build_avatar.py --only hair` rebuilds it on an existing file.
 - `face_sheet.py`: A6 and A7 check, labelled contact sheet of every shape at 1.0, with the
   mirror, head-only and lips-against-teeth tests. Nothing is saved.
 - `rig_poses.py`: the 12 A8 test poses, built from world directions (no dependence on bone roll).
