@@ -8,11 +8,14 @@ Headless:
     ... --only visemes     # A7, from the recipe in specs/visemes.yaml
     ... --only hair        # rebuild the scripted hair (hair.py) on the file
     ... --only mask        # redo the body mask under the outfit (from the garments' .mhclo binding)
-    ... --only rig         # A8, VRM humanoid map, 4 bone influences per vertex, MO-RIG-TEST action
+    ... --only rig         # A8, VRM humanoid map, 4 bone influences per vertex, correctives, MO-RIG-TEST action
+    ... --only correctives # A8, rebuild the pose correctives (specs/correctives.yaml) on the rigged file
 
 Needs the MPFB add-on and the CC0 packs in tools/blender/addons.lock.json.
 """
 import importlib
+import json
+import math
 import sys
 from pathlib import Path
 
@@ -23,6 +26,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import conventions as cv  # noqa: E402
+import correctives  # noqa: E402
 import hair as hair_styles  # noqa: E402
 import rig_poses  # noqa: E402
 
@@ -69,6 +73,8 @@ OUTFIT = {
 PIN_DEPTH_M = 0.03  # collar and waistband rows that cloth simulation keeps fixed
 HIDE_RAY_M = 0.3    # a bound body vertex is masked if cloth lies within this along its normal
 HIDE_NEAR_M = 0.02  # ...or if it is this far outside the cloth surface (skin already through it)
+POKE_DEPTH_M = 0.02  # visible skin under the outfit this close outside the cloth: poke-through
+SOURCE_WEIGHTS_PROP = "rig_source_weights"  # the body's MPFB weights, kept for joint smoothing
 FOOTPRINT_ISLAND_MAX = 300  # skin islands this small inside a garment's footprint count as under it
 OPENING_MARGIN_RINGS = 4  # rings of skin left visible next to an opening; 2 showed a gap at the collar
 
@@ -858,6 +864,100 @@ def skin_garments_to_body(rig, body, garments):
     return changed
 
 
+def _deform_weights(obj, deform):
+    """Dense (vertices x deform bones) weights of `obj`."""
+    column = {g.index: deform.index(g.name) for g in obj.vertex_groups if g.name in deform}
+    weights = np.zeros((len(obj.data.vertices), len(deform)))
+    for v in obj.data.vertices:
+        for g in v.groups:
+            if g.group in column:
+                weights[v.index, column[g.group]] = g.weight
+    return weights
+
+
+def _write_weights(obj, deform, weights, rows):
+    """Write `weights` rows `rows` back into the deform-bone vertex groups of `obj`."""
+    groups = {g.name: g for g in obj.vertex_groups if g.name in deform}
+    for j, name in enumerate(deform):
+        column = weights[rows, j]
+        if name not in groups and (column > 0).any():
+            groups[name] = obj.vertex_groups.new(name=name)
+        if name not in groups:
+            continue
+        keep, drop = rows[column > 0], rows[column <= 0]
+        if len(drop):
+            groups[name].remove([int(i) for i in drop])
+        for i, w in zip(keep, column[column > 0]):
+            groups[name].add([int(i)], float(w), "REPLACE")
+
+
+def source_weights(body, deform):
+    """The body's MPFB deform weights: stored on the mesh the first time, restored after that,
+    so joint smoothing always starts from the same weights and a rerun gives the same file."""
+    stored = body.data.get(SOURCE_WEIGHTS_PROP)
+    if stored is None:
+        weights = _deform_weights(body, deform)
+        body.data[SOURCE_WEIGHTS_PROP] = json.dumps(
+            {name: [[int(i), round(float(weights[i, j]), 6)] for i in np.flatnonzero(weights[:, j])]
+             for j, name in enumerate(deform) if weights[:, j].any()})
+        return weights
+    weights = np.zeros((len(body.data.vertices), len(deform)))
+    for name, pairs in json.loads(stored).items():
+        for i, w in pairs:
+            weights[i, deform.index(name)] = w
+    _write_weights(body, deform, weights, np.arange(len(weights)))
+    return weights
+
+
+def smooth_joint_weights(rig, obj, recipe, weights=None, max_bones=MAX_BONE_INFLUENCES):
+    """Average each vertex's bone weights with its neighbours' near the recipe's joints.
+
+    `recipe` is one entry of weight_smoothing in specs/correctives.yaml. Returns vertices changed.
+    """
+    deform = [b.name for b in rig.data.bones if b.use_deform]
+    weights = _deform_weights(obj, deform) if weights is None else weights.copy()
+    rest = np.array([p for p, _ in shaped_vertices(obj)])
+    strength = np.zeros(len(rest))
+    for bone, radius in recipe["radius"].items():
+        for side in ("l", "r"):
+            head = np.array(rig.data.bones[f"{bone}_{side}"].head_local)
+            fade = np.clip((radius - np.linalg.norm(rest - head, axis=1)) / (radius * 0.4), 0.0, 1.0)
+            strength = np.maximum(strength, fade)
+    rows = np.flatnonzero(strength > 0)
+    neighbours = vertex_neighbours(obj.data)
+    ring = [sorted(neighbours[i]) or [i] for i in rows]
+    share = (0.5 * strength[rows])[:, None]
+    for _ in range(recipe["iterations"]):
+        mean = np.array([weights[n].mean(axis=0) for n in ring])
+        weights[rows] = (1 - share) * weights[rows] + share * mean
+    order = np.argsort(-weights[rows], axis=1)
+    trimmed = weights[rows]
+    np.put_along_axis(trimmed, order[:, max_bones:], 0.0, axis=1)
+    weights[rows] = trimmed / np.maximum(trimmed.sum(axis=1, keepdims=True), 1e-9)
+    _write_weights(obj, deform, weights, rows)
+    return len(rows)
+
+
+def covered_by_cloth(trees, point, normal):
+    """Skin the cloth hides: near_cloth, or cloth straight out along the normal from the skin
+    point itself. near_cloth starts its ray 1 mm out, which is already past cloth lying closer
+    than that, so skin just under the shirt read as uncovered. An opening still reads as
+    uncovered: the ray leaves through it without meeting cloth."""
+    if near_cloth(trees, point, normal):
+        return True
+    return any(t.ray_cast(point, normal, HIDE_RAY_M)[0] is not None for t in trees)
+
+
+def cloth_side(trees, point):
+    """(distance, side) to the nearest garment surface: side < 0 is under the cloth."""
+    best = None
+    for tree in trees:
+        loc, normal, _, dist = tree.find_nearest(point)
+        if loc is not None and (best is None or dist < best[0]):
+            best = (dist, (point - loc).dot(normal))
+    return best or (math.inf, 1.0)
+
+
 def limit_influences(rig, max_bones=MAX_BONE_INFLUENCES):
     """Keep each vertex's strongest `max_bones` bone weights and renormalise them to 1.
 
@@ -919,14 +1019,29 @@ def add_rig_test(spec, hair_style=None):
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     mapped = map_humanoid(spec, rig)
     rig_poses.reset(rig)
-    reskinned = skin_garments_to_body(rig, bpy.data.objects["Body"], outfit_garments(spec))
+    body = bpy.data.objects["Body"]
+    deform = [b.name for b in rig.data.bones if b.use_deform]
+    smoothing = correctives.recipe().get("weight_smoothing", {})
+    smoothed = {"Body": smooth_joint_weights(rig, body, smoothing["Body"], source_weights(body, deform))}
+    reskinned = skin_garments_to_body(rig, body, outfit_garments(spec))
+    for garment in outfit_garments(spec):
+        if garment.name in smoothing:
+            smoothed[garment.name] = smooth_joint_weights(rig, garment, smoothing[garment.name])
     limited = limit_influences(rig)
+    corrected = correctives.build(spec)  # after the weights are final: keys are built from them
     action = rig_test_action(rig)
     _, blend = paths(spec, hair_style)
     return {"blend": cv.save_blend_safely(str(blend)), "humanoid_bones": mapped, "garments_reskinned": reskinned,
-            "influences_limited": limited,
+            "influences_limited": limited, "weights_smoothed": smoothed, "correctives": corrected,
             "action": action.name, "poses": [m.name for m in action.pose_markers],
             "frames": [int(v) for v in action.frame_range]}
+
+
+def add_correctives(spec, hair_style=None):
+    """A8: rebuild the pose correctives only, on a file whose rig step has run."""
+    corrected = correctives.build(spec)
+    _, blend = paths(spec, hair_style)
+    return {"blend": cv.save_blend_safely(str(blend)), "correctives": corrected}
 
 
 def main():
@@ -935,7 +1050,7 @@ def main():
     hair_style = argv[argv.index("--hair") + 1] if "--hair" in argv else None
     if "--only" in argv:  # one step on the open file, e.g. "face" for A6
         steps = {"hair": rebuild_hair, "mask": remask_outfit, "face": add_face_shapes, "visemes": add_visemes,
-                 "rig": add_rig_test}
+                 "rig": add_rig_test, "correctives": add_correctives}
         print(steps[argv[argv.index("--only") + 1]](spec, hair_style))
         return
     print(build_base(spec, hair_style))

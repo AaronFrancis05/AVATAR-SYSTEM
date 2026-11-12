@@ -1,0 +1,57 @@
+# Pose correctives every avatar shares (A8). Each entry becomes one shape key per side,
+# named corr_<name>_l and corr_<name>_r, on every mesh in `meshes`.
+#
+# Built by scripts/blender/avatars/correctives.py: the rig is turned to the sculpt pose (one
+# bone, one local axis, `angle` radians, every other bone at rest), Blender's Corrective Smooth
+# relaxes the skin within `radius` of the joint, and that smoothed shape is stored in rest space
+# through each vertex's inverse skinning matrix. Nothing is sculpted by hand.
+#
+# Runtime rule (Blender drivers here; the web player must do the same, since three.js does not
+# run drivers). Take the bone's local rotation (pose relative to rest, as a quaternion), split it
+# into swing then twist about the bone's Y axis, and read the swing as an angle about X and Z
+# (radians, the vector part of the swing's log map, i.e. Blender's SWING_TWIST_Y ROT_X / ROT_Z).
+# On the right side the Z reading is negated (mirror). Then
+#     weight = clamp((reading - start) / (angle - start), 0, 1)
+# so the key is off below `start` and fully on at the sculpt angle.
+meshes: [Body, Top]
+correctives:
+  elbow_bend:            # skin pinches and the elbow point flattens as the forearm folds
+    bone: lowerarm
+    axis: X
+    angle: 1.57          # 90 degrees; built at 110 it over-corrected the common 50-90 degree bends
+    start: 0.9           # off below about 50 degrees (the hand-shape poses), where it did harm
+    joint: lowerarm      # region centred on this bone's head
+    radius: [0.06, 0.12] # full strength inside the first radius, fading to zero at the second (m)
+    iterations: 12
+  shoulder_raise:        # the shoulder top creases as the arm lifts out to the side and up
+    bone: upperarm
+    axis: Z
+    angle: 1.8           # about 103 degrees, arms up
+    start: 0.2
+    joint: upperarm
+    radius: [0.08, 0.16]
+    iterations: 20
+  shoulder_forward:      # the armpit and shoulder blade fold as the arm swings forward
+    bone: upperarm
+    axis: X
+    angle: 1.1           # about 63 degrees, hand at the face
+    start: 0.2
+    joint: upperarm
+    radius: [0.08, 0.16]
+    iterations: 20
+
+# Joint weight smoothing (A8), run by build_avatar.py --only rig before the correctives are built.
+# Linear skinning creases where a vertex's weights jump from one bone to the next; averaging each
+# vertex's bone weights with its neighbours' near a joint spreads the bend. `radius` (m) around
+# each bone's head, full strength inside 60 % of it; `iterations` passes at half strength each;
+# 4 strongest weights kept. The body is smoothed from its MPFB weights, stored on the mesh the
+# first time (rig_source_weights), so a rerun gives the same result. Garments then copy the
+# smoothed body weights and are not smoothed on their own: a separate shirt pass let the sleeve
+# slide off the arm and skin showed through it (render-checked 2026-11-12).
+weight_smoothing:
+  Body:
+    iterations: 60
+    radius:
+      upperarm: 0.20
+      lowerarm: 0.14
+      hand: 0.08
