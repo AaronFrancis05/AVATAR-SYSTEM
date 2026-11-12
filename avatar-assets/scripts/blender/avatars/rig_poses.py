@@ -50,9 +50,17 @@ POSES = {
     "pinch": {"l": {**_PRESENT, "fingers": "pinch"}},
     "point": {"l": {**_PRESENT, "fingers": "point"}},
     "thumbs_up": {"l": {"reach": _PRESENT["reach"], "hand": ((0, -1, 0.15), (-1, 0, 0)), "fingers": "thumbs_up"}},
-    "crossed_arms": {"both": {"aim": {"upperarm": (0.3, -0.55, -0.78), "lowerarm": (-1.0, -0.25, 0.1)},
-                              "fingers": "relaxed"}},
-    "hands_at_chest": {"both": {"aim": {"upperarm": (0.25, -0.4, -0.88), "lowerarm": (-0.45, -0.15, 0.88)},
+    # Not mirrored: mirrored forearms share one plane and pass through each other. The left
+    # forearm lies on top and in front, the right one under it and nearer the body, its elbow
+    # brought forward to clear the shirt. Wrists stop near the midline so the elbows stay out at
+    # the sides; hands lie flat, not gripping, since a grip puts the hand into the other arm.
+    # The lower palm faces the body: turned palm-up, the forearm twist folded the right elbow.
+    "crossed_arms": {"l": {"reach": ((-0.06, -0.30, 1.19), (0.4, -0.2, -1.0)),
+                           "hand": ((-1, 0.25, -0.1), (0, 0.4, -0.9)), "fingers": "relaxed"},
+                     "r": {"reach": ((-0.03, -0.26, 1.05), (1.0, -0.2, -0.6)),
+                           "hand": ((-1, 0.2, 0.0), (0, 0.9, -0.3)), "fingers": "relaxed"}},
+    # Forearms forward of the chest, fingertips 4 cm apart.
+    "hands_at_chest": {"both": {"aim": {"upperarm": (0.27, -0.5, -0.82), "lowerarm": (-0.38, -0.35, 0.86)},
                                 "fingers": "relaxed"}},
     # Palm on the cheek, fingertips below the eye.
     "hand_at_face": {"l": {"reach": ((0.12, -0.12, 1.40), (0.4, -0.3, -0.9)),
