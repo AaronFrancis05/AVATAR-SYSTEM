@@ -168,7 +168,11 @@ def arkit_names(spec):
 
 
 def save_blend_safely(path):
-    """Copy any existing file to a timestamped backup, then save. Needs Blender."""
+    """Copy any existing file to a timestamped backup, then save. Needs Blender.
+
+    Image paths are stored relative to the saved file ("//textures/skin.png", forward slashes), so
+    the .blend finds its textures on another machine or operating system.
+    """
     import bpy
 
     path = os.path.abspath(path)
@@ -176,5 +180,13 @@ def save_blend_safely(path):
     if os.path.exists(path):
         stamp = time.strftime("%Y%m%d-%H%M%S")
         shutil.copy2(path, f"{path}.{stamp}.bak")
-    bpy.ops.wm.save_as_mainfile(filepath=path)
+    for image in bpy.data.images:
+        if image.source != "FILE" or image.packed_file or not image.filepath:
+            continue
+        try:
+            relative = os.path.relpath(bpy.path.abspath(image.filepath), os.path.dirname(path))
+        except ValueError:  # another drive on Windows: no relative path exists
+            continue
+        image.filepath = "//" + relative.replace("\\", "/")
+    bpy.ops.wm.save_as_mainfile(filepath=path, relative_remap=False)  # the paths above are already for `path`
     return path

@@ -56,6 +56,6 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - Never call `bpy.ops.wm.open_mainfile` over the MCP socket: it hangs the open Blender (2026-11-11). Load a file headless instead: `blender file.blend --background --python script.py`.
 - Headless Blender buffers its stdout when redirected to a file, so nothing shows until it exits. Run long renders in the background and read the log after.
 - Rig check on Modal: `cd infra/modal`, then `uv run modal run blender_app.py::check --id AV-01`. Outputs land in `avatar-assets/renders/rig/AV-01-modal`. The global `modal` command is broken (installed under Python 3.15); always go through `uv run` in `infra/modal`.
-- The avatar `.blend` stores texture paths as absolute Windows paths, so it only renders with textures on this PC. The Modal wrapper re-points them in memory; `build_avatar.py` is not fixed.
+- `save_blend_safely` stores texture paths relative to the `.blend` (`//textures/...`) since 2026-11-13. A `.blend` saved before that holds absolute Windows paths until its next build save; the Modal wrapper re-points those in memory and prints `REMAP ... remapped N`.
 - The Modal image carries copies of this PC's VRM and MPFB add-ons and the MPFB asset library. After changing either on the PC, the next Modal run rebuilds the image.
 - SMPL-X is non-commercial: internal previews only, and the template `.blend` needs Aaron's own registration.

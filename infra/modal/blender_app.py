@@ -74,23 +74,27 @@ image = (
 
 app = modal.App("avatar-blender", image=image)
 
-# The .blend stores image paths as absolute Windows paths, which do not exist here. Point each at
-# the textures folder beside the .blend, in memory only, and fail if a file is still missing.
+# A .blend saved before save_blend_safely stored relative paths holds absolute Windows paths, which
+# do not exist here. Point any image that does not resolve at the textures folder beside the
+# .blend, in memory only, and fail if a file is still missing.
 REMAP_IMAGES_PY = r"""
-import bpy, ntpath, sys
+import bpy, ntpath, os, sys
 from pathlib import Path
 folder = Path(bpy.data.filepath).parent / "textures"
-missing = []
+missing, remapped = [], 0
 for image in bpy.data.images:
     if image.source != "FILE" or image.packed_file:
+        continue
+    if os.path.exists(bpy.path.abspath(image.filepath)):
         continue
     target = folder / ntpath.basename(image.filepath)
     if target.exists():
         image.filepath = str(target)
         image.reload()
+        remapped += 1
     else:
         missing.append(image.name)
-print("REMAP images", len(bpy.data.images), "missing", missing)
+print("REMAP images", len(bpy.data.images), "remapped", remapped, "missing", missing)
 if missing:
     sys.exit("textures missing in the container: " + ", ".join(missing))
 """
