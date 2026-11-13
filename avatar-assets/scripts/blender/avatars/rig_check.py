@@ -1,6 +1,7 @@
 """A8 check: humanoid map, skin weights and the 12 MO-RIG-TEST poses, measured and rendered.
 
-    blender AV-01_Amara.blend --background --python rig_check.py -- --id AV-01 --out <folder> [--twist-share 0.0] [--no-render]
+    blender AV-01_Amara.blend --background --python rig_check.py -- --id AV-01 --out <folder> [--twist-share 0.0]
+        [--no-render] [--no-audit] [--baseline <rig_check.json>]
 
 Humanoid: the spec map against the rig, the map stored in the VRM add-on, the add-on's own
 validator, and the add-on's automatic mapping. Weights, at rest: vertices with no bone weight,
@@ -11,6 +12,12 @@ edge stretch, face area loss, folded faces, wrist and elbow girth (candy-wrapper
 from under the cloth that comes out through it (poke-through), masked skin no cloth covers
 any more (holes, since the body is masked under clothes), one arm inside the other, and forearm
 or hand inside the clothes.
+See-through audit (renders, skipped by --no-render or --no-audit): each pose from AUDIT_VIEWS with
+back faces drawn magenta, once as it renders and once with the body unmasked under the outfit.
+More magenta with the mask on means a camera sees inside the body or the clothes, which the
+vertex counts above can miss.
+--baseline compares against an earlier rig_check.json, prints every measure that got worse and
+exits 1 if there is one.
 Writes rig_check.json and rig_sheet.png (body view over a left-hand close-up per pose).
 Nothing is saved to the .blend.
 """
@@ -56,6 +63,16 @@ OVERLAP_SEARCH_M = 0.04
 OVERLAP_DEPTH_M = 0.002
 OVERLAP_MAX = 3
 GARMENT_MIN_FACES = 20     # a joint region (cloth or visible skin) needs this many faces to be measured
+# See-through audit: camera (azimuth, elevation) in degrees about the figure; 0, 0 is the front.
+AUDIT_VIEWS = ((0, 0), (90, 0), (180, 0), (270, 0), (0, 45), (180, 45), (0, -35), (180, -35))
+AUDIT_W = 768
+AUDIT_TARGET = (0, 0, 1.1)
+AUDIT_DISTANCE = 3.6
+OUTFIT_MASK = "Hide under outfit"
+SEE_THROUGH_MAX_PX = 0     # extra back-face pixels with the outfit mask on, summed over the views
+WORSE_PCT = 0.5            # --baseline: points a percentage may rise before the region counts as worse
+WORSE_KEYS = (("edge_out_pct", WORSE_PCT), ("area_out_pct", WORSE_PCT), ("folded_pct", WORSE_PCT),
+              ("vertices", 0), ("exposed_covered_vertices", 0), ("px", 0))
 
 
 def arg(argv, name, default=None):
@@ -286,11 +303,22 @@ class GarmentRegions:
 
     The garment's posed shape is computed here by linear skinning from its own weights (what
     the Armature modifier does), so it matches the base mesh even with render subdivision on.
+    The driven corrective keys are added first, as Blender applies them before the armature.
     """
 
     def __init__(self, rig, garment, bone_names):
-        self.name = garment.name
+        self.name, self.object = garment.name, garment
         self.rest, _ = evaluated(garment)  # call at rest with only the Armature modifier on
+        # Driven corrective keys move the cloth before skinning, as the Armature modifier sees it.
+        blocks = garment.data.shape_keys.key_blocks if garment.data.shape_keys else []
+        rot = np.array(garment.matrix_world)[:3, :3]
+        self.keys = {}
+        for block in blocks:
+            if block.name.startswith("corr_"):
+                co, basis = np.empty(len(self.rest) * 3), np.empty(len(self.rest) * 3)
+                block.data.foreach_get("co", co)
+                block.relative_key.data.foreach_get("co", basis)
+                self.keys[block.name] = (co - basis).reshape(-1, 3) @ rot.T
         weights = weight_matrix(garment, bone_names)
         self.weights = weights / np.maximum(weights.sum(axis=1, keepdims=True), 1e-9)
         self.edges, self.faces = topology(garment.data)
@@ -305,9 +333,18 @@ class GarmentRegions:
                 if faces.sum() >= GARMENT_MIN_FACES:
                     self.sets[f"{joint}_{side}"], self.face_sets[f"{joint}_{side}"] = verts, faces
 
+    def corrective_offset(self):
+        """Sum of the corrective keys at their current (driven) values, in world axes."""
+        if not self.keys:
+            return 0.0
+        graph = bpy.context.evaluated_depsgraph_get()
+        blocks = self.object.evaluated_get(graph).data.shape_keys.key_blocks
+        return sum(blocks[name].value * delta for name, delta in self.keys.items())
+
     def measure(self, mats):
         skinned = np.einsum("vb,bij->vij", self.weights, mats)
-        now = np.einsum("vij,vj->vi", skinned, np.c_[self.rest, np.ones(len(self.rest))])[:, :3]
+        shaped = self.rest + self.corrective_offset()
+        now = np.einsum("vij,vj->vi", skinned, np.c_[shaped, np.ones(len(shaped))])[:, :3]
         stats = surface_stats(self.rest, now, self.edges, self.faces, self.rest_faces, self.dominant, mats)
         return {f"{self.name.lower()}_{n}": region_row(stats, self.edges, verts, self.face_sets[n])
                 for n, verts in self.sets.items()}
@@ -461,9 +498,89 @@ def render(path):
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
     image = bpy.data.images.load(str(path))
-    pixels = np.array(image.pixels[:], dtype=np.float32).reshape(W, W, 4)
+    pixels = np.array(image.pixels[:], dtype=np.float32).reshape(image.size[1], image.size[0], 4)
     bpy.data.images.remove(image)
     return pixels
+
+
+def audit_material():
+    """Flat override: front faces black, back faces magenta."""
+    mat = bpy.data.materials.new("audit")
+    mat.use_nodes = True
+    mat.use_backface_culling = False
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    front, back = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeEmission")
+    front.inputs[0].default_value, back.inputs[0].default_value = (0, 0, 0, 1), (1, 0, 1, 1)
+    mix, geometry = nodes.new("ShaderNodeMixShader"), nodes.new("ShaderNodeNewGeometry")
+    links.new(geometry.outputs["Backfacing"], mix.inputs[0])
+    links.new(front.outputs[0], mix.inputs[1])
+    links.new(back.outputs[0], mix.inputs[2])
+    links.new(mix.outputs[0], nodes["Material Output"].inputs[0])
+    return mat
+
+
+class audit_render:
+    """Context: flat back-face material on everything, exact colours, one sample, AUDIT_W pixels."""
+
+    def __enter__(self):
+        scene, layer = bpy.context.scene, bpy.context.view_layer
+        self.saved = (scene.view_settings.view_transform, scene.view_settings.look, scene.eevee.taa_render_samples,
+                      scene.render.resolution_x, scene.render.resolution_y, scene.render.filter_size)
+        self.material = audit_material()
+        layer.material_override = self.material
+        scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
+        scene.eevee.taa_render_samples = 1
+        scene.render.resolution_x = scene.render.resolution_y = AUDIT_W
+        scene.render.filter_size = 0.01
+        return self
+
+    def __exit__(self, *exc):
+        scene = bpy.context.scene
+        bpy.context.view_layer.material_override = None
+        bpy.data.materials.remove(self.material)
+        (scene.view_settings.view_transform, scene.view_settings.look, scene.eevee.taa_render_samples,
+         scene.render.resolution_x, scene.render.resolution_y, scene.render.filter_size) = self.saved
+
+
+def audit_pose(body, out, name, camera):
+    """Back-face pixels per view, as rendered and with the body unmasked under the outfit."""
+    target = Vector(AUDIT_TARGET)
+    mask = body.modifiers.get(OUTFIT_MASK)
+    views = []
+    for azimuth, elevation in AUDIT_VIEWS:
+        a, e = math.radians(azimuth), math.radians(elevation)
+        camera.location = target + AUDIT_DISTANCE * Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e),
+                                                            math.sin(e)))
+        camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+        count = {}
+        for state in ("masked", "unmasked"):
+            if mask:
+                mask.show_render = state == "masked"
+            pixels = render(out / f"audit_{name}_{azimuth}_{elevation}_{state}.png")
+            count[state] = int(((pixels[:, :, 0] > 0.6) & (pixels[:, :, 1] < 0.4) & (pixels[:, :, 2] > 0.6)).sum())
+        if mask:
+            mask.show_render = True
+        views.append({"view": [azimuth, elevation], "masked": count["masked"], "unmasked": count["unmasked"],
+                      "extra": max(count["masked"] - count["unmasked"], 0)})
+    px = sum(v["extra"] for v in views)
+    return {"px": px, "views": [v for v in views if v["extra"]],
+            "flags": ["see-through"] if px > SEE_THROUGH_MAX_PX else []}
+
+
+def worse_than(baseline, poses):
+    """Measures that rose against an earlier report: a new flag, more bad edges or faces, more vertices."""
+    out = []
+    for pose, rows in poses.items():
+        for region, row in rows.items():
+            old = baseline.get(pose, {}).get(region)
+            if not isinstance(row, dict) or not isinstance(old, dict):
+                continue
+            for flag in sorted(set(row.get("flags", [])) - set(old.get("flags", []))):
+                out.append(f"{pose} {region}: new flag {flag}")
+            for key, slack in WORSE_KEYS:
+                if key in row and key in old and row[key] > old[key] + slack:
+                    out.append(f"{pose} {region}: {key} {old[key]} -> {row[key]}")
+    return out
 
 
 def render_pose(rig, out, name, camera, label, flagged):
@@ -579,24 +696,45 @@ def main():
         holes["more_than_rest"] = holes["exposed_covered_vertices"] - base
         holes["flags"] = ["garment-hole"] if holes["exposed_covered_vertices"] > HOLE_MAX else []
 
+    rendering = "--no-render" not in argv
+    if rendering:
+        camera, label = stage()
+    if rendering and "--no-audit" not in argv:
+        label.hide_render = True
+        (out / "audit").mkdir(exist_ok=True)
+        with audit_render():
+            for name in frames:
+                pose(name)
+                report["poses"][name]["see_through"] = audit_pose(body, out / "audit", name, camera)
     flagged = {n: sorted({f"{r}:{f}" for r, row in p.items() if isinstance(row, dict) for f in row.get("flags", [])})
                for n, p in report["poses"].items()}
     report["flagged"] = {n: f for n, f in flagged.items() if f}
+    report["flag_count"] = sum(len(f) for f in flagged.values())
+    worse = None
+    if arg(argv, "--baseline"):
+        baseline = json.loads(Path(arg(argv, "--baseline")).read_text(encoding="utf-8"))
+        worse = worse_than(baseline["poses"], report["poses"])
+        report["worse_than_baseline"] = worse
     (out / "rig_check.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     print("HUMANOID", json.dumps(report["humanoid"]))
     print("WEIGHTS", json.dumps(report["weights"]))
     for name, rows in report["poses"].items():
         print("POSE", name, json.dumps(rows))
-    print("FLAGGED", json.dumps(report["flagged"]))
+    print("FLAGGED", report["flag_count"], json.dumps(report["flagged"]))
 
-    if "--no-render" not in argv:
-        camera, label = stage()
+    if rendering:
         tiles = []
         for name in frames:
             pose(name)
             tiles.append(render_pose(rig, out, name, camera, label, [f.split(":")[1] for f in flagged[name]][:2]))
         save_sheet(tiles, out / "rig_sheet.png")
         print("SHEET", out / "rig_sheet.png")
+    if worse is not None:
+        print("WORSE", len(worse))
+        for line in worse:
+            print("  ", line)
+        if worse:
+            sys.exit(1)
 
 
 main()

@@ -10,6 +10,7 @@ Headless:
     ... --only mask        # redo the body mask under the outfit (from the garments' .mhclo binding)
     ... --only rig         # A8, VRM humanoid map, 4 bone influences per vertex, correctives, MO-RIG-TEST action
     ... --only correctives # A8, rebuild the pose correctives (specs/correctives.yaml) on the rigged file
+    ... --save-as <path>   # save the result there, not over the avatar's own .blend (a trial build)
 
 Needs the MPFB add-on and the CC0 packs in tools/blender/addons.lock.json.
 """
@@ -158,12 +159,15 @@ def add_face_assets(body):
         svc.HumanService.add_mhclo_asset(path, body, asset_type=asset_type, material_type="MAKESKIN").name = name
 
 
+SAVE_AS = None  # --save-as <path>: where the steps save, so a trial build leaves the master alone
+
+
 def paths(spec, hair_style=None):
     """(asset folder, .blend path). A hair override saves a review variant, not the master."""
     name = f"{spec['id']}_{spec['name']}"
     root = cv.repo_root() / "assets" / "avatars" / name
     suffix = f"--{hair_style.replace(' ', '-')}" if hair_style else ""
-    return root, root / f"{name}{suffix}.blend"
+    return root, Path(SAVE_AS) if SAVE_AS else root / f"{name}{suffix}.blend"
 
 
 def pin_rows(obj, keep):
@@ -1048,6 +1052,9 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     spec = cv.require_spec(argv[argv.index("--id") + 1])
     hair_style = argv[argv.index("--hair") + 1] if "--hair" in argv else None
+    if "--save-as" in argv:
+        global SAVE_AS
+        SAVE_AS = str(Path(argv[argv.index("--save-as") + 1]).resolve())
     if "--only" in argv:  # one step on the open file, e.g. "face" for A6
         steps = {"hair": rebuild_hair, "mask": remask_outfit, "face": add_face_shapes, "visemes": add_visemes,
                  "rig": add_rig_test, "correctives": add_correctives}
