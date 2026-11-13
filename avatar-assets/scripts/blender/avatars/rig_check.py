@@ -847,7 +847,7 @@ def worse_than(baseline, poses):
 
 
 def render_pose(rig, out, name, camera, label, flagged):
-    camera.location = (0, -3.6, 1.1)
+    camera.location, camera.rotation_euler = (0, -3.6, 1.1), (math.pi / 2, 0, 0)  # the audit turns the camera
     label.data.body = f"{name}  [{', '.join(flagged)}]" if flagged else name
     label.hide_render = False
     body_tile = render(out / f"rig_{name}.png")
