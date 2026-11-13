@@ -1,0 +1,9 @@
+[project]
+name = "avatar-modal"
+version = "0.1.0"
+description = "Modal GPU jobs for the avatar asset pipeline (rig check, later lip-sync)."
+requires-python = "==3.12.*"
+dependencies = ["modal"]
+
+[tool.uv]
+package = false

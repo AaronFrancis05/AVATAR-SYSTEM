@@ -24,6 +24,9 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | 2026-11-07 | Keep the stopped CPU test server, bucket, parameter and role for Gate P1 |
 | 2026-11-07 | 53-bone MPFB `game_engine` rig instead of 70; revert if it fails later |
 | 2026-11-12 | A8 passed on the 53-bone rig (12-pose test, 4 influences per vertex); keep it |
+| 2026-11-13 | Modal (L40S) runs the Blender rig check, and the 2D lip-sync step while the AWS GPU quota is 0; the live loop stays on AWS |
+| 2026-11-13 | Aaron agrees to his own video being processed on Modal for lip-sync; this replaces the signed note for his footage only |
+| 2026-11-13 | Leave the `whisper-endpoint-small-v1` and `voxsign-*` apps on Modal alone; they are not this project |
 
 ## Accounts
 
@@ -34,6 +37,7 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | GitHub | `AaronFrancis05/AVATAR-SYSTEM`, private, `origin` |
 | Vercel | Team `taremwa-aaron-francis-projects` |
 | Supabase | Org "Land"; project not created yet |
+| Modal | Workspace `voxsign3`, Starter plan, app `avatar-blender`. The `voxsign-*` and `whisper-*` apps there are another project |
 
 ## Things that are easy to forget
 
@@ -51,4 +55,7 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - MPFB and VRM add-ons loading in `--background` does not prove they are enabled in the open Blender; check `addon_utils.check` over MCP.
 - Never call `bpy.ops.wm.open_mainfile` over the MCP socket: it hangs the open Blender (2026-11-11). Load a file headless instead: `blender file.blend --background --python script.py`.
 - Headless Blender buffers its stdout when redirected to a file, so nothing shows until it exits. Run long renders in the background and read the log after.
+- Rig check on Modal: `cd infra/modal`, then `uv run modal run blender_app.py::check --id AV-01`. Outputs land in `avatar-assets/renders/rig/AV-01-modal`. The global `modal` command is broken (installed under Python 3.15); always go through `uv run` in `infra/modal`.
+- The avatar `.blend` stores texture paths as absolute Windows paths, so it only renders with textures on this PC. The Modal wrapper re-points them in memory; `build_avatar.py` is not fixed.
+- The Modal image carries copies of this PC's VRM and MPFB add-ons and the MPFB asset library. After changing either on the PC, the next Modal run rebuilds the image.
 - SMPL-X is non-commercial: internal previews only, and the template `.blend` needs Aaron's own registration.

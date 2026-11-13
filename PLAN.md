@@ -23,6 +23,8 @@ Live progress for the build. The full agreed plan, with every change from the so
 - [x] First local commit
 - [x] Private GitHub repo and first push
 - [ ] CDK stack: S3, KMS, SQS, IAM role, GPU launch template, nightly stop
+- [x] Modal GPU for Blender checks (`infra/modal/blender_app.py`, L40S, Blender 5.1.2 with VRM and MPFB): A8 rig check on AV-01 in 121 s against 714 s on the laptop (231 s with start-up and transfer); all 1,565 values in `rig_check.json` identical, close-ups match by eye
+- [ ] Modal job for 2D lip-sync (MuseTalk); waits on Aaron's video (consent for his own footage on Modal given 2026-11-13)
 
 ## Prototype 1 (Days 1-2)
 
