@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import conventions as cv  # noqa: E402
 import rig_poses  # noqa: E402
-from build_avatar import (HIDE_RAY_M, POKE_DEPTH_M, cloth_side, covered_by_cloth,  # noqa: E402
+from build_avatar import (HEM_RINGS, HIDE_RAY_M, POKE_DEPTH_M, cloth_side, covered_by_cloth,  # noqa: E402
                           garment_footprint, outfit_garments, render_subdivision, vertex_neighbours,
                           vrm_bone_attr)
 
@@ -55,7 +55,6 @@ GIRTH_MIN = 0.8            # mean ring radius about the bone axis, deformed / re
 TWIST_MIN_DEG = 20         # ...only counted when the joint is twisted, since a bend also narrows it
 HOLE_MAX = 0               # masked skin vertices no cloth hides (a see-through hole)
 POKE_MAX = 0
-HEM_RINGS = 3              # rings of skin next to a garment opening, reported but not flagged
 JOINT_RADIUS = {"shoulder": 0.09, "elbow": 0.07, "wrist": 0.05}
 JOINT_CHILD = {"shoulder": "upperarm", "elbow": "lowerarm", "wrist": "hand"}
 JOINT_PARENT = {"shoulder": "clavicle", "elbow": "upperarm", "wrist": "lowerarm"}

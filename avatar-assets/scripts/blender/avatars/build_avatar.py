@@ -10,6 +10,7 @@ Headless:
     ... --only mask        # redo the body mask under the outfit (from the garments' .mhclo binding)
     ... --only rig         # A8, VRM humanoid map, 4 bone influences per vertex, correctives, MO-RIG-TEST action
     ... --only correctives # A8, rebuild the pose correctives (specs/correctives.yaml) on the rigged file
+    ... --only fit         # A8, refit the skin under the outfit to the 12 test poses on the rigged file
     ... --save-as <path>   # save the result there, not over the avatar's own .blend (a trial build)
 
 Needs the MPFB add-on and the CC0 packs in tools/blender/addons.lock.json.
@@ -78,6 +79,14 @@ POKE_DEPTH_M = 0.02  # visible skin under the outfit this close outside the clot
 SOURCE_WEIGHTS_PROP = "rig_source_weights"  # the body's MPFB weights, kept for joint smoothing
 FOOTPRINT_ISLAND_MAX = 300  # skin islands this small inside a garment's footprint count as under it
 OPENING_MARGIN_RINGS = 4  # rings of skin left visible next to an opening; 2 showed a gap at the collar
+HEM_RINGS = 3  # rings of skin next to a garment opening that show at the hem by design
+# Fit under the outfit (fit_under_outfit): the mask and skin are adjusted to the MO-RIG-TEST poses.
+REST_MASK = "Delete.outfit.rest"  # the mask as the mask step made it; the fit starts from it every run
+FIT_KEY = "fit_under_outfit"      # always-on shape key that holds the skin's inward move
+FIT_CLEAR_M = 0.0015              # visible skin under the outfit stays this far under the cloth
+FIT_MAX_M = 0.008                 # the build fails if skin would have to move further than this
+FIT_ROUNDS = 5
+FIT_FADE_RINGS = 2                # rings by an opening where the move fades out, so bare skin keeps its shape
 
 # Small face parts share one 2048 atlas and one material, so the avatar stays within 6 materials.
 FACE_ATLAS = {"Teeth": (0.0, 0.5), "Tongue": (0.5, 0.5), "Eyebrows": (0.0, 0.0), "Eyelashes": (0.5, 0.0)}
@@ -317,6 +326,9 @@ def hide_under_garments(body, garments, margin_rings=OPENING_MARGIN_RINGS):
     if "Delete.outfit" in body.vertex_groups:
         body.vertex_groups.remove(body.vertex_groups["Delete.outfit"])
     body.vertex_groups.new(name="Delete.outfit").add(hidden, 1.0, "REPLACE")
+    if REST_MASK in body.vertex_groups:
+        body.vertex_groups.remove(body.vertex_groups[REST_MASK])
+    body.vertex_groups.new(name=REST_MASK).add(hidden, 1.0, "REPLACE")
     mask = body.modifiers.get("Hide under outfit") or body.modifiers.new("Hide under outfit", "MASK")
     mask.vertex_group = "Delete.outfit"
     mask.invert_vertex_group = True
@@ -962,6 +974,130 @@ def cloth_side(trees, point):
     return best or (math.inf, 1.0)
 
 
+def fit_under_outfit(spec, rig, body):
+    """A8: make the mask and the skin under the outfit hold in every MO-RIG-TEST pose. Rerun replaces.
+
+    A mask made at rest cannot be right in every pose: cloth slides off masked skin (a hole) and
+    visible skin near an opening comes through the cloth. Starting from the mask step's result
+    (REST_MASK), each round poses the 12 tests and
+    - unmasks hidden skin, and one ring round it, that no cloth covers in some pose;
+    - finds visible skin under the outfit that is outside the cloth or within FIT_CLEAR_M under
+      it in some pose, and moves it inward along its rest normal by what it lacks. The
+      HEM_RINGS of skin by each opening are left out: they show at the hem by design.
+    The move is spread to neighbours, fades out over FIT_FADE_RINGS by each opening and is kept
+    in the always-on shape key FIT_KEY. Uses the tests rig_check.py reports with.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    mesh, groups, scene = body.data, body.vertex_groups, bpy.context.scene
+    if body.matrix_world != Matrix.Identity(4):
+        raise ValueError("Body is not at the world origin; the fit assumes it is")
+    garments = outfit_garments(spec)
+    footprint = garment_footprint(body, garments)
+    neighbours = vertex_neighbours(mesh)
+
+    def members(name):
+        index = groups[name].index
+        return {v.index for v in mesh.vertices if any(g.group == index and g.weight > 0.5 for g in v.groups)}
+
+    skin = members("body")
+    if REST_MASK not in groups:  # a file masked before the fit existed
+        groups.new(name=REST_MASK).add(sorted(members("Delete.outfit")), 1.0, "REPLACE")
+    hidden = members(REST_MASK)
+    fade, ring = np.ones(len(mesh.vertices)), skin - footprint
+    seen = set(ring)
+    for step in range(FIT_FADE_RINGS + 1):  # 0 on bare skin, rising to 1 past the fade rings
+        fade[list(ring)] = step / (FIT_FADE_RINGS + 1)
+        ring = {j for i in ring for j in neighbours[i]} - seen
+        seen |= ring
+
+    old = mesh.shape_keys.key_blocks.get(FIT_KEY)
+    if old:
+        body.shape_key_remove(old)
+    key = body.shape_key_add(name=FIT_KEY, from_mix=False)
+    key.value = 1.0
+    basis = np.empty(len(mesh.vertices) * 3)
+    key.relative_key.data.foreach_get("co", basis)
+    basis = basis.reshape(-1, 3)
+
+    action = bpy.data.actions.get("MO-RIG-TEST")
+    if action is None:
+        raise ValueError("MO-RIG-TEST is not in the file; the fit needs the test poses")
+    rig.animation_data_create()
+    rig.animation_data.action = action
+    if hasattr(rig.animation_data, "action_slot") and action.slots:
+        rig.animation_data.action_slot = action.slots[0]
+    frames = {m.name: m.frame for m in action.pose_markers}
+    start_frame = scene.frame_current  # put back at the end: the file should not be saved on another frame
+    scene.frame_set(frames["a_pose"])
+    inward = -np.array([normal for _, normal in shaped_vertices(body)])  # at rest, before any move
+    hem = skin - footprint
+    for _ in range(HEM_RINGS):
+        hem |= {j for i in hem for j in neighbours[i]}
+    watched = sorted(footprint - hidden - hem)
+
+    def applied(depth):
+        spread = depth.copy()
+        for _ in range(FIT_FADE_RINGS):  # carry each move to its neighbours so the skin stays smooth
+            mean = np.array([spread[list(neighbours[i])].mean() if neighbours[i] else 0.0 for i in range(len(spread))])
+            spread = np.maximum(spread, mean)
+        return spread * fade
+
+    depth, rounds = np.zeros(len(mesh.vertices)), []
+    for _ in range(FIT_ROUNDS + 1):
+        if "Delete.outfit" in groups:
+            groups.remove(groups["Delete.outfit"])
+        groups.new(name="Delete.outfit").add(sorted(hidden), 1.0, "REPLACE")
+        move = applied(depth)
+        if move.max() > FIT_MAX_M:
+            raise ValueError(f"fit under outfit: skin would move {move.max() * 1000:.1f} mm, over the "
+                             f"{FIT_MAX_M * 1000:.0f} mm limit; rounds so far: {rounds}")
+        key.data.foreach_set("co", (basis + inward * move[:, None]).ravel())
+        mesh.update()
+        exposed, bare, need = set(), set(), np.zeros(len(mesh.vertices))
+        with render_subdivision(garments):
+            for frame in frames.values():
+                scene.frame_set(frame)
+                points = shaped_vertices(body)
+                graph = bpy.context.evaluated_depsgraph_get()
+                trees = [BVHTree.FromObject(g, graph) for g in garments]
+                exposed |= {i for i in hidden if not covered_by_cloth(trees, *points[i])}
+                for i in watched:
+                    point, normal = points[i]
+                    distance, side = cloth_side(trees, point)
+                    if side > 0:  # outside the nearest cloth, and none over it
+                        if distance < POKE_DEPTH_M and not any(
+                                t.ray_cast(point + normal * 0.001, normal, HIDE_RAY_M)[0] is not None
+                                for t in trees):
+                            # Cloth just behind the skin: it has come through and can go back under.
+                            # None behind it: the opening has slid past this skin, which is bare here.
+                            behind = [h[3] for h in (t.ray_cast(point, -normal, FIT_MAX_M) for t in trees)
+                                      if h[0] is not None]
+                            if behind:
+                                need[i] = max(need[i], min(behind) + FIT_CLEAR_M)
+                            else:
+                                bare.add(i)
+                    elif distance < FIT_CLEAR_M:
+                        need[i] = max(need[i], FIT_CLEAR_M - distance)
+        rounds.append({"exposed": len(exposed), "too_close": int((need > 0).sum()),
+                       "through": int((need > FIT_CLEAR_M).sum()), "bare_past_opening": len(bare),
+                       "max_need_mm": round(float(need.max()) * 1000, 2)})
+        if not exposed and not need.any():
+            break
+        if len(rounds) > FIT_ROUNDS:
+            break  # reported as not settled; rig_check.py shows what is left
+        hidden -= exposed | {j for i in exposed for j in neighbours[i]}
+        watched = sorted(footprint - hidden - hem)
+        depth += need
+    scene.frame_set(start_frame)
+    move = applied(depth)
+    # Settled: no hole and no skin through the cloth. Skin still within FIT_CLEAR_M under the cloth
+    # is margin, not a defect, and shrinks each round without always reaching zero.
+    return {"rounds": rounds, "settled": not exposed and not (need > FIT_CLEAR_M).any(),
+            "unmasked": len(members(REST_MASK) - hidden), "hidden": len(hidden),
+            "moved_vertices": int((move > 1e-6).sum()), "max_move_mm": round(float(move.max()) * 1000, 2)}
+
+
 def limit_influences(rig, max_bones=MAX_BONE_INFLUENCES):
     """Keep each vertex's strongest `max_bones` bone weights and renormalise them to 1.
 
@@ -1034,9 +1170,10 @@ def add_rig_test(spec, hair_style=None):
     limited = limit_influences(rig)
     corrected = correctives.build(spec)  # after the weights are final: keys are built from them
     action = rig_test_action(rig)
+    fitted = fit_under_outfit(spec, rig, body)  # last: it reads the poses with the correctives on
     _, blend = paths(spec, hair_style)
     return {"blend": cv.save_blend_safely(str(blend)), "humanoid_bones": mapped, "garments_reskinned": reskinned,
-            "influences_limited": limited, "weights_smoothed": smoothed, "correctives": corrected,
+            "influences_limited": limited, "weights_smoothed": smoothed, "correctives": corrected, "fit": fitted,
             "action": action.name, "poses": [m.name for m in action.pose_markers],
             "frames": [int(v) for v in action.frame_range]}
 
@@ -1048,6 +1185,14 @@ def add_correctives(spec, hair_style=None):
     return {"blend": cv.save_blend_safely(str(blend)), "correctives": corrected}
 
 
+def refit_outfit(spec, hair_style=None):
+    """A8: rerun the fit under the outfit only, on a file whose rig step has run."""
+    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    fitted = fit_under_outfit(spec, rig, bpy.data.objects["Body"])
+    _, blend = paths(spec, hair_style)
+    return {"blend": cv.save_blend_safely(str(blend)), "fit": fitted}
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     spec = cv.require_spec(argv[argv.index("--id") + 1])
@@ -1057,7 +1202,7 @@ def main():
         SAVE_AS = str(Path(argv[argv.index("--save-as") + 1]).resolve())
     if "--only" in argv:  # one step on the open file, e.g. "face" for A6
         steps = {"hair": rebuild_hair, "mask": remask_outfit, "face": add_face_shapes, "visemes": add_visemes,
-                 "rig": add_rig_test, "correctives": add_correctives}
+                 "rig": add_rig_test, "correctives": add_correctives, "fit": refit_outfit}
         print(steps[argv[argv.index("--only") + 1]](spec, hair_style))
         return
     print(build_base(spec, hair_style))
