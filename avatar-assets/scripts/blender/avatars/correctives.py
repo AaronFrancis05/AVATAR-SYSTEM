@@ -4,18 +4,25 @@ Linear skinning thins and pinches the skin at a deep elbow bend and at the shoul
 arm lifts or swings forward. For each entry and side this poses one bone about one local axis,
 lets Blender's Corrective Smooth relax the skin near the joint, maps that posed shape back to
 rest space through each vertex's inverse skinning matrix, and stores the difference as a shape
-key. A driver turns the key on with the same swing reading the spec gives the web player.
+key. An entry with `relax` then slides the skin along that shape so a crease's squeeze is shared
+over the region (_relax_strain). Keys are built in spec order with the earlier ones live, so a
+later key holds only what the earlier ones leave uncorrected. A driver turns the key on with the
+same swing reading the spec gives the web player.
 
     build(spec)  # from build_avatar.py --only correctives
 """
 import bpy
 import numpy as np
-from mathutils import Euler
+from mathutils import Euler, Vector
+from mathutils.bvhtree import BVHTree
 
 import conventions as cv
 
 PREFIX = "corr_"
 REGION_GROUP = "_corrective_region"
+RELAX_STEP = 0.5       # share of the way each vertex moves to its spring goal per pass
+RELAX_REACH_M = 0.02   # how far a moved vertex may be from the surface it is put back on
+RELAX_AREA_FLOOR = 0.4 # a move may not shrink a face that is under this share of its rest area
 
 
 def recipe():
@@ -92,6 +99,87 @@ def _smoothed(obj, region, iterations):
     return smooth
 
 
+def _face_turns(rig, deform, weights, mesh):
+    """Rotation of each face's strongest bone (by its first vertex), as rig_check.py judges folds."""
+    bones = np.array([np.array(rig.pose.bones[n].matrix @ rig.data.bones[n].matrix_local.inverted())
+                      for n in deform])
+    first = [p.vertices[0] for p in mesh.polygons]
+    return bones[weights[first].argmax(axis=1), :3, :3]
+
+
+def _relax_strain(posed, rest, mesh, region, passes, turns):
+    """Slide the region's vertices along the posed surface until joined edges share their stretch.
+
+    Linear skinning piles the shortening on the few edges in a crease. Each edge and quad
+    diagonal is a spring at its rest length with stiffness 1 / rest length, so a chain of them
+    settles at one common length ratio. After every pass a vertex goes back onto the posed surface, on the side it came
+    from (two skin sheets touch in a crease), so the shape stays and only the spacing changes.
+    A move that would turn a face away from the way its bone points it (turns, one rotation per
+    face), or shrink one already under RELAX_AREA_FLOOR of its rest area, is not made; a face that
+    starts turned over may turn back. Vertices outside the region do not move.
+    """
+    faces = [p.vertices[:] for p in mesh.polygons]
+    # Springs: every edge, and both diagonals of every quad so a face cannot shear flat.
+    edges = np.array([e.vertices[:] for e in mesh.edges]
+                     + [pair for f in faces if len(f) == 4 for pair in ((f[0], f[2]), (f[1], f[3]))])
+    tree = BVHTree.FromPolygons([Vector(v) for v in posed], faces)
+    a, b = edges[:, 0], edges[:, 1]
+    rest_len = np.maximum(np.linalg.norm(rest[a] - rest[b], axis=1), 1e-9)
+    stiffness = (1.0 / rest_len)[:, None]
+    free = np.flatnonzero(region > 0)
+    total = np.zeros((len(posed), 1))
+    np.add.at(total, a, stiffness)
+    np.add.at(total, b, stiffness)
+    normals = np.zeros_like(posed)  # the side of the surface each vertex is on
+    for face in faces:
+        corners = posed[list(face)]
+        normal = np.cross(corners - np.roll(corners, 1, axis=0), np.roll(corners, -1, axis=0) - corners).sum(axis=0)
+        normals[list(face)] += normal
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+    around = {int(i): [] for i in free}  # faces at each free vertex
+    for f, face in enumerate(faces):
+        for v in face:
+            if v in around:
+                around[v].append(f)
+    index = [np.array(face) for face in faces]
+
+    def vector(f, co):  # Newell normal: direction is the normal, length twice the area
+        corners = co[index[f]]
+        return np.cross(corners, np.roll(corners, -1, axis=0)).sum(axis=0)
+
+    rest_vector = np.array([vector(f, rest) for f in range(len(faces))])
+    rest_area = np.linalg.norm(rest_vector, axis=1)
+    facing = np.einsum("fij,fj->fi", turns, rest_vector)  # the normal each face's bone gives it
+    now = posed.copy()
+    for _ in range(passes):
+        along = now[a] - now[b]
+        along /= np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-12)
+        goal = np.zeros_like(now)
+        np.add.at(goal, a, stiffness * (now[b] + rest_len[:, None] * along))
+        np.add.at(goal, b, stiffness * (now[a] - rest_len[:, None] * along))
+        goal /= np.maximum(total, 1e-12)
+        for i in free:
+            moved = Vector(now[i] + RELAX_STEP * (goal[i] - now[i]))
+            side = Vector(normals[i])
+            hits = [h for h in tree.find_nearest_range(moved, RELAX_REACH_M) if h[1].dot(side) > 0]
+            if not hits:
+                continue
+            location, normal, _, _ = min(hits, key=lambda h: h[3])
+            before = [vector(f, now) for f in around[int(i)]]
+            old = now[i].copy()
+            now[i] = location
+            for f, was in zip(around[int(i)], before):
+                new = vector(f, now)
+                size, was_size = np.linalg.norm(new), np.linalg.norm(was)
+                turned = new.dot(facing[f]) <= 0 < was.dot(facing[f])
+                if turned or (size < was_size and size < RELAX_AREA_FLOOR * rest_area[f]):
+                    now[i] = old
+                    break
+            else:
+                normals[i] = normal
+    return now
+
+
 def _set_key(obj, name, delta):
     if obj.data.shape_keys is None:
         obj.shape_key_add(name="Basis", from_mix=False)
@@ -163,9 +251,16 @@ def build(spec):
                     _sculpt_pose(rig, entry, side)
                     target = _evaluated(obj)
                     obj.modifiers.remove(smooth)
+                    _update()
+                    posed = _evaluated(obj)  # with the keys built so far at their driven values
                     matrices = _skin_matrices(rig, deform, weights[obj.name])
-                    homogeneous = np.c_[target, np.ones(len(target))]
-                    delta = np.einsum("vij,vj->vi", np.linalg.inv(matrices), homogeneous)[:, :3] - rest[obj.name]
+                    if obj.name in entry.get("relax", {}).get("meshes", []):
+                        target = _relax_strain(target, rest[obj.name], obj.data, region, entry["relax"]["passes"],
+                                               _face_turns(rig, deform, weights[obj.name], obj.data))
+                    # Stored in rest space, as what is still missing after the earlier keys.
+                    inverse = np.linalg.inv(matrices)
+                    delta = (np.einsum("vij,vj->vi", inverse, np.c_[target, np.ones(len(target))])
+                             - np.einsum("vij,vj->vi", inverse, np.c_[posed, np.ones(len(posed))]))[:, :3]
                     delta[region == 0] = 0.0
                     key = _set_key(obj, key_name(name, side), delta)
                     _drive(key, rig, entry, side)

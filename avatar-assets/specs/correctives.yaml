@@ -4,7 +4,8 @@
 # Built by scripts/blender/avatars/correctives.py: the rig is turned to the sculpt pose (one
 # bone, one local axis, `angle` radians, every other bone at rest), Blender's Corrective Smooth
 # relaxes the skin within `radius` of the joint, and that smoothed shape is stored in rest space
-# through each vertex's inverse skinning matrix. Nothing is sculpted by hand.
+# through each vertex's inverse skinning matrix. Nothing is sculpted by hand. Entries are built in
+# the order listed with the earlier keys on, so each key holds only what those leave uncorrected.
 #
 # Runtime rule (Blender drivers here; the web player must do the same, since three.js does not
 # run drivers). Take the bone's local rotation (pose relative to rest, as a quaternion), split it
@@ -23,6 +24,9 @@ correctives:
     joint: lowerarm      # region centred on this bone's head
     radius: [0.06, 0.12] # full strength inside the first radius, fading to zero at the second (m)
     iterations: 12
+    relax:               # then slide the skin along that shape so the squeeze is shared, not creased
+      meshes: [Body]
+      passes: 150
   shoulder_raise:        # the shoulder top creases as the arm lifts out to the side and up
     bone: upperarm
     axis: Z
