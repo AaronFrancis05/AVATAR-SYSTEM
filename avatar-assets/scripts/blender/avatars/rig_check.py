@@ -1,7 +1,7 @@
 """A8 check: humanoid map, skin weights and the 12 MO-RIG-TEST poses, measured and rendered.
 
     blender AV-01_Amara.blend --background --python rig_check.py -- --id AV-01 --out <folder> [--twist-share 0.0]
-        [--no-render] [--no-audit] [--baseline <rig_check.json>]
+        [--no-render] [--no-audit] [--baseline <rig_check.json>] [--all-faces] [--prove-hidden]
 
 Humanoid: the spec map against the rig, the map stored in the VRM add-on, the add-on's own
 validator, and the add-on's automatic mapping. Weights, at rest: vertices with no bone weight,
@@ -16,6 +16,10 @@ See-through audit (renders, skipped by --no-render or --no-audit): each pose fro
 back faces drawn magenta, once as it renders and once with the body unmasked under the outfit.
 More magenta with the mask on means a camera sees inside the body or the clothes, which the
 vertex counts above can miss.
+Joint and cloth measures leave out faces no camera can see (hidden_skipped per region): a face
+counts as seen when a ray from it, on either side, leaves without hitting the body or the outfit.
+--all-faces measures every face. --prove-hidden renders the skipped faces red from PROOF_VIEWS
+around each region with only the body and outfit in the scene, and exits 1 on any red pixel.
 --baseline compares against an earlier rig_check.json, prints every measure that got worse and
 exits 1 if there is one.
 Writes rig_check.json and rig_sheet.png (body view over a left-hand close-up per pose).
@@ -70,6 +74,18 @@ AUDIT_TARGET = (0, 0, 1.1)
 AUDIT_DISTANCE = 3.6
 OUTFIT_MASK = "Hide under outfit"
 SEE_THROUGH_MAX_PX = 0     # extra back-face pixels with the outfit mask on, summed over the views
+# Hidden faces: rays from the face centre and a point towards each corner, on both sides.
+RAY_DIRECTIONS = 192       # over the whole sphere, so about 96 on each side of a face
+RAY_START_M = 0.0001       # start this far off the face
+RAY_OWN_PASSES = 4         # times a ray may restart after hitting the face it began on
+RAY_MIN_COS = 0.05         # skip rays nearly in the face's own plane
+SAMPLE_INSET = 0.6         # corner samples sit this share of the way from the centre to the corner
+FACE_INDEX = "rc_face"     # face attribute: the base face a subdivided cloth face came from
+PROOF_VIEWS = tuple((az, el) for el in (-45, 0, 45) for az in range(0, 360, 45)) + ((0, 90), (0, -90))
+PROOF_W = 512
+PROOF_DISTANCE = 2.0
+PROOF_MARGIN_M = 0.1       # added to the width of the hidden faces for the camera frame
+PROOF_COLOUR = "rc_hidden"
 WORSE_PCT = 0.5            # --baseline: points a percentage may rise before the region counts as worse
 WORSE_KEYS = (("edge_out_pct", WORSE_PCT), ("area_out_pct", WORSE_PCT), ("folded_pct", WORSE_PCT),
               ("vertices", 0), ("exposed_covered_vertices", 0), ("px", 0))
@@ -264,6 +280,107 @@ def shown_by_masks(obj):
     return kept
 
 
+def sphere_directions(count):
+    """Evenly spread unit vectors (Fibonacci sphere)."""
+    i = np.arange(count) + 0.5
+    z = 1 - 2 * i / count
+    turn = i * math.pi * (3 - math.sqrt(5))
+    r = np.sqrt(1 - z * z)
+    return [Vector(d) for d in np.c_[r * np.cos(turn), r * np.sin(turn), z]]
+
+
+DIRECTIONS = sphere_directions(RAY_DIRECTIONS)
+
+
+def blocked(tree, origin, d, own):
+    """True if the ray hits the tree, not counting the face it starts on (own, or None)."""
+    for _ in range(RAY_OWN_PASSES):
+        hit, _, index, _ = tree.ray_cast(origin, d)
+        if hit is None:
+            return False
+        if index != own:
+            return True
+        origin = hit + d * RAY_START_M  # a bent quad: the ray began under one of its own triangles
+    return True
+
+
+def escapes(trees, point, normal, own=(None, None)):
+    """True if a ray from just off the surface here, on either side, leaves without hitting a tree.
+
+    own is (tree, face index in that tree) of the face the point is on.
+    """
+    for d in (normal, *DIRECTIONS):
+        side = d.dot(normal)
+        if abs(side) < RAY_MIN_COS:
+            continue
+        origin = point + normal * math.copysign(RAY_START_M, side)
+        if not any(blocked(t, origin, d, own[1] if t is own[0] else None) for t in trees):
+            return True
+    return False
+
+
+def visible_faces(co, faces, wanted, trees, own_tree=None, tree_index=None):
+    """Which of the wanted faces a camera could see: any ray from the centre or towards a corner escapes.
+
+    own_tree is the tree these faces are in and tree_index their face index there (default: the same).
+    """
+    normals = face_vectors(co, faces)
+    seen = np.zeros(len(faces), dtype=bool)
+    for f in np.flatnonzero(wanted):
+        length = np.linalg.norm(normals[f])
+        if length < 1e-12:  # no area, so no direction to test: keep it measured
+            seen[f] = True
+            continue
+        normal, corners = Vector(normals[f] / length), co[list(faces[f])]
+        centre = corners.mean(axis=0)
+        points = [centre] + [centre + SAMPLE_INSET * (c - centre) for c in corners]
+        own = (own_tree, int(f if tree_index is None else tree_index[f]))
+        seen[f] = any(escapes(trees, Vector(p), normal, own) for p in points)
+    return seen
+
+
+def face_corners(edges, faces):
+    """(face, edge) index pairs, one per face side."""
+    index = {(min(a, b), max(a, b)): i for i, (a, b) in enumerate(edges.tolist())}
+    pairs = [(f, index[(min(a, b), max(a, b))]) for f, face in enumerate(faces)
+             for a, b in zip(face, face[1:] + face[:1])]
+    return np.array(pairs).T
+
+
+def face_vertices(faces):
+    """(face, vertex) index pairs, one per face corner."""
+    return np.array([(f, v) for f, face in enumerate(faces) for v in face]).T
+
+
+def enclosed(count, corners, unseen):
+    """The unseen faces that share no vertex with a face a camera sees.
+
+    A face next to a seen one can show a corner or an edge the rays from inside it missed.
+    """
+    face, vertex = corners
+    exposed = np.zeros(count, dtype=bool)
+    exposed[vertex[~unseen[face]]] = True
+    touched = np.zeros(len(unseen), dtype=bool)
+    touched[face[exposed[vertex]]] = True
+    return unseen & ~touched
+
+
+def hidden_edges(count, corners, hidden):
+    """Edges whose faces are all hidden."""
+    face, edge = corners
+    shown = np.ones(count, dtype=bool)
+    shown[edge] = False
+    shown[edge[~hidden[face]]] = True
+    return ~shown
+
+
+def region_target(co, faces, hidden):
+    """Centre and radius of a set of hidden faces, for the proof camera."""
+    centres = np.array([co[list(faces[f])].mean(axis=0) for f in np.flatnonzero(hidden)])
+    centre = centres.mean(axis=0)
+    return centre, float(np.linalg.norm(centres - centre, axis=1).max())
+
+
 class Regions:
     """Visible skin vertex sets per side for shoulder, elbow, wrist and fingers, fixed at rest.
 
@@ -273,7 +390,8 @@ class Regions:
 
     def __init__(self, rig, rest, skin, weights, bone_names, shown=None):
         self.sets, self.rings = {}, {}
-        seen = skin if shown is None else skin & shown
+        self.shown = np.ones(len(rest), dtype=bool) if shown is None else shown
+        seen = skin & self.shown
         for side in ("l", "r"):
             for joint, child in JOINT_CHILD.items():
                 h = np.array(rig.data.bones[f"{child}_{side}"].head_local)
@@ -322,6 +440,10 @@ class GarmentRegions:
         weights = weight_matrix(garment, bone_names)
         self.weights = weights / np.maximum(weights.sum(axis=1, keepdims=True), 1e-9)
         self.edges, self.faces = topology(garment.data)
+        self.corners = face_corners(self.edges, self.faces)
+        self.face_vertices = face_vertices(self.faces)
+        index = garment.data.attributes.get(FACE_INDEX) or garment.data.attributes.new(FACE_INDEX, "INT", "FACE")
+        index.data.foreach_set("value", np.arange(len(self.faces), dtype=np.int32))
         self.rest_faces = face_vectors(self.rest, self.faces)
         self.dominant = self.weights[np.array([f[0] for f in self.faces])].argmax(axis=1)
         self.sets, self.face_sets = {}, {}
@@ -341,12 +463,41 @@ class GarmentRegions:
         blocks = self.object.evaluated_get(graph).data.shape_keys.key_blocks
         return sum(blocks[name].value * delta for name, delta in self.keys.items())
 
-    def measure(self, mats):
+    def hidden_faces(self, trees, own_tree):
+        """Base faces of the measured regions no camera can see, judged on the subdivided faces that render."""
+        wanted = np.zeros(len(self.faces), dtype=bool)
+        for faces in self.face_sets.values():
+            wanted |= faces
+        graph = bpy.context.evaluated_depsgraph_get()
+        ev = self.object.evaluated_get(graph)
+        mesh = ev.to_mesh()
+        co, base = np.empty(len(mesh.vertices) * 3), np.empty(len(mesh.polygons), dtype=np.int32)
+        mesh.vertices.foreach_get("co", co)
+        mesh.attributes[FACE_INDEX].data.foreach_get("value", base)
+        faces = [tuple(p.vertices) for p in mesh.polygons]
+        ev.to_mesh_clear()
+        m = np.array(self.object.matrix_world)
+        co = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+        assert set(base.tolist()) == set(range(len(self.faces))), "subdivision lost the base face index"
+        seen = visible_faces(co, faces, wanted[base], trees, own_tree)
+        shown = np.zeros(len(self.faces), dtype=bool)
+        shown[base[seen]] = True
+        return enclosed(len(self.rest), self.face_vertices, wanted & ~shown)
+
+    def measure(self, mats, trees=None, own_tree=None, log=None):
         skinned = np.einsum("vb,bij->vij", self.weights, mats)
         shaped = self.rest + self.corrective_offset()
         now = np.einsum("vij,vj->vi", skinned, np.c_[shaped, np.ones(len(shaped))])[:, :3]
         stats = surface_stats(self.rest, now, self.edges, self.faces, self.rest_faces, self.dominant, mats)
-        return {f"{self.name.lower()}_{n}": region_row(stats, self.edges, verts, self.face_sets[n])
+        hidden = None
+        if trees:
+            unseen = self.hidden_faces(trees, own_tree)
+            hidden = (unseen, hidden_edges(len(self.edges), self.corners, unseen))
+            if log is not None:
+                log[self.name] = unseen
+                log["targets"] += [(f"{self.name.lower()}_{n}", *region_target(now, self.faces, unseen & faces))
+                                   for n, faces in self.face_sets.items() if (unseen & faces).any()]
+        return {f"{self.name.lower()}_{n}": region_row(stats, self.edges, verts, self.face_sets[n], hidden)
                 for n, verts in self.sets.items()}
 
 
@@ -361,9 +512,16 @@ def surface_stats(rest, now, edges, faces, rest_faces, dominant, mats):
             "folded": np.einsum("fi,fi->f", expected, now_faces) < 0}
 
 
-def region_row(stats, edges, verts, f):
-    """Stretch, collapse and fold for one region, flagged past REGION_PCT."""
+def region_row(stats, edges, verts, f, hidden=None):
+    """Stretch, collapse and fold for one region, flagged past REGION_PCT.
+
+    hidden is (faces, edges) no camera can see; they are left out and counted in hidden_skipped.
+    """
     e = verts[edges[:, 0]] & verts[edges[:, 1]]
+    skipped = 0
+    if hidden is not None:
+        skipped = int((f & hidden[0]).sum())
+        f, e = f & ~hidden[0], e & ~hidden[1]
     edge_ratio, area_ratio, folded = stats["edge_ratio"][e], stats["area_ratio"][f], stats["folded"][f]
     bad_edges = (edge_ratio < EDGE_RANGE[0]) | (edge_ratio > EDGE_RANGE[1])
     row = {"edges": int(e.sum()), "faces": int(f.sum()),
@@ -373,24 +531,48 @@ def region_row(stats, edges, verts, f):
            "area_min": round(float(area_ratio.min()), 2) if f.any() else 1.0,
            "area_out_pct": round(100 * float((area_ratio < AREA_MIN).mean()), 1) if f.any() else 0.0,
            "folded": int(folded.sum()), "folded_pct": round(100 * float(folded.mean()), 1) if f.any() else 0.0}
+    if hidden is not None:
+        row["hidden_skipped"] = skipped
     row["flags"] = [flag for flag, key in (("stretch", "edge_out_pct"), ("collapse", "area_out_pct"),
                                            ("fold", "folded_pct")) if row[key] > REGION_PCT]
     return row
 
 
 def measure_pose(rig, body, regions, topo, rest, rest_faces, dominant, bone_names, hidden, watched, garments,
-                 cloth=()):
+                 cloth=(), skip_hidden=True, log=None):
+    """One pose. log, if given, receives the hidden faces per mesh and a camera target per region."""
     edges, faces = topo
     now, normals = evaluated(body)
     mats = bone_matrices(rig, bone_names)
     stats = surface_stats(rest, now, edges, faces, rest_faces, dominant, mats)
     if not hasattr(regions, "faces"):
         regions.faces = {n: np.array([all(v[i] for i in face) for face in faces]) for n, v in regions.sets.items()}
+        regions.faces = {n: f for n, f in regions.faces.items() if f.sum() >= GARMENT_MIN_FACES}  # not a sliver
+        rendered = np.array([all(regions.shown[i] for i in f) for f in faces])
+        regions.render_faces = [f for f, kept in zip(faces, rendered) if kept]
+        regions.tree_index = np.cumsum(rendered) - 1  # a face's index among the rendered ones
+        regions.corners = face_corners(edges, faces)
+        regions.face_vertices = face_vertices(faces)
+    points = [Vector(p) for p in now]
+    graph = bpy.context.evaluated_depsgraph_get()
+    trees = [BVHTree.FromObject(g, graph) for g in garments]
+    # What a render shows: the body where its masks keep it, and the outfit.
+    occluders = [BVHTree.FromPolygons(points, regions.render_faces)] + trees if skip_hidden else None
+    skipped = None
+    if skip_hidden:
+        wanted = np.any(list(regions.faces.values()), axis=0)
+        unseen = wanted & ~visible_faces(now, faces, wanted, occluders, occluders[0], regions.tree_index)
+        unseen = enclosed(len(now), regions.face_vertices, unseen)
+        skipped = (unseen, hidden_edges(len(edges), regions.corners, unseen))
+        if log is not None:
+            log[body.name] = unseen
+            log["targets"] = [(n, *region_target(now, faces, unseen & f)) for n, f in regions.faces.items()
+                              if (unseen & f).any()]
     out = {}
     for name, verts in regions.sets.items():
-        if regions.faces[name].sum() < GARMENT_MIN_FACES:  # e.g. the sliver of skin the shirt leaves at a shoulder
+        if name not in regions.faces:  # e.g. the sliver of skin the shirt leaves at a shoulder
             continue
-        row = region_row(stats, edges, verts, regions.faces[name])
+        row = region_row(stats, edges, verts, regions.faces[name], skipped)
         flags = row.pop("flags")
         if name in regions.rings:
             ring, parent = regions.rings[name]
@@ -404,12 +586,10 @@ def measure_pose(rig, body, regions, topo, rest, rest_faces, dominant, bone_name
         row["flags"] = flags
         out[name] = row
     for garment in cloth:
-        out.update(garment.measure(mats))
+        own_tree = trees[garments.index(garment.object)] if garment.object in garments else None
+        out.update(garment.measure(mats, occluders, own_tree, log))
     # Masked skin no cloth is over or touching any more (a see-through hole), and unmasked skin
     # in the outfit's footprint now outside the cloth (poke-through), as the build measures it.
-    graph = bpy.context.evaluated_depsgraph_get()
-    trees = [BVHTree.FromObject(g, graph) for g in garments]
-
     exposed = sum(1 for i in hidden if not covered_by_cloth(trees, Vector(now[i]), Vector(normals[i]).normalized()))
 
     def outside_cloth(i):
@@ -427,7 +607,6 @@ def measure_pose(rig, body, regions, topo, rest, rest_faces, dominant, bone_name
     # Arm through arm, and forearm or hand through the clothes (a crossed or folded arm pose).
     if not hasattr(regions, "arm_faces"):
         regions.arm_faces = {s: [f for f in faces if all(regions.arm[s][i] for i in f)] for s in ("l", "r")}
-    points = [Vector(p) for p in now]
     for src, dst in (("l", "r"), ("r", "l")):
         tree = BVHTree.FromPolygons(points, regions.arm_faces[dst])
         out[f"arm_{src}_into_arm_{dst}"] = inside(now, np.flatnonzero(regions.arm[src]), [tree], "arm-overlap")
@@ -498,7 +677,9 @@ def render(path):
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
     image = bpy.data.images.load(str(path))
-    pixels = np.array(image.pixels[:], dtype=np.float32).reshape(image.size[1], image.size[0], 4)
+    pixels = np.empty(image.size[0] * image.size[1] * 4, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(image.size[1], image.size[0], 4)
     bpy.data.images.remove(image)
     return pixels
 
@@ -519,18 +700,34 @@ def audit_material():
     return mat
 
 
+def proof_material():
+    """Flat override: each face in its PROOF_COLOUR attribute (red on skipped faces), black without one."""
+    mat = bpy.data.materials.new("proof")
+    mat.use_nodes = True
+    mat.use_backface_culling = False
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    colour, emit = nodes.new("ShaderNodeAttribute"), nodes.new("ShaderNodeEmission")
+    colour.attribute_name = PROOF_COLOUR
+    links.new(colour.outputs["Color"], emit.inputs[0])
+    links.new(emit.outputs[0], nodes["Material Output"].inputs[0])
+    return mat
+
+
 class audit_render:
-    """Context: flat back-face material on everything, exact colours, one sample, AUDIT_W pixels."""
+    """Context: a flat override material on everything, exact colours, one sample, square frame."""
+
+    def __init__(self, material=audit_material, width=AUDIT_W):
+        self.make, self.width = material, width
 
     def __enter__(self):
         scene, layer = bpy.context.scene, bpy.context.view_layer
         self.saved = (scene.view_settings.view_transform, scene.view_settings.look, scene.eevee.taa_render_samples,
                       scene.render.resolution_x, scene.render.resolution_y, scene.render.filter_size)
-        self.material = audit_material()
+        self.material = self.make()
         layer.material_override = self.material
         scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
         scene.eevee.taa_render_samples = 1
-        scene.render.resolution_x = scene.render.resolution_y = AUDIT_W
+        scene.render.resolution_x = scene.render.resolution_y = self.width
         scene.render.filter_size = 0.01
         return self
 
@@ -565,6 +762,72 @@ def audit_pose(body, out, name, camera):
     px = sum(v["extra"] for v in views)
     return {"px": px, "views": [v for v in views if v["extra"]],
             "flags": ["see-through"] if px > SEE_THROUGH_MAX_PX else []}
+
+
+def aim(camera, target, azimuth, elevation, distance):
+    a, e = math.radians(azimuth), math.radians(elevation)
+    camera.location = target + distance * Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def prove_hidden(out, logs, pose, camera, objects, others):
+    """Render the skipped faces red around each region; a red pixel is a skipped face a camera sees.
+
+    Only the body and outfit render, as in the ray test, so hair or lashes cannot hide a face here.
+    The control paints every face of the first region's mesh red and must show red.
+    """
+    def paint(obj, faces):
+        colour = obj.data.attributes.get(PROOF_COLOUR) or obj.data.attributes.new(PROOF_COLOUR, "FLOAT_COLOR", "FACE")
+        rgba = np.zeros((len(obj.data.polygons), 4), dtype=np.float32)
+        rgba[:, 3] = 1.0
+        rgba[faces, 0] = 1.0
+        colour.data.foreach_set("color", rgba.ravel())
+        obj.data.update()
+
+    def red(path):
+        pixels = render(path)
+        return pixels, int(((pixels[:, :, 0] > 0.6) & (pixels[:, :, 1] < 0.4) & (pixels[:, :, 2] < 0.4)).sum())
+
+    out.mkdir(exist_ok=True)
+    kept = [(o, o.hide_render) for o in others]
+    for o, _ in kept:
+        o.hide_render = True
+    camera.data.type = "ORTHO"
+    report, tiles, control = {}, [], None
+    with audit_render(proof_material, PROOF_W):
+        for name, log in logs.items():
+            pose(name)
+            total, seen = 0, []
+            for label, centre, radius in log["targets"]:
+                camera.data.ortho_scale = 2 * radius + PROOF_MARGIN_M
+                if control is None:
+                    for obj in objects.values():
+                        paint(obj, slice(None))
+                    aim(camera, Vector(centre), 0, 0, PROOF_DISTANCE)
+                    control = red(out / "proof_control.png")[1]
+                for key, obj in objects.items():
+                    paint(obj, log[key])
+                for azimuth, elevation in PROOF_VIEWS:
+                    aim(camera, Vector(centre), azimuth, elevation, PROOF_DISTANCE)
+                    path = out / f"proof_{name}_{label}_{azimuth}_{elevation}.png"
+                    pixels, count = red(path)
+                    if (azimuth, elevation) == (0, 0) and label == log["targets"][0][0]:
+                        tiles.append(pixels)
+                    if count:
+                        total += count
+                        seen.append({"region": label, "view": [azimuth, elevation], "px": count})
+                    else:
+                        path.unlink()
+            report[name] = {"faces": int(sum(log[key].sum() for key in objects)), "regions": len(log["targets"]),
+                            "views": len(log["targets"]) * len(PROOF_VIEWS), "red_px": total, "seen": seen}
+    camera.data.type = "PERSP"
+    for o, shown in kept:
+        o.hide_render = shown
+    for obj in objects.values():
+        obj.data.attributes.remove(obj.data.attributes[PROOF_COLOUR])
+    if tiles:
+        save_sheet(tiles, out / "proof_sheet.png")
+    return {"control_px": control, "red_px": sum(r["red_px"] for r in report.values()), "poses": report}
 
 
 def worse_than(baseline, poses):
@@ -679,12 +942,14 @@ def main():
         else:
             scene.frame_set(frames[name])
 
-    report["poses"] = {}
+    report["poses"], logs = {}, {}
+    skip_hidden = "--all-faces" not in argv
     with render_subdivision(garments):  # the cloth as it renders; the body has no subdivision
         for name in frames:
             pose(name)
+            logs[name] = {"targets": []}
             report["poses"][name] = measure_pose(rig, body, regions, topo, rest, rest_faces, dominant,
-                                                 bone_names, hidden, watched, garments, cloth)
+                                                 bone_names, hidden, watched, garments, cloth, skip_hidden, logs[name])
             if name == "pinch":
                 tip = (rig.pose.bones["thumb_03_l"].tail - rig.pose.bones["index_03_l"].tail).length
                 report["poses"][name]["pinch_bone_gap_mm"] = round(tip * 1000, 1)
@@ -706,6 +971,12 @@ def main():
             for name in frames:
                 pose(name)
                 report["poses"][name]["see_through"] = audit_pose(body, out / "audit", name, camera)
+    proof = None
+    if rendering and skip_hidden and "--prove-hidden" in argv:
+        label.hide_render = True
+        objects = {o.name: o for o in [body] + garments if any(o.name in log for log in logs.values())}
+        others = [o for o in meshes if o.name not in objects and o not in garments]
+        proof = report["hidden_proof"] = prove_hidden(out / "proof", logs, pose, camera, objects, others)
     flagged = {n: sorted({f"{r}:{f}" for r, row in p.items() if isinstance(row, dict) for f in row.get("flags", [])})
                for n, p in report["poses"].items()}
     report["flagged"] = {n: f for n, f in flagged.items() if f}
@@ -729,6 +1000,10 @@ def main():
             tiles.append(render_pose(rig, out, name, camera, label, [f.split(":")[1] for f in flagged[name]][:2]))
         save_sheet(tiles, out / "rig_sheet.png")
         print("SHEET", out / "rig_sheet.png")
+    if proof is not None:
+        print("PROOF", json.dumps(proof))
+        if proof["red_px"] or not proof["control_px"]:
+            sys.exit("PROOF FAILED: a skipped face shows in a render, or the control showed no red")
     if worse is not None:
         print("WORSE", len(worse))
         for line in worse:
