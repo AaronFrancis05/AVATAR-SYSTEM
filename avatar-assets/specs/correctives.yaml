@@ -14,6 +14,10 @@
 # On the right side the Z reading is negated (mirror). Then
 #     weight = clamp((reading - start) / (angle - start), 0, 1)
 # so the key is off below `start` and fully on at the sculpt angle.
+# An entry with `axis: curl` (the finger joints) reads the length of the whole swing instead, in
+# radians and never negative (Blender's SWING_TWIST_Y ROT_W), with the same weight formula and no
+# mirror. An entry that lists `bones` makes one key per bone, named corr_<name>_<bone>_<side>,
+# each with its own sculpt angle.
 meshes: [Body, Top]
 correctives:
   elbow_bend:            # skin pinches and the elbow point flattens as the forearm folds
@@ -43,6 +47,27 @@ correctives:
     joint: upperarm
     radius: [0.08, 0.16]
     iterations: 20
+  knuckle:               # a curled finger pinches on the palm side of each joint; one key per bone
+    axis: curl           # toward the palm; read as the bone's whole swing angle (ROT_W)
+    bones:               # bone: sculpt angle in radians, the fist's angle for that joint
+      index_01: 1.31
+      index_02: 1.66
+      index_03: 0.96
+      middle_01: 1.40
+      middle_02: 1.66
+      middle_03: 0.96
+      ring_01: 1.48
+      ring_02: 1.66
+      ring_03: 0.96
+      pinky_01: 1.57
+      pinky_02: 1.66
+      pinky_03: 0.87
+    start: 0.5           # off below about 29 degrees: relaxed fingers are left alone
+    radius: [0.012, 0.024]
+    iterations: 8
+    relax:
+      meshes: [Body]
+      passes: 150
 
 # Joint weight smoothing (A8), run by build_avatar.py --only rig before the correctives are built.
 # Linear skinning creases where a vertex's weights jump from one bone to the next; averaging each

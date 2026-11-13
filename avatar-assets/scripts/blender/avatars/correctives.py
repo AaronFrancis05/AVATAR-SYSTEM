@@ -13,16 +13,18 @@ same swing reading the spec gives the web player.
 """
 import bpy
 import numpy as np
-from mathutils import Euler, Vector
+from mathutils import Euler, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 import conventions as cv
+import rig_poses
 
 PREFIX = "corr_"
 REGION_GROUP = "_corrective_region"
 RELAX_STEP = 0.5       # share of the way each vertex moves to its spring goal per pass
 RELAX_REACH_M = 0.02   # how far a moved vertex may be from the surface it is put back on
 RELAX_AREA_FLOOR = 0.4 # a move may not shrink a face that is under this share of its rest area
+RELAX_MARGIN_M = 0.03  # only the surface this close to the region is searched (well over the reach)
 
 
 def recipe():
@@ -66,13 +68,33 @@ def _skin_matrices(rig, deform, weights):
     return matrices
 
 
+def _entries(data):
+    """The spec's correctives, with an entry that lists `bones` (bone: angle) opened into one per bone."""
+    for name, entry in data["correctives"].items():
+        if "bones" not in entry:
+            yield name, entry
+            continue
+        for bone, angle in entry["bones"].items():
+            yield f"{name}_{bone}", {**entry, "bone": bone, "joint": bone, "angle": float(angle)}
+
+
 def _sign(entry, side):
     return -1.0 if side == "r" and entry["axis"] == "Z" else 1.0
+
+
+def _curl_axis(rig, name, side):
+    """Armature-space hinge that curls a finger bone toward the palm, as rig_poses.shape_hand turns it."""
+    normal = rig_poses.palm_normal(rig, side)
+    return rig_poses.direction(rig, f"{name.split('_')[0]}_01_{side}").cross(normal).normalized()
 
 
 def _sculpt_pose(rig, entry, side):
     for bone in rig.pose.bones:
         bone.matrix_basis.identity()
+    if entry["axis"] == "curl":
+        rig_poses.rotate(rig, f"{entry['bone']}_{side}",
+                         Quaternion(_curl_axis(rig, entry["bone"], side), entry["angle"]))
+        return
     bone = rig.pose.bones[f"{entry['bone']}_{side}"]
     angles = {"X": (1, 0, 0), "Z": (0, 0, 1)}[entry["axis"]]
     amount = entry["angle"] * _sign(entry, side)
@@ -80,10 +102,15 @@ def _sculpt_pose(rig, entry, side):
     _update()
 
 
-def _region(rig, entry, side, rest):
+def _region(rig, entry, side, rest, weights, deform):
     centre = np.array(rig.data.bones[f"{entry['joint']}_{side}"].head_local)
     inner, outer = entry["radius"]
     t = np.clip((outer - np.linalg.norm(rest - centre, axis=1)) / (outer - inner), 0.0, 1.0)
+    if entry["axis"] == "curl":  # one finger only: skin that another finger's bones also move stays out
+        finger = entry["bone"].split("_")[0]
+        others = [i for i, b in enumerate(deform) if b.split("_")[0] in rig_poses.FINGERS + ("thumb",)
+                  and b.split("_")[0] != finger]
+        t[weights[:, others].sum(axis=1) > 0.02] = 0.0
     return t * t * (3 - 2 * t)  # smoothstep falloff
 
 
@@ -112,21 +139,29 @@ def _relax_strain(posed, rest, mesh, region, passes, turns):
 
     Linear skinning piles the shortening on the few edges in a crease. Each edge and quad
     diagonal is a spring at its rest length with stiffness 1 / rest length, so a chain of them
-    settles at one common length ratio. After every pass a vertex goes back onto the posed surface, on the side it came
-    from (two skin sheets touch in a crease), so the shape stays and only the spacing changes.
+    settles at one common length ratio. After every pass a vertex goes back onto the posed
+    surface, on the side it came from (two skin sheets touch in a crease), so the shape stays and
+    only the spacing changes.
     A move that would turn a face away from the way its bone points it (turns, one rotation per
     face), or shrink one already under RELAX_AREA_FLOOR of its rest area, is not made; a face that
     starts turned over may turn back. Vertices outside the region do not move.
     """
-    faces = [p.vertices[:] for p in mesh.polygons]
+    free = np.flatnonzero(region > 0)
+    # Work on the part of the mesh around the region only; the rest cannot change the result.
+    low, high = posed[free].min(axis=0) - RELAX_MARGIN_M, posed[free].max(axis=0) + RELAX_MARGIN_M
+    close = np.all((posed >= low) & (posed <= high), axis=1)
+    kept = [i for i, p in enumerate(mesh.polygons) if any(close[v] for v in p.vertices)]
+    faces, turns = [mesh.polygons[i].vertices[:] for i in kept], turns[kept]
+    moving = np.zeros(len(posed), dtype=bool)
+    moving[free] = True
     # Springs: every edge, and both diagonals of every quad so a face cannot shear flat.
-    edges = np.array([e.vertices[:] for e in mesh.edges]
-                     + [pair for f in faces if len(f) == 4 for pair in ((f[0], f[2]), (f[1], f[3]))])
+    edges = np.array([e.vertices[:] for e in mesh.edges if moving[e.vertices[0]] or moving[e.vertices[1]]]
+                     + [pair for f in faces if len(f) == 4 for pair in ((f[0], f[2]), (f[1], f[3]))
+                        if moving[pair[0]] or moving[pair[1]]])
     tree = BVHTree.FromPolygons([Vector(v) for v in posed], faces)
     a, b = edges[:, 0], edges[:, 1]
     rest_len = np.maximum(np.linalg.norm(rest[a] - rest[b], axis=1), 1e-9)
     stiffness = (1.0 / rest_len)[:, None]
-    free = np.flatnonzero(region > 0)
     total = np.zeros((len(posed), 1))
     np.add.at(total, a, stiffness)
     np.add.at(total, b, stiffness)
@@ -164,7 +199,8 @@ def _relax_strain(posed, rest, mesh, region, passes, turns):
             hits = [h for h in tree.find_nearest_range(moved, RELAX_REACH_M) if h[1].dot(side) > 0]
             if not hits:
                 continue
-            location, normal, _, _ = min(hits, key=lambda h: h[3])
+            # Nearest; on a tie (a point on an edge two faces share) the lower face, whatever the tree's order.
+            location, normal, _, _ = min(hits, key=lambda h: (round(h[3], 7), kept[h[2]]))
             before = [vector(f, now) for f in around[int(i)]]
             old = now[i].copy()
             now[i] = location
@@ -201,7 +237,8 @@ def _drive(key, rig, entry, side):
     var.name, var.type = "swing", "TRANSFORMS"
     target = var.targets[0]
     target.id, target.bone_target = rig, f"{entry['bone']}_{side}"
-    target.transform_type, target.rotation_mode = f"ROT_{entry['axis']}", "SWING_TWIST_Y"
+    reading = "W" if entry["axis"] == "curl" else entry["axis"]  # W: the whole swing angle, any direction
+    target.transform_type, target.rotation_mode = f"ROT_{reading}", "SWING_TWIST_Y"
     target.transform_space = "LOCAL_SPACE"
     sign, start, end = _sign(entry, side), entry["start"], entry["angle"]
     driver.expression = f"min(max(({sign:+.1f} * swing - {start}) / {end - start:.4f}, 0.0), 1.0)"
@@ -236,10 +273,10 @@ def build(spec):
 
     report = {}
     try:
-        for name, entry in data["correctives"].items():
+        for name, entry in _entries(data):
             for side in ("l", "r"):
                 for obj in objects:
-                    region = _region(rig, entry, side, rest[obj.name])
+                    region = _region(rig, entry, side, rest[obj.name], weights[obj.name], deform)
                     if not region.any():
                         continue
                     for bone in rig.pose.bones:
