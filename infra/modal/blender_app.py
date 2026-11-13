@@ -143,19 +143,31 @@ def _trial_blend(blend: str, data: bytes) -> str:
 
 @app.function(cpu=CPU, memory=MEMORY_MB, timeout=3600)
 def build_step(avatar_id: str, blend: str, only: str, trial: bytes | None) -> dict:
-    """One build_avatar.py step on the master or a trial build, saved elsewhere. No GPU: nothing renders."""
+    """One build_avatar.py step on the master or a trial build, saved elsewhere. No GPU: nothing renders.
+
+    Runs in a copy of the avatar's folder, so the saved file sits beside `textures` and stores the
+    same relative image paths ("//textures/...") a build on the PC would.
+    """
+    import shutil
     import subprocess
     import time
 
-    source = _trial_blend(blend, trial) if trial else f"{REMOTE_ASSETS}/{blend}"
+    work = Path("/tmp/build") / Path(blend).parent.name
+    if work.exists():
+        shutil.rmtree(work)
+    shutil.copytree((Path(REMOTE_ASSETS) / blend).parent, work)
+    source = work / Path(blend).name
+    if trial:
+        source = work / "trial.blend"
+        source.write_bytes(trial)
+    built = work / "built.blend"
     started = time.time()
     run = subprocess.run(
-        ["blender", source, "--background", "--python-exit-code", "1",
+        ["blender", str(source), "--background", "--python-exit-code", "1",
          "--python", f"{REMOTE_ASSETS}/scripts/blender/avatars/build_avatar.py", "--",
-         "--id", avatar_id, "--only", only, "--save-as", "/tmp/built.blend"],
+         "--id", avatar_id, "--only", only, "--save-as", str(built)],
         capture_output=True, text=True,
     )
-    built = Path("/tmp/built.blend")
     return {"exit": run.returncode, "seconds": round(time.time() - started, 1), "log": run.stdout + run.stderr,
             "blend": built.read_bytes() if built.exists() else b""}
 
