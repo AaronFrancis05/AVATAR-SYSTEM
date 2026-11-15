@@ -19,7 +19,7 @@ from mathutils.bvhtree import BVHTree
 import conventions as cv
 import rig_poses
 
-PREFIX = "corr_"
+PREFIX = cv.CORRECTIVE_PREFIX
 REGION_GROUP = "_corrective_region"
 RELAX_STEP = 0.5       # share of the way each vertex moves to its spring goal per pass
 RELAX_REACH_M = 0.02   # how far a moved vertex may be from the surface it is put back on

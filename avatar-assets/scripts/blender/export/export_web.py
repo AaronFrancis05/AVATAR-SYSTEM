@@ -4,6 +4,13 @@
 
 Uses LOD<n> collections when they exist, otherwise exports everything as LOD0. Stops with a
 clear message when a spec asks for VRM and the VRM add-on is missing.
+
+Avatars are prepared in memory first (prompt A9; the file is never saved from here), because
+Blender applies no modifier to a mesh that has shape keys: vertices a Mask modifier hides
+(MakeHuman's helper geometry, skin under the outfit) are deleted, shape keys with a fixed value
+(MPFB's body and face shaping, the outfit fit) are folded into the base shape, and the rig is
+put at rest with every runtime key at zero. An avatar file carries no animation; clips ship in
+the motion set. Subdivision is not applied, as before.
 """
 import argparse
 import json
@@ -19,7 +26,9 @@ import conventions as cv  # noqa: E402
 from check_asset import find_tool, read_glb_json, run_validator  # noqa: E402
 
 try:
+    import bmesh
     import bpy
+    import numpy as np
 except ImportError:
     bpy = None
 
@@ -49,22 +58,139 @@ def select_for(coll):
             obj.select_set(True)
 
 
-def export_glb(path, coll):
+def key_coords(key):
+    flat = np.empty(len(key.data) * 3)
+    key.data.foreach_get("co", flat)
+    return flat.reshape(-1, 3)
+
+
+def strip_masked(obj):
+    """Delete the vertices the object's Mask modifiers hide and drop the modifiers. A face goes
+    with any of its vertices, as in the modifier. Stops if a shape key changes on a kept vertex."""
+    masks = [m for m in obj.modifiers if m.type == "MASK"]
+    if not masks:
+        return 0
+    mesh = obj.data
+    keep = np.ones(len(mesh.vertices), dtype=bool)
+    for mask in masks:
+        if mask.mode != "VERTEX_GROUP" or mask.vertex_group not in obj.vertex_groups:
+            sys.exit(f"{obj.name}: Mask modifier {mask.name!r} is not a vertex-group mask; cannot export it")
+        index = obj.vertex_groups[mask.vertex_group].index
+        inside = np.array([any(g.group == index and g.weight > mask.threshold for g in v.groups)
+                           for v in mesh.vertices])
+        keep &= ~inside if mask.invert_vertex_group else inside
+    blocks = mesh.shape_keys.key_blocks if mesh.shape_keys else []
+    before = {k.name: key_coords(k)[keep] for k in blocks}
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep[v.index]], context="VERTS")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    blocks = mesh.shape_keys.key_blocks if mesh.shape_keys else []
+    if {k.name for k in blocks} != set(before):
+        sys.exit(f"{obj.name}: shape keys were lost when the masked vertices were deleted")
+    for key in blocks:
+        after = key_coords(key)
+        if after.shape != before[key.name].shape or np.abs(after - before[key.name]).max() > 1e-6:
+            sys.exit(f"{obj.name}: shape key {key.name!r} changed when the masked vertices were deleted")
+    for mask in masks:
+        obj.modifiers.remove(mask)
+    return int((~keep).sum())
+
+
+def fold_fixed_keys(obj):
+    """Add every non-runtime shape key, at its value, into the base shape and remove it."""
+    mesh = obj.data
+    if not mesh.shape_keys:
+        return []
+    blocks = mesh.shape_keys.key_blocks
+    basis = blocks[0]
+    fixed = [k for k in blocks[1:] if not cv.is_runtime_key(k.name)]
+    if not fixed:
+        return []
+    base = key_coords(basis)
+    offset = np.zeros_like(base)
+    for key in fixed:
+        if key.relative_key != basis or key.vertex_group:
+            sys.exit(f"{obj.name}: shape key {key.name!r} is not a plain key on the Basis; cannot fold it")
+        if not key.mute:
+            offset += key.value * (key_coords(key) - base)
+    names = [k.name for k in fixed]
+    for key in fixed:
+        key.driver_remove("value")
+        obj.shape_key_remove(key)
+    for key in mesh.shape_keys.key_blocks:
+        key.data.foreach_set("co", (key_coords(key) + offset).ravel())
+    mesh.vertices.foreach_set("co", (base + offset).ravel())
+    mesh.update()
+    return names
+
+
+def prepare_avatar():
+    """Make every mesh in the open file export what is seen. Returns a per-mesh report."""
+    for rig in [o for o in bpy.data.objects if o.type == "ARMATURE"]:
+        if rig.animation_data:
+            rig.animation_data.action = None
+        for bone in rig.pose.bones:
+            bone.matrix_basis.identity()
+    report = {}
+    for obj in [o for o in bpy.data.objects if o.type == "MESH"]:
+        other = [m.name for m in obj.modifiers if m.type not in ("ARMATURE", "MASK", "SUBSURF")]
+        if other:
+            sys.exit(f"{obj.name}: modifiers {other} would be dropped by the export; handle them first")
+        keys = obj.data.shape_keys
+        if keys and keys.animation_data:
+            keys.animation_data.action = None
+        removed = strip_masked(obj)
+        folded = fold_fixed_keys(obj)
+        for modifier in [m for m in obj.modifiers if m.type == "SUBSURF"]:
+            obj.modifiers.remove(modifier)
+        report[obj.name] = {"vertices": len(obj.data.vertices), "masked_vertices_removed": removed,
+                            "fixed_keys_folded": len(folded)}
+    bpy.context.view_layer.update()
+    for obj in [o for o in bpy.data.objects if o.type == "MESH" and o.data.shape_keys]:
+        for key in obj.data.shape_keys.key_blocks[1:]:
+            if abs(key.value) > 1e-6:
+                key.value = 0.0  # a driven key ignores this, and is caught below
+        bpy.context.view_layer.update()
+        live = [k.name for k in obj.data.shape_keys.key_blocks[1:] if abs(k.value) > 1e-6]
+        if live:
+            sys.exit(f"{obj.name}: shape keys {live} are not zero at rest; the file would ship them switched on")
+        obj.data.calc_loop_triangles()
+        report[obj.name]["triangles"] = len(obj.data.loop_triangles)
+        report[obj.name]["runtime_keys"] = len(obj.data.shape_keys.key_blocks) - 1
+    for obj in [o for o in bpy.data.objects if o.type == "MESH" and "triangles" not in report[o.name]]:
+        obj.data.calc_loop_triangles()
+        report[obj.name]["triangles"] = len(obj.data.loop_triangles)
+        report[obj.name]["runtime_keys"] = 0
+    return report
+
+
+def export_glb(path, coll, avatar=False, morph_normals=True):
     select_for(coll)
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
-        filepath=str(path), export_format="GLB", use_selection=True, export_apply=True,
-        export_yup=True, export_morph=True, export_skins=True, export_animations=True,
+        filepath=str(path), export_format="GLB", use_selection=True, export_apply=not avatar,
+        export_yup=True, export_morph=True, export_morph_normal=morph_normals, export_skins=True,
+        export_animations=not avatar,
     )
 
 
-def optimise(path):
+# An avatar's meshes are found by name and its LODs are made on purpose, so the optimiser may
+# compress but not merge, flatten or simplify.
+AVATAR_OPTIMISE = ("--simplify", "false", "--join", "false", "--flatten", "false", "--instance", "false",
+                   "--palette", "false")
+
+
+def optimise(path, avatar=False):
     """Run gltf-transform when available; returns a note for the manifest."""
     tool = find_tool("gltf-transform")
     if not tool:
         return "skipped: gltf-transform not found"
     textures = "ktx2" if shutil.which("ktx") else "false"  # KTX-Software is a separate install
-    done = subprocess.run([tool, "optimize", str(path), str(path), "--compress", "meshopt", "--texture-compress", textures],
+    done = subprocess.run([tool, "optimize", str(path), str(path), "--compress", "meshopt", "--texture-compress", textures,
+                           *(AVATAR_OPTIMISE if avatar else ())],
                           capture_output=True, text=True, shell=tool.endswith(".cmd"))
     label = "meshopt+ktx2" if textures == "ktx2" else "meshopt only: ktx not installed"
     return label if done.returncode == 0 else f"failed: {done.stderr.strip()[:200]}"
@@ -81,19 +207,31 @@ def describe(path):
     """Read counts straight from the exported file, not the scene."""
     doc = read_glb_json(path)
     accessors = doc.get("accessors", [])
-    tris, shape_keys = 0, set()
+    tris, shape_keys, per_mesh = 0, set(), []
     for mesh in doc.get("meshes", []):
         shape_keys.update(mesh.get("extras", {}).get("targetNames", []))
+        count = 0
         for prim in mesh.get("primitives", []):
             if "indices" in prim:
-                tris += accessors[prim["indices"]]["count"] // 3
+                count += accessors[prim["indices"]]["count"] // 3
             else:
-                tris += accessors[prim["attributes"]["POSITION"]]["count"] // 3
+                count += accessors[prim["attributes"]["POSITION"]]["count"] // 3
+        per_mesh.append(count)
+        tris += count
     return {
         "file": path.name, "size_bytes": os.path.getsize(path), "triangles": tris,
+        "meshes": {n["name"]: per_mesh[n["mesh"]] for n in doc.get("nodes", []) if "mesh" in n},
         "materials": len(doc.get("materials", [])), "shape_keys": sorted(shape_keys),
         "animations": [a.get("name", "") for a in doc.get("animations", [])],
     }
+
+
+def check_matches(entry, prepared, coll):
+    """The file must hold exactly the prepared meshes: same names, same triangle counts."""
+    names = [o.name for o in (coll.all_objects if coll else bpy.data.objects) if o.type == "MESH"]
+    wanted = {n: prepared[n]["triangles"] for n in names}
+    if entry["meshes"] != wanted:
+        sys.exit(f"{entry['file']}: exported meshes {entry['meshes']} differ from the prepared ones {wanted}")
 
 
 def export_vrm(path):
@@ -108,6 +246,8 @@ def main():
     parser.add_argument("--id", required=True)
     parser.add_argument("--specs", help="alternative specs folder")
     parser.add_argument("--out", help="alternative output folder")
+    parser.add_argument("--no-morph-normals", action="store_true",
+                        help="leave normals out of the shape keys (smaller file, half the GPU memory per key)")
     args = parser.parse_args(argv)
     if bpy is None:
         sys.exit("Run inside Blender: blender file.blend --background --python export_web.py -- --id ID")
@@ -115,12 +255,18 @@ def main():
     spec = cv.require_spec(args.id, args.specs)
     out = Path(args.out) if args.out else asset_folder(spec) / "export"
     lods = lod_collections() or {0: None}
+    avatar = spec["type"] == "avatar"
+    prepared = prepare_avatar() if avatar else None
     files = []
     for lod, coll in sorted(lods.items()):
         path = out / f"{asset_folder(spec).name}_LOD{lod}.glb"
-        export_glb(path, coll)
-        note = optimise(path)
+        export_glb(path, coll, avatar, not args.no_morph_normals)
+        if avatar:
+            check_matches(describe(path), prepared, coll)
+        note = optimise(path, avatar)
         entry = describe(path)
+        if avatar:
+            check_matches(entry, prepared, coll)
         entry.update(lod=lod, optimise=note, validator=validate(path))
         files.append(entry)
     if spec["type"] == "avatar" and spec.get("rig", {}).get("vrm_humanoid"):
@@ -128,7 +274,10 @@ def main():
         export_vrm(vrm)
         files.append({"file": vrm.name, "size_bytes": os.path.getsize(vrm)})
     manifest = out / f"{spec['id']}.manifest.json"
-    manifest.write_text(json.dumps({"id": spec["id"], "files": files}, indent=2), encoding="utf-8")
+    record = {"id": spec["id"], "files": files}
+    if prepared:
+        record["prepared"] = prepared
+    manifest.write_text(json.dumps(record, indent=2), encoding="utf-8")
     print(manifest.read_text(encoding="utf-8"))
 
 

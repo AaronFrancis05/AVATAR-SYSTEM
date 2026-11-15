@@ -62,6 +62,13 @@ ARKIT_REDUCED = (
     "mouthStretchLeft", "mouthStretchRight", "mouthRollLower", "mouthRollUpper", "tongueOut",
 )
 ARKIT_SETS = {"full": ARKIT_52, "reduced": ARKIT_REDUCED}
+CORRECTIVE_PREFIX = "corr_"  # pose correctives (specs/correctives.yaml), driven by joint angles
+
+
+def is_runtime_key(name):
+    """Shape keys the player drives: face shapes, visemes and pose correctives. Every other key
+    (MPFB's body and face shaping, the outfit fit) holds a fixed value and is part of the shape."""
+    return name in ARKIT_52 or name in VISEMES_15 or name.startswith(CORRECTIVE_PREFIX)
 
 OBJECT_NAMES = ("Body", "Eyes", "Teeth", "Hair", "Top", "Bottom")
 CAMERA_PRESETS = ("CAM_close", "CAM_mid", "CAM_wide", "CAM_sign")
