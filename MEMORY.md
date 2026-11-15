@@ -27,6 +27,8 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | 2026-11-13 | Modal (L40S) runs the Blender rig check, and the 2D lip-sync step while the AWS GPU quota is 0; the live loop stays on AWS |
 | 2026-11-13 | Aaron agrees to his own video being processed on Modal for lip-sync; this replaces the signed note for his footage only |
 | 2026-11-13 | Leave the `whisper-endpoint-small-v1` and `voxsign-*` apps on Modal alone; they are not this project |
+| 2026-11-15 | Modal work moves from workspace `voxsign3` to `aarontaremwa8`; rig check there gives the same values (1,480 of 1,480 shared, 32 flags, 105.6 s) |
+| 2026-11-15 | Avatar files carry no animation; clips ship in the motion set (the export puts the rig at rest and stops if a runtime shape key is not zero) |
 
 ## Accounts
 
@@ -37,7 +39,8 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | GitHub | `AaronFrancis05/AVATAR-SYSTEM`, private, `origin` |
 | Vercel | Team `taremwa-aaron-francis-projects` |
 | Supabase | Org "Land"; project not created yet |
-| Modal | Workspace `voxsign3`, Starter plan, app `avatar-blender`. The `voxsign-*` and `whisper-*` apps there are another project |
+| Modal | Workspace `aarontaremwa8` (profile of the same name, active since 2026-11-15), Starter plan, $30 credits, app `avatar-blender`. Its `whisper_endpoint_small_v1` app is not this project |
+| Modal, do not use | Profile `voxsign3` is another project's workspace; the old `avatar-blender` app there is stopped and left alone |
 
 ## Things that are easy to forget
 
@@ -62,3 +65,6 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - The corrective keys are not bit-identical between this PC and Modal (Linux): a few knuckle keys differ by up to 1.4 mm, with the same rig check results. Rebuilds on one machine are identical. Compare fingerprints only between builds from the same machine.
 - The full rig step takes about 7 minutes on Modal and the correctives alone about 10 on this PC; the fit step takes about 10 seconds.
 - SMPL-X is non-commercial: internal previews only, and the template `.blend` needs Aaron's own registration.
+- Check `uv run modal profile current` says `aarontaremwa8` before any Modal run; `voxsign3` is still on this PC.
+- The master Body has 121 shape keys and two Mask modifiers (helper geometry, skin under the outfit). Blender applies no modifier to a mesh with shape keys, so only `export_web.py`'s in-memory preparation ships the right mesh: 10,793 Body vertices, 97 runtime keys, 42,286 triangles in all. Triangle counts taken from the `.blend` include the helpers.
+- An LOD0 export is 27.6 MB, of which 26.3 MB is eight PNG textures; geometry and all shape keys are about 1.3 MB. The `.vrm` is 57.8 MB because nothing compresses it.

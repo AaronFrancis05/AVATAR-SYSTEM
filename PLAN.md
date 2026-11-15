@@ -24,6 +24,8 @@ Live progress for the build. The full agreed plan, with every change from the so
 - [x] Private GitHub repo and first push
 - [ ] CDK stack: S3, KMS, SQS, IAM role, GPU launch template, nightly stop
 - [x] Modal GPU for Blender checks (`infra/modal/blender_app.py`, L40S, Blender 5.1.2 with VRM and MPFB): A8 rig check on AV-01 in 121 s against 714 s on the laptop (231 s with start-up and transfer); all 1,565 values in `rig_check.json` identical, close-ups match by eye
+- [x] Modal moved to workspace `aarontaremwa8` (2026-11-15): rig check on AV-01 in 105.6 s, all 1,480 shared values equal to the last `voxsign3` run, 32 flags on both
+- [ ] A9 export, part 1 done (2026-11-15): `export_web.py` prepares avatars in memory (8,365 masked Body vertices deleted, 23 fixed shape keys folded into the base shape, rig at rest, no animation), checks every exported mesh's triangle count, and stops the optimiser merging or simplifying; trial LOD0 has 42,286 triangles, 97 Body keys, 0 validator errors, 27.6 MB of which 26.3 MB is PNG textures; `.vrm` 57.8 MB uncompressed; without morph normals the `.glb` is 0.4 MB smaller; open: texture downsizing and compression, LOD1 and LOD2, a VRM per LOD, `rig.json` for the player, QA budgets read from the exported file
 - [ ] Modal job for 2D lip-sync (MuseTalk); waits on Aaron's video (consent for his own footage on Modal given 2026-11-13)
 
 ## Prototype 1 (Days 1-2)
