@@ -69,6 +69,22 @@ correctives:
       meshes: [Body]
       passes: 150
 
+# Twist bones (A8), added by build_avatar.py --only rig. Motion data puts a forearm's roll on the
+# hand bone, and linear skinning then pinches the wrist (girth 0.71 at 91 degrees, measured
+# 2026-11-15). Each entry adds <bone>_twist_01_l/r: a child of <bone> lying on its outer half, not
+# a humanoid bone, which turns about its own Y axis by `share` of the roll of `source` about that
+# axis. Skin weighted to <bone> moves to the twist bone along the bone's length: none before
+# ramp[0] of the way, all of it after ramp[1].
+# Runtime rule: in Blender a Copy Rotation constraint (Y only, mix Add, local to local); the VRM
+# export writes it as a VRMC_node_constraint roll constraint, which three-vrm applies. A player
+# that does not use three-vrm must do the same: twist bone rotation = `share` of the source's
+# twist about Y (swing then twist), every frame, after the animation.
+twist_bones:
+  lowerarm:
+    source: hand
+    share: 0.5
+    ramp: [0.15, 0.6]
+
 # Joint weight smoothing (A8), run by build_avatar.py --only rig before the correctives are built.
 # Linear skinning creases where a vertex's weights jump from one bone to the next; averaging each
 # vertex's bone weights with its neighbours' near a joint spreads the bend. `radius` (m) around

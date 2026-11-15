@@ -6,8 +6,10 @@ depends on the rig's bone roll, so the same table drives any MPFB game_engine av
 Directions are for the left side (+X is the character's left, -Y is front); "both" mirrors
 them to the right.
 
-No hand twist bones exist on the 53-bone rig, so a hand turn that rolls about the forearm is
-split: TWIST_SHARE of the roll goes on the forearm bone, the rest on the hand (the wrist).
+A hand turn that rolls about the forearm goes on the hand bone, as motion data delivers it; the
+forearm twist bone (specs/correctives.yaml `twist_bones`) spreads it along the forearm. A
+TWIST_SHARE above zero puts that share of the roll on the forearm bone instead, which is how a
+rig without twist bones had to be posed.
 """
 import math
 
@@ -15,7 +17,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 POSE_FRAMES = 10  # MO-RIG-TEST holds pose i at frame 1 + i * POSE_FRAMES
-TWIST_SHARE = 0.5
+TWIST_SHARE = 0.0
 FINGERS = ("index", "middle", "ring", "pinky")
 PINCH_BONE_GAP = 0.016  # thumb and index bone tips this far apart: the finger pads touch
 

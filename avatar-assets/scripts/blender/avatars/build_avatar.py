@@ -954,6 +954,73 @@ def smooth_joint_weights(rig, obj, recipe, weights=None, max_bones=MAX_BONE_INFL
     return len(rows)
 
 
+TWIST_CONSTRAINT = "Twist"
+
+
+def twist_name(bone, side):
+    return f"{bone}_twist_01_{side}"
+
+
+def add_twist_bones(rig, recipe):
+    """Add the twist bones of specs/correctives.yaml `twist_bones` and their roll constraints.
+
+    Each is a deform bone on the outer half of its parent, with the parent's roll, so its Y axis
+    is the parent's. The Copy Rotation settings are the ones the VRM add-on exports as a roll
+    constraint. Rerunning keeps the bones and replaces the constraints. Returns the bone names.
+    """
+    wanted = [(bone, side) for bone in recipe for side in ("l", "r")
+              if twist_name(bone, side) not in rig.data.bones]
+    if wanted:
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode="EDIT")
+        for bone, side in wanted:
+            parent = rig.data.edit_bones[f"{bone}_{side}"]
+            twist = rig.data.edit_bones.new(twist_name(bone, side))
+            twist.head, twist.tail, twist.roll = parent.head.lerp(parent.tail, 0.5), parent.tail, parent.roll
+            twist.parent, twist.use_connect, twist.use_deform = parent, False, True
+        bpy.ops.object.mode_set(mode="OBJECT")
+    names = []
+    for bone, entry in recipe.items():
+        for side in ("l", "r"):
+            pose_bone = rig.pose.bones[twist_name(bone, side)]
+            for old in list(pose_bone.constraints):
+                pose_bone.constraints.remove(old)
+            roll = pose_bone.constraints.new("COPY_ROTATION")
+            roll.name, roll.target, roll.subtarget = TWIST_CONSTRAINT, rig, f"{entry['source']}_{side}"
+            roll.use_x, roll.use_y, roll.use_z = False, True, False
+            roll.mix_mode, roll.owner_space, roll.target_space = "ADD", "LOCAL", "LOCAL"
+            roll.euler_order = "YXZ"  # Y first: the roll about the bone, then the swing
+            roll.influence = entry["share"]
+            names.append(pose_bone.name)
+    bpy.context.view_layer.update()
+    return names
+
+
+def split_twist_weights(rig, obj, recipe):
+    """Move `obj`'s weight on each twisted bone to its twist bone along the bone's length."""
+    deform = [b.name for b in rig.data.bones if b.use_deform]
+    weights = _deform_weights(obj, deform)
+    rest = np.array([p for p, _ in shaped_vertices(obj)])
+    changed = np.zeros(len(rest), dtype=bool)
+    for bone, entry in recipe.items():
+        low, high = entry["ramp"]
+        for side in ("l", "r"):
+            parent = rig.data.bones[f"{bone}_{side}"]
+            head = np.array(rig.matrix_world @ parent.head_local)
+            along = np.array(rig.matrix_world @ parent.tail_local) - head
+            t = np.clip(((rest - head) @ along) / (along @ along), 0.0, 1.0)
+            share = np.clip((t - low) / (high - low), 0.0, 1.0)
+            share = share * share * (3 - 2 * share)
+            i, j = deform.index(parent.name), deform.index(twist_name(bone, side))
+            moved = weights[:, i] * share
+            weights[:, j] += moved
+            weights[:, i] -= moved
+            changed |= moved > 0
+    rows = np.flatnonzero(changed)
+    _write_weights(obj, deform, weights, rows)
+    return len(rows)
+
+
 def covered_by_cloth(trees, point, normal):
     """Skin the cloth hides: near_cloth, or cloth straight out along the normal from the skin
     point itself. near_cloth starts its ray 1 mm out, which is already past cloth lying closer
@@ -1158,11 +1225,18 @@ def add_rig_test(spec, hair_style=None):
     """A8: VRM humanoid map from the spec and the 12-pose action MO-RIG-TEST. Rerun replaces."""
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     mapped = map_humanoid(spec, rig)
-    rig_poses.reset(rig)
     body = bpy.data.objects["Body"]
+    twists = correctives.recipe().get("twist_bones", {})
+    # No action while the weights are set: adding a bone goes through edit mode, which puts an
+    # assigned action's pose back, and every weight step below measures the body at rest.
+    if rig.animation_data:
+        rig.animation_data.action = None
+    twist_bones = add_twist_bones(rig, twists)
+    rig_poses.reset(rig)
     deform = [b.name for b in rig.data.bones if b.use_deform]
     smoothing = correctives.recipe().get("weight_smoothing", {})
     smoothed = {"Body": smooth_joint_weights(rig, body, smoothing["Body"], source_weights(body, deform))}
+    twisted = split_twist_weights(rig, body, twists)  # before the garments copy the body's weights
     reskinned = skin_garments_to_body(rig, body, outfit_garments(spec))
     for garment in outfit_garments(spec):
         if garment.name in smoothing:
@@ -1172,7 +1246,8 @@ def add_rig_test(spec, hair_style=None):
     action = rig_test_action(rig)
     fitted = fit_under_outfit(spec, rig, body)  # last: it reads the poses with the correctives on
     _, blend = paths(spec, hair_style)
-    return {"blend": cv.save_blend_safely(str(blend)), "humanoid_bones": mapped, "garments_reskinned": reskinned,
+    return {"blend": cv.save_blend_safely(str(blend)), "humanoid_bones": mapped, "twist_bones": twist_bones,
+            "twist_weighted": twisted, "bones": len(rig.data.bones), "garments_reskinned": reskinned,
             "influences_limited": limited, "weights_smoothed": smoothed, "correctives": corrected, "fit": fitted,
             "action": action.name, "poses": [m.name for m in action.pose_markers],
             "frames": [int(v) for v in action.frame_range]}
