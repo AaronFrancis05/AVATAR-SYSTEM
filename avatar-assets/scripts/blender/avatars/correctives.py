@@ -36,6 +36,28 @@ def key_name(name, side):
     return f"{PREFIX}{name}_{side}"
 
 
+def player_rules():
+    """The runtime rules of specs/correctives.yaml as plain data, for the web player's rig.json:
+    one entry per corrective key and per twist bone, with the names and numbers it needs."""
+    data = recipe()
+    keys = []
+    for name, entry in _entries(data):
+        for side in ("l", "r"):
+            keys.append({
+                "key": key_name(name, side), "bone": f"{entry['bone']}_{side}",
+                # swing of the bone's rotation from rest (swing then twist about Y), in radians:
+                # its X or Z part, or its whole angle for a finger curl
+                "reading": {"X": "swing_x", "Z": "swing_z", "curl": "swing_angle"}[entry["axis"]],
+                "sign": _sign(entry, side), "start": entry["start"], "full": entry["angle"],
+            })
+    twists = [{"bone": f"{bone}_twist_01_{side}", "source": f"{entry['source']}_{side}", "axis": "Y",
+               "share": entry["share"]}
+              for bone, entry in data.get("twist_bones", {}).items() for side in ("l", "r")]
+    return {"meshes": data["meshes"], "correctives": keys, "twist_bones": twists,
+            "corrective_weight": "clamp((sign * reading - start) / (full - start), 0, 1)",
+            "twist_rotation": "share of the source bone's twist about its Y axis, about the twist bone's Y axis"}
+
+
 def _update():
     bpy.context.view_layer.update()
 

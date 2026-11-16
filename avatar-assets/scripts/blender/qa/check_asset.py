@@ -283,11 +283,23 @@ def check_glb(report, path, spec):
     else:
         report.skip("glb.size", f"{size_mb:.2f} MB, no limit for this file")
     try:
-        read_glb_json(path)
+        doc = read_glb_json(path)
         report.add("glb.parse", True, "header and JSON chunk read")
     except (ValueError, struct.error, json.JSONDecodeError) as err:
         report.add("glb.parse", False, err)
         return
+    # The exported file is the truth for budgets: an avatar .blend still holds MakeHuman's helper
+    # geometry and the skin under the outfit, which the export removes.
+    accessors = doc.get("accessors", [])
+    tris = sum(accessors[p["indices"]]["count"] // 3 if "indices" in p else accessors[p["attributes"]["POSITION"]]["count"] // 3
+               for m in doc.get("meshes", []) for p in m.get("primitives", []))
+    budget = cv.SCENE_WEB_TRIS if spec["type"] == "scene" else cv.LOD_TRI_BUDGET.get(lod)
+    if budget:
+        report.add("glb.tris", tris <= budget, f"{tris} of {budget}")
+    else:
+        report.skip("glb.tris", f"{tris}, no budget for this file")
+    report.add("glb.materials", len(doc.get("materials", [])) <= cv.MAX_MATERIALS,
+               f"{len(doc.get('materials', []))} of {cv.MAX_MATERIALS}")
     done = run_validator(path)
     if done is None:
         report.skip("glb.validator", "needs node and `pnpm install` at the repo root")

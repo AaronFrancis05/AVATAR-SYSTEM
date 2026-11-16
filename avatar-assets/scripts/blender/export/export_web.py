@@ -373,6 +373,13 @@ def main():
     record = {"id": spec["id"], "files": files}
     if prepared:
         record["prepared"] = prepared
+        # What a .glb cannot carry: three.js runs no drivers, and only the .vrm holds constraints.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "avatars"))
+        import correctives
+        rig_file = out / f"{spec['id']}.rig.json"
+        rules = {"id": spec["id"], "humanoid": spec.get("rig", {}).get("humanoid_map", {}), **correctives.player_rules()}
+        rig_file.write_text(json.dumps(rules, indent=2), encoding="utf-8")
+        files.append({"file": rig_file.name, "size_bytes": os.path.getsize(rig_file)})
     manifest.write_text(json.dumps(record, indent=2), encoding="utf-8")
     print(manifest.read_text(encoding="utf-8"))
 
