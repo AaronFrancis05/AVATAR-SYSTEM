@@ -28,6 +28,8 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | 2026-11-13 | Aaron agrees to his own video being processed on Modal for lip-sync; this replaces the signed note for his footage only |
 | 2026-11-13 | Leave the `whisper-endpoint-small-v1` and `voxsign-*` apps on Modal alone; they are not this project |
 | 2026-11-15 | Modal work moves from workspace `voxsign3` to `aarontaremwa8`; rig check there gives the same values (1,480 of 1,480 shared, 32 flags, 105.6 s) |
+| 2026-11-16 | Lip-sync and other Blender renders (articulation clips, motion previews) run on the Modal GPU from now on, not the laptop: EEVEE took about 9 minutes per 5 s clip here and crashed once mid-video |
+| 2026-11-16 | Natural lip-sync (coarticulation, loudness, smoothing) approved by Aaron; Sunbird's Luganda and Swahili translations of the test sentence accepted |
 | 2026-11-15 | Rig goes from 53 to 55 bones: `lowerarm_twist_01_l/r` take half the hand's roll (wrist girth 0.71-0.76 without, 0.82-0.86 with, at 91 degrees). Test poses now put all roll on the hand. Upper-arm twist bones left out: no measured failure, and a VRM roll constraint cannot counter-rotate. Aaron accepted see-through 16 to 18 px in hand_at_face |
 | 2026-11-15 | Avatar files carry no animation; clips ship in the motion set (the export puts the rig at rest and stops if a runtime shape key is not zero) |
 
