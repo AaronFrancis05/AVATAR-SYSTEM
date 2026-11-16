@@ -17,3 +17,7 @@ avatar-assets/assets/avatars/*/textures/
 .turbo/
 coverage/
 tools/gatebot/audio/
+# Personal footage for 2D lip-sync (Aaron's own video, consent 2026-11-13): never in git
+avatar-assets/2D Lipsync video(me)/
+*.MOV
+*.mov
