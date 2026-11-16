@@ -11,6 +11,42 @@
 # close to how they sound). Longest match first, so `ng'` and `ny` win over `n`. `c` is Luganda's
 # ch sound. Luganda writes one sound as `r` or `l`; each letter keeps its usual shape here.
 # Prenasalised `mb`, `nd`, `nj` take the stop's shape, the nasal being too short to see.
+#
+# `dominance` (0 to 1) is how much of its own shape a sound shows; the rest of its time is the
+# vowels on either side (coarticulation: Cohen and Massaro 1993; JALI, Edwards et al. 2016). Sounds
+# the lips make must hit their shape: closure for p b m, lip to teeth for f v, rounding. Sounds the
+# tongue makes behind the teeth are barely seen, so the lips keep the vowel's shape through them.
+# `peak` scales a viseme's full shape; the pack's vowels at 1.0 open wider than speech does.
+dominance:
+  PP: 1.0
+  FF: 0.9
+  ou: 0.85
+  oh: 0.8
+  CH: 0.7
+  aa: 1.0
+  E: 1.0
+  ih: 1.0
+  TH: 0.45
+  SS: 0.4
+  RR: 0.35
+  DD: 0.3
+  nn: 0.3
+  kk: 0.25
+peak:
+  aa: 0.8
+  E: 0.75
+  ih: 0.7
+  oh: 0.8
+  ou: 0.85
+  PP: 1.0
+  FF: 0.9
+  CH: 0.8
+  TH: 0.7
+  SS: 0.7
+  RR: 0.7
+  DD: 0.7
+  nn: 0.7
+  kk: 0.7
 arpabet:
   sil: [_]
   PP: [p, b, m]

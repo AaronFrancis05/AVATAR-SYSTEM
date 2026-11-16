@@ -46,9 +46,11 @@ def segments_for(args, table, samples, rate):
                       "per_phrase": len(chunks) > 1 and phrases > 1}
 
 
-def key_visemes(segments, frames):
+def key_visemes(segments, frames, table, loudness, natural=True):
     """One action per mesh with any viseme (teeth and tongue carry some only), keyed every frame.
-    Returns the meshes and, per sound, the highest weight it reaches on a rendered frame."""
+    `natural`: lipsync.articulate (coarticulation, loudness, peaks) then smoothing; otherwise every
+    sound at full shape. Returns the meshes, per sound the highest weight it reaches on a rendered
+    frame, and how jittery the result is."""
     names = [v for v in cv.VISEMES_15 if v != "sil"]
     meshes = [o for o in bpy.data.objects if o.type == "MESH" and o.data.shape_keys
               and any(v in o.data.shape_keys.key_blocks for v in names)]
@@ -61,21 +63,42 @@ def key_visemes(segments, frames):
         for name in names:
             if name in keys.key_blocks:
                 keys.key_blocks[name].value = 0.0
+    step = 1000.0 / cv.FPS
+    times = [(frame - 1) * step for frame in range(1, frames + 1)]
+    if natural:
+        raw = [ls.articulate(segments, t, table, loudness) for t in times]
+    else:
+        raw = [ls.weights(segments, t) for t in times]
+    tracks = {name: [w.get(name, 0.0) for w in raw] for name in names}
+    if natural:
+        tracks = ls.smooth_tracks(tracks, step)
+        # Lips must meet on p, b and m: the frame nearest each one's middle closes fully, even when
+        # the sound falls between two frames (a Luganda "mb" peaked at 0.79 on its frames).
+        for start, end, viseme in segments:
+            if viseme == "PP":
+                k = min(len(times) - 1, round((start + end) / 2 / step))
+                tracks["PP"][k] = max(tracks["PP"][k], table["peak"].get("PP", 1.0))
     reached = [0.0] * len(segments)
-    for frame in range(1, frames + 1):
-        t = (frame - 1) * 1000.0 / cv.FPS
-        weights = ls.weights(segments, t)
-        for i, (start, end, viseme) in enumerate(segments):
-            if start - ls.RAMP_MS <= t <= end + ls.RAMP_MS:
-                reached[i] = max(reached[i], weights.get(viseme, 0.0))
+    for i, (start, end, viseme) in enumerate(segments):
+        if viseme == "sil":
+            continue
+        frames_in = [k for k, t in enumerate(times) if start - ls.RAMP_MS / 2 <= t <= end + ls.RAMP_MS / 2]
+        reached[i] = max((tracks[viseme][k] for k in frames_in), default=0.0)
+    for k, frame in enumerate(range(1, frames + 1)):
         for obj in meshes:
             for name in names:
                 block = obj.data.shape_keys.key_blocks.get(name)
                 if block is not None:
-                    block.value = weights.get(name, 0.0)
+                    block.value = tracks[name][k]
                     block.keyframe_insert("value", frame=frame)
     peaks = [(round(s), v, round(r, 2)) for (s, _, v), r in zip(segments, reached) if v != "sil"]
-    return meshes, peaks
+    turns = sum(1 for values in tracks.values() for a, b, c in zip(values, values[1:], values[2:])
+                if (b - a) * (c - b) < 0 and abs(b - a) + abs(c - b) > 0.05)
+    lips = [p[2] for p in peaks if p[1] == "PP"]
+    jaw = [sum(tracks[n][k] for n in ls.OPEN) for k in range(len(times))]
+    return meshes, peaks, {"direction_changes_per_second": round(turns / (len(times) / cv.FPS), 1),
+                           "lip_closures_lowest": min(lips) if lips else None,
+                           "open_shape_mean": round(sum(jaw) / len(jaw), 3)}
 
 
 def key_blinks(meshes, frames, seed):
@@ -180,6 +203,7 @@ def main():
     source.add_argument("--timings", help="phoneme timings JSON from scripts/voice/sapi_timings.ps1")
     source.add_argument("--text", help="the sentence, spread over the audio")
     parser.add_argument("--no-render", action="store_true", help="key and report only")
+    parser.add_argument("--plain", action="store_true", help="every sound at full shape, no coarticulation (to compare)")
     parser.add_argument("--seed", type=int, default=5)
     args = parser.parse_args(argv)
     cv.require_spec(args.id)
@@ -192,7 +216,7 @@ def main():
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     if rig.animation_data:
         rig.animation_data.action = None
-    meshes, peaks = key_visemes(segments, frames)
+    meshes, peaks, motion = key_visemes(segments, frames, table, ls.loudness_curve(samples, rate), not args.plain)
     blinks = key_blinks(meshes, frames, args.seed)
     idle = play_idle(rig)
     folder = cv.repo_root() / "renders"
@@ -202,7 +226,7 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"lipsync_test_{args.id}_{args.language}.visemes.json").write_text(json.dumps(timeline, indent=1), encoding="utf-8")
     short = [(round(s), v, round(e - s)) for s, e, v in segments if v != "sil" and e - s < 1000.0 / cv.FPS]
-    report = {"language": args.language, **how, "audio_ms": round(length_ms), "frames": frames,
+    report = {"language": args.language, **how, "natural": not args.plain, **motion, "audio_ms": round(length_ms), "frames": frames,
               "segments": len(segments), "meshes_keyed": [o.name for o in meshes], "blink_frames": blinks,
               "idle": idle, "visemes_used": sorted({v for _, v, _ in peaks}),
               "weakest_sound_on_a_frame": min(peaks, key=lambda p: p[2]) if peaks else None,

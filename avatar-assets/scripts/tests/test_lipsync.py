@@ -114,6 +114,42 @@ class Weights(unittest.TestCase):
         self.assertEqual(ls.weights([(0, 100, "sil")], 50), {})
 
 
+class Articulate(unittest.TestCase):
+    FLAT = {**TABLE, "peak": {}}  # peaks at 1, to read the coarticulation alone
+    # "a-k-a-p-a": a tongue consonant, then a lip closure
+    SEG = [(0, 200, "aa"), (200, 280, "kk"), (280, 480, "aa"), (480, 560, "PP"), (560, 760, "aa")]
+
+    def test_lips_still_close_fully(self):
+        self.assertAlmostEqual(ls.articulate(self.SEG, 520, self.FLAT).get("PP"), 1.0)
+
+    def test_tongue_consonant_keeps_the_vowel(self):
+        w = ls.articulate(self.SEG, 240, self.FLAT)
+        d = TABLE["dominance"]["kk"]
+        self.assertAlmostEqual(w["kk"], d)
+        self.assertAlmostEqual(w["aa"], 1 - d)
+
+    def test_weights_still_add_to_one_through_a_consonant(self):
+        for t in range(150, 330, 5):
+            self.assertAlmostEqual(sum(ls.articulate(self.SEG, t, self.FLAT).values()), 1.0, places=6)
+
+    def test_cluster_reaches_the_vowel_two_sounds_away(self):
+        seg = [(0, 80, "kk"), (80, 140, "nn"), (140, 340, "ih")]  # "cl-i"
+        self.assertGreater(ls.articulate(seg, 40, self.FLAT).get("ih", 0), 0.5)
+
+    def test_quiet_vowel_opens_less(self):
+        loud = ls.articulate(self.SEG, 100, TABLE, lambda t: 1.0)["aa"]
+        quiet = ls.articulate(self.SEG, 100, TABLE, lambda t: 0.0)["aa"]
+        self.assertAlmostEqual(quiet / loud, ls.LOUD_FLOOR)
+
+    def test_smoothing_keeps_time_and_lip_closures(self):
+        pulse = [0.0] * 10 + [1.0] * 3 + [0.0] * 10
+        out = ls.smooth_tracks({"aa": pulse, "PP": pulse}, 1000 / 30)
+        peak = max(range(len(out["aa"])), key=lambda i: out["aa"][i])
+        self.assertEqual(peak, 11)  # centred on the pulse: zero-phase
+        self.assertLess(max(out["aa"]), 1.0)
+        self.assertEqual(max(out["PP"]), 1.0)
+
+
 class Voiced(unittest.TestCase):
     def test_finds_speech_between_silence(self):
         rate = 1000

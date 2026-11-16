@@ -35,7 +35,8 @@ WEIGHT = {"vowel": 1.0, "long_vowel": 1.7, "consonant": 0.55, "comma": 2.2, "sto
 def load_table(path=None):
     """specs/phonemes.yaml as {"arpabet": {sound: viseme}, "letters": {...}}; checks every viseme name."""
     raw = cv.read_yaml(path or cv.repo_root() / "specs" / "phonemes.yaml")
-    table = {}
+    table = {"dominance": {k: float(v) for k, v in raw.get("dominance", {}).items()},
+             "peak": {k: float(v) for k, v in raw.get("peak", {}).items()}}
     for kind in ("arpabet", "letters"):
         table[kind] = {}
         for viseme, sounds in raw[kind].items():
@@ -232,6 +233,16 @@ def weights(segments, t, ramp=RAMP_MS):
     """Shape-key weights at time t (ms). A cross-fade at each boundary, never longer than half of
     either neighbour, so each segment is at full weight at its middle."""
     found = {}
+    for i, w in segment_weights(segments, t, ramp):
+        viseme = segments[i][2]
+        found[viseme] = max(found.get(viseme, 0.0), w)
+    found.pop("sil", None)  # the rest shape moves nothing
+    return found
+
+
+def segment_weights(segments, t, ramp=RAMP_MS):
+    """[(segment index, weight)] at time t, for the segments active then (at most two)."""
+    found = []
     for i, (start, end, viseme) in enumerate(segments):
         if not start - ramp <= t <= end + ramp:
             continue
@@ -247,9 +258,99 @@ def weights(segments, t, ramp=RAMP_MS):
             w = ((end + fall) - t) / (2 * fall)
         w = max(0.0, min(1.0, w))
         w = w * w * (3 - 2 * w)  # smoothstep: the two weights of a cross-fade still add to 1
-        found[viseme] = max(found.get(viseme, 0.0), w)
-    found.pop("sil", None)  # the rest shape moves nothing
+        if w > 0:
+            found.append((i, w))
     return found
+
+
+def _nearest_vowel(segments, i, step, reach=2):
+    """The vowel up to `reach` sounds away in one direction, not across a pause (a cluster such as
+    k-l in "clinic" still carries the vowel)."""
+    for j in range(i + step, i + step * (reach + 1), step):
+        if not 0 <= j < len(segments) or segments[j][2] == "sil":
+            return None
+        if segments[j][2] in VOWELS:
+            return segments[j][2]
+    return None
+
+
+OPEN = ("aa", "E", "ih", "oh")  # shapes whose size is mostly the jaw, so they follow loudness
+LOUD_FLOOR = 0.4                # a quiet vowel still opens this share of its shape
+
+
+def articulate(segments, t, table, loudness=None, ramp=RAMP_MS):
+    """Natural weights at time t (ms): `weights` reshaped by coarticulation and loudness.
+
+    A sound with dominance d keeps d of its weight; the rest goes to the vowels next to it, fading
+    from the one before to the one after across the sound, so the lips hold the vowel through a
+    tongue consonant and the weights still add to 1. Open vowels then scale with the audio's
+    loudness (`loudness(t)` 0..1), and each viseme by its `peak`."""
+    dominance, peak = table["dominance"], table["peak"]
+    out = {}
+    for i, w in segment_weights(segments, t, ramp):  # per sound: two sounds can share a viseme
+        start, end, viseme = segments[i]
+        d = dominance.get(viseme, 1.0)
+        out[viseme] = out.get(viseme, 0.0) + w * d
+        if d >= 1.0:
+            continue
+        before = _nearest_vowel(segments, i, -1)
+        after = _nearest_vowel(segments, i, 1)
+        rest = w * (1 - d)
+        f = min(1.0, max(0.0, (t - start) / max(end - start, 1e-6)))
+        if before and after:
+            out[before] = out.get(before, 0.0) + rest * (1 - f)
+            out[after] = out.get(after, 0.0) + rest * f
+        elif before or after:
+            out[before or after] = out.get(before or after, 0.0) + rest
+    level = loudness(t) if loudness else 1.0
+    for viseme in list(out):
+        gain = peak.get(viseme, 1.0)
+        if viseme in OPEN:
+            gain *= LOUD_FLOOR + (1 - LOUD_FLOOR) * level
+        out[viseme] = min(1.0, out[viseme] * gain)
+    out.pop("sil", None)
+    return out
+
+
+def loudness_curve(samples, rate, frame_ms=10.0, smooth_ms=80.0):  # 40 ms followed flutter inside a syllable
+    """The audio's loudness as a function of ms, 0..1: RMS per 10 ms, smoothed, divided by the 95th
+    percentile so a few loud peaks do not shrink the rest."""
+    size = max(1, int(rate * frame_ms / 1000))
+    levels = [(sum(x * x for x in samples[i:i + size]) / max(1, len(samples[i:i + size]))) ** 0.5
+              for i in range(0, len(samples), size)]
+    reach = max(1, int(smooth_ms / frame_ms / 2))
+    smoothed = [sum(levels[max(0, i - reach):i + reach + 1]) / len(levels[max(0, i - reach):i + reach + 1])
+                for i in range(len(levels))]
+    ordered = sorted(smoothed)
+    top = ordered[int(0.95 * (len(ordered) - 1))] if ordered else 0.0
+
+    def at(t):
+        if not smoothed or top <= 0:
+            return 1.0
+        i = min(len(smoothed) - 1, max(0, int(t / frame_ms)))
+        return min(1.0, smoothed[i] / top)
+    return at
+
+
+def smooth_tracks(tracks, frame_ms, tau_ms=30.0, keep=("PP", "FF")):
+    """Zero-phase one-pole smoothing of per-frame weights {viseme: [w...]}: forward then backward,
+    so nothing shifts in time. Lip closures are restored to their unsmoothed peak, since a p that
+    does not close looks wrong."""
+    a = 1.0 - pow(2.718281828, -frame_ms / tau_ms)
+    out = {}
+    for name, values in tracks.items():
+        forward, y = [], values[0] if values else 0.0
+        for v in values:
+            y += a * (v - y)
+            forward.append(y)
+        backward, y = [0.0] * len(forward), forward[-1] if forward else 0.0
+        for i in range(len(forward) - 1, -1, -1):
+            y += a * (forward[i] - y)
+            backward[i] = y
+        if name in keep:
+            backward = [max(s, v) if v > 0.5 else s for s, v in zip(backward, values)]
+        out[name] = backward
+    return out
 
 
 def timeline(segments):
