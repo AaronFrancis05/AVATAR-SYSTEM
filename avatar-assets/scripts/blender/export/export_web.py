@@ -127,6 +127,68 @@ def fold_fixed_keys(obj):
     return names
 
 
+def smooth_neckline(obj, depth=0.09, iterations=6, factor=0.5, rings=2):
+    """Smooth the step where the shirt's neckband meets the shirt. The band ends in a lip that
+    faces down, sharp once Subdivision is dropped; lit from above it reads as a dark ring (seen in
+    the player at LOD0, 2026-11-16). Moves the lip and its neighbours toward their neighbours and
+    every shape key by the same amount, so the corrective shapes are unchanged. Returns the number
+    of downward-facing vertices before and after."""
+    mesh = obj.data
+    co = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    normals = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("normal", normals)
+    normals = normals.reshape(-1, 3)
+    top = co[:, 2].max()
+    band = co[:, 2] > top - depth
+    centre = co[band].mean(axis=0)[:2]
+    near = band & (np.hypot(*(co[:, :2] - centre).T) < 0.16)
+
+    def facing_down(n):
+        return near & (n[:, 2] < -0.3)
+
+    lip = facing_down(normals)
+    if not lip.any():
+        return 0, 0
+    edges = np.empty(len(mesh.edges) * 2, dtype=np.int64)
+    mesh.edges.foreach_get("vertices", edges)
+    edges = edges.reshape(-1, 2)
+    moving = lip.copy()
+    for _ in range(rings):  # the lip and the rings of vertices round it
+        grown = moving.copy()
+        grown[edges[moving[edges[:, 0]], 1]] = True
+        grown[edges[moving[edges[:, 1]], 0]] = True
+        moving = grown & band
+    count = np.bincount(edges.ravel(), minlength=len(co)).astype(float)
+    smoothed = co.copy()
+    for _ in range(iterations):
+        total = np.zeros_like(smoothed)
+        np.add.at(total, edges[:, 0], smoothed[edges[:, 1]])
+        np.add.at(total, edges[:, 1], smoothed[edges[:, 0]])
+        mean = total / np.maximum(count, 1)[:, None]
+        smoothed[moving] += factor * (mean[moving] - smoothed[moving])
+    _NECKLINE_MOVE[obj.name] = smoothed - co
+    shift_shape(obj, _NECKLINE_MOVE[obj.name])
+    after = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("normal", after)
+    return int(lip.sum()), int(facing_down(after.reshape(-1, 3)).sum())
+
+
+_NECKLINE_MOVE = {}  # what smooth_neckline moved, so the lower LODs can start from the unsmoothed shirt
+
+
+def shift_shape(obj, delta):
+    """Move the base shape and every shape key by `delta` (one row per vertex)."""
+    mesh = obj.data
+    co = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", co)
+    for key in (mesh.shape_keys.key_blocks if mesh.shape_keys else []):
+        key.data.foreach_set("co", (key_coords(key) + delta).ravel())
+    mesh.vertices.foreach_set("co", co + delta.ravel())
+    mesh.update()
+
+
 def prepare_avatar():
     """Make every mesh in the open file export what is seen. Returns a per-mesh report."""
     for rig in [o for o in bpy.data.objects if o.type == "ARMATURE"]:
@@ -148,6 +210,8 @@ def prepare_avatar():
             obj.modifiers.remove(modifier)
         report[obj.name] = {"vertices": len(obj.data.vertices), "masked_vertices_removed": removed,
                             "fixed_keys_folded": len(folded)}
+        if obj.name == "Top":
+            report[obj.name]["neckline_down_facing_before_after"] = smooth_neckline(obj)
     bpy.context.view_layer.update()
     for obj in [o for o in bpy.data.objects if o.type == "MESH" and o.data.shape_keys]:
         for key in obj.data.shape_keys.key_blocks[1:]:
@@ -189,7 +253,7 @@ def key_reach(obj):
 
 
 def lod_regions(obj):
-    """Vertex masks of `obj`: face (moved by a face shape or viseme), hands (on hand or finger
+    """Vertex masks of `obj`: face (moved by a face shape or viseme, or in LOD_FACE_GROUPS), hands (on hand or finger
     bones), rest. Only the Body has a face and hands; teeth, tongue and eyes are all `rest`,
     though face shapes move them, or their 9,600 triangles would never be reduced."""
     mesh = obj.data
@@ -204,8 +268,11 @@ def lod_regions(obj):
             if not key.name.startswith(cv.CORRECTIVE_PREFIX):
                 face |= np.linalg.norm(key_coords(key) - base, axis=1) > 1e-4
     names = {g.index: g.name.split("_")[0] for g in obj.vertex_groups}
+    extra = {g.index for g in obj.vertex_groups if g.name in cv.LOD_FACE_GROUPS}
     for v in mesh.vertices:
         hands[v.index] = sum(e.weight for e in v.groups if names[e.group] in cv.HAND_BONE_WORDS) > 0.3
+        if any(e.group in extra and e.weight > 0.5 for e in v.groups):
+            face[v.index] = True
     hands &= ~face
     return {"face": face, "hands": hands, "rest": ~(face | hands)}
 
@@ -231,9 +298,17 @@ def decimate_region(obj, mask, ratio):
 
 def reduce_to_lod(lod, previous):
     """Decimate every mesh in place from the previous LOD's state to this one (conventions.LOD_KEEP)."""
+    def keep(level, obj, region):  # a mesh named in LOD_KEEP has its own share in place of `rest`
+        if not level:
+            return 1.0
+        shares = cv.LOD_KEEP[level]
+        return shares.get(obj.name, shares["rest"]) if region == "rest" else shares[region]
+
     for obj in mesh_objects():
+        if obj.name in _NECKLINE_MOVE:  # decimating the smoothed neckband dents it (seen at LOD1);
+            shift_shape(obj, -_NECKLINE_MOVE.pop(obj.name))  # unsmoothed, the band collapses flat
         for region in ("face", "hands", "rest"):  # masks are re-read: decimating renumbers vertices
-            ratio = cv.LOD_KEEP[lod][region] / (cv.LOD_KEEP[previous][region] if previous else 1.0)
+            ratio = min(1.0, keep(lod, obj, region) / keep(previous, obj, region))
             decimate_region(obj, lod_regions(obj)[region], ratio)
     for image in bpy.data.images:  # in memory only; the texture files are untouched
         size = cv.TEX_SIZE[lod]

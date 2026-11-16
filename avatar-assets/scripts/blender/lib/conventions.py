@@ -16,12 +16,22 @@ UP = "Z"
 FPS = 30
 
 AVATAR_HEIGHT_RANGE = (1.55, 1.90)
-LOD_TRI_BUDGET = {0: 60000, 1: 25000, 2: 10000}
+LOD_TRI_BUDGET = {0: 60000, 1: 25000, 2: 15000}  # LOD2 was 10,000: the outfit fell apart (2026-11-16)
 TEX_SIZE = {0: 2048, 1: 1024, 2: 512}
 # Share of each region's LOD0 triangles an avatar LOD keeps (prompt A9). `face` is the skin the
 # face shapes move, `hands` the skin on the hand and finger bones, `rest` everything else on
 # every mesh. Face and hands alone are 12,766 triangles on AV-01, over LOD2's whole budget.
-LOD_KEEP = {1: {"face": 1.0, "hands": 1.0, "rest": 0.36}, 2: {"face": 0.5, "hands": 0.35, "rest": 0.12}}
+# A mesh name gives that mesh its own share in place of `rest`: at 0.12 the hair cards had holes
+# (seen in the player, 2026-11-16), and the teeth are barely seen.
+# Eyebrows and lashes are so few triangles that thinning them removes them (seen 2026-11-16).
+LOD_KEEP = {1: {"face": 1.0, "hands": 1.0, "rest": 0.36, "Eyebrows": 1.0, "Eyelashes": 1.0},
+            2: {"face": 0.45, "hands": 0.3, "rest": 0.15, "Hair": 0.36, "Teeth": 0.15,
+                "Top": 0.36, "Bottom": 0.36, "Tongue": 0.06,
+                "Eyebrows": 1.0, "Eyelashes": 0.5, "Eyes": 0.2}}  # teeth at 0.04 were spikes;
+# the shirt and trousers at 0.06 tore at the shoulders, so they and the hair stay as at LOD1
+# MPFB vertex groups on the Body that count as face though no face shape moves them: thinned as
+# `rest`, the ears went jagged at LOD1 and LOD2.
+LOD_FACE_GROUPS = ("ears",)
 HAND_BONE_WORDS = ("hand", "thumb", "index", "middle", "ring", "pinky")
 LOD_FILE_MB = {1: 12, 2: 4}
 MAX_MATERIALS = 6
