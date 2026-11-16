@@ -93,8 +93,11 @@ function App() {
         <h1 style={{ fontSize: 16, margin: "0 0 12px" }}>AV-01 rig test</h1>
         <p>LOD {[0, 1, 2].map((n) => <button key={n} disabled={n === lod} onClick={() => { setInfo("loading"); setLod(n); }}>{n}</button>)}</p>
         <p>View {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((v) => <button key={v} disabled={v === view} onClick={() => setView(v)}>{v}</button>)}</p>
-        {slider("Forearm roll (on the hand)", "roll", -120, 120)}
-        {slider("Elbow bend", "elbow", 0, 130)}
+        {/* A forearm rolls about 90 degrees each way. With the upper arm at the side, the hands
+            reach the collar from about 120 degrees of elbow bend (measured in Blender, 2026-11-16);
+            the rig has no collision, so the page stops before that. */}
+        {slider("Forearm roll (on the hand)", "roll", -90, 90)}
+        {slider("Elbow bend", "elbow", 0, 110)}
         {slider("Finger curl, share of a fist", "curl", 0, 100, "%")}
         <label style={{ display: "block" }}>
           <input type="checkbox" checked={controls.rules} onChange={(e) => setControls({ ...controls, rules: e.target.checked })} /> Rig rules on (twist bones and correctives)
@@ -106,9 +109,11 @@ function App() {
         <p>{info}</p>
       </div>
       <Canvas style={{ flex: 1, background: "#d9dde3" }} camera={{ fov: 35, near: 0.05, far: 20 }}>
-        <ambientLight intensity={1.1} />
-        <directionalLight position={[1.5, 2.5, 3]} intensity={2.2} />
-        <directionalLight position={[-2, 1.5, -1]} intensity={0.8} />
+        {/* Key, fill and rim: a strong ambient light flattens the ears and the face. */}
+        <ambientLight intensity={0.35} />
+        <directionalLight position={[1.8, 2.6, 2.4]} intensity={3.0} />
+        <directionalLight position={[-2.2, 1.4, 1.6]} intensity={0.9} />
+        <directionalLight position={[0, 2.2, -2.5]} intensity={1.2} />
         <Camera view={view} />
         <Fps report={setFps} />
         <AvatarPlayer avatarUrl={`/AV-01_Amara_LOD${lod}.glb`} rigUrl="/AV-01.rig.json" rules={controls.rules} onReady={onReady} onFrame={onFrame} />
