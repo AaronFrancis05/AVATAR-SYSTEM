@@ -1,0 +1,2861 @@
+{
+ "id": "AV-01",
+ "rules": {
+  "meshes": [
+   "Body",
+   "Top"
+  ],
+  "correctives": [
+   {
+    "key": "corr_elbow_bend_l",
+    "bone": "lowerarm_l",
+    "reading": "swing_x",
+    "sign": 1.0,
+    "start": 0.9,
+    "full": 1.57
+   },
+   {
+    "key": "corr_elbow_bend_r",
+    "bone": "lowerarm_r",
+    "reading": "swing_x",
+    "sign": 1.0,
+    "start": 0.9,
+    "full": 1.57
+   },
+   {
+    "key": "corr_shoulder_raise_l",
+    "bone": "upperarm_l",
+    "reading": "swing_z",
+    "sign": 1.0,
+    "start": 0.2,
+    "full": 1.8
+   },
+   {
+    "key": "corr_shoulder_raise_r",
+    "bone": "upperarm_r",
+    "reading": "swing_z",
+    "sign": -1.0,
+    "start": 0.2,
+    "full": 1.8
+   },
+   {
+    "key": "corr_shoulder_forward_l",
+    "bone": "upperarm_l",
+    "reading": "swing_x",
+    "sign": 1.0,
+    "start": 0.2,
+    "full": 1.1
+   },
+   {
+    "key": "corr_shoulder_forward_r",
+    "bone": "upperarm_r",
+    "reading": "swing_x",
+    "sign": 1.0,
+    "start": 0.2,
+    "full": 1.1
+   },
+   {
+    "key": "corr_knuckle_index_01_l",
+    "bone": "index_01_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.31
+   },
+   {
+    "key": "corr_knuckle_index_01_r",
+    "bone": "index_01_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.31
+   },
+   {
+    "key": "corr_knuckle_index_02_l",
+    "bone": "index_02_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.66
+   },
+   {
+    "key": "corr_knuckle_index_02_r",
+    "bone": "index_02_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.66
+   },
+   {
+    "key": "corr_knuckle_index_03_l",
+    "bone": "index_03_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 0.96
+   },
+   {
+    "key": "corr_knuckle_index_03_r",
+    "bone": "index_03_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 0.96
+   },
+   {
+    "key": "corr_knuckle_middle_01_l",
+    "bone": "middle_01_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.4
+   },
+   {
+    "key": "corr_knuckle_middle_01_r",
+    "bone": "middle_01_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.4
+   },
+   {
+    "key": "corr_knuckle_middle_02_l",
+    "bone": "middle_02_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.66
+   },
+   {
+    "key": "corr_knuckle_middle_02_r",
+    "bone": "middle_02_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.66
+   },
+   {
+    "key": "corr_knuckle_middle_03_l",
+    "bone": "middle_03_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 0.96
+   },
+   {
+    "key": "corr_knuckle_middle_03_r",
+    "bone": "middle_03_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 0.96
+   },
+   {
+    "key": "corr_knuckle_ring_01_l",
+    "bone": "ring_01_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.48
+   },
+   {
+    "key": "corr_knuckle_ring_01_r",
+    "bone": "ring_01_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.48
+   },
+   {
+    "key": "corr_knuckle_ring_02_l",
+    "bone": "ring_02_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.66
+   },
+   {
+    "key": "corr_knuckle_ring_02_r",
+    "bone": "ring_02_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.66
+   },
+   {
+    "key": "corr_knuckle_ring_03_l",
+    "bone": "ring_03_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 0.96
+   },
+   {
+    "key": "corr_knuckle_ring_03_r",
+    "bone": "ring_03_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 0.96
+   },
+   {
+    "key": "corr_knuckle_pinky_01_l",
+    "bone": "pinky_01_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.57
+   },
+   {
+    "key": "corr_knuckle_pinky_01_r",
+    "bone": "pinky_01_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.57
+   },
+   {
+    "key": "corr_knuckle_pinky_02_l",
+    "bone": "pinky_02_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.66
+   },
+   {
+    "key": "corr_knuckle_pinky_02_r",
+    "bone": "pinky_02_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 1.66
+   },
+   {
+    "key": "corr_knuckle_pinky_03_l",
+    "bone": "pinky_03_l",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 0.87
+   },
+   {
+    "key": "corr_knuckle_pinky_03_r",
+    "bone": "pinky_03_r",
+    "reading": "swing_angle",
+    "sign": 1.0,
+    "start": 0.5,
+    "full": 0.87
+   }
+  ],
+  "twist_bones": [
+   {
+    "bone": "lowerarm_twist_01_l",
+    "source": "hand_l",
+    "axis": "Y",
+    "share": 0.5
+   },
+   {
+    "bone": "lowerarm_twist_01_r",
+    "source": "hand_r",
+    "axis": "Y",
+    "share": 0.5
+   }
+  ],
+  "corrective_weight": "clamp((sign * reading - start) / (full - start), 0, 1)",
+  "twist_rotation": "share of the source bone's twist about its Y axis, about the twist bone's Y axis"
+ },
+ "poses": {
+  "t_pose": {
+   "rotations": {
+    "hand_l": [
+     -0.058539,
+     0.0013949,
+     -0.0221931,
+     0.9980375
+    ],
+    "hand_r": [
+     -0.058539,
+     -0.0013949,
+     0.0221931,
+     0.9980375
+    ],
+    "index_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     -0.334357,
+     0.0,
+     0.0248016,
+     0.9421201
+    ],
+    "lowerarm_r": [
+     -0.334357,
+     -0.0,
+     -0.0248016,
+     0.9421201
+    ],
+    "middle_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0033636,
+     -0.0,
+     0.4016905,
+     0.9157693
+    ],
+    "upperarm_r": [
+     0.0033636,
+     0.0,
+     -0.4016905,
+     0.9157693
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.3917,
+    "corr_shoulder_raise_r": 0.3917,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.0,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.0,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.0,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "a_pose": {
+   "rotations": {
+    "hand_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.0,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.0,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.0,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "arms_up": {
+   "rotations": {
+    "hand_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     -0.3298435,
+     -0.0,
+     0.0613877,
+     0.9420376
+    ],
+    "lowerarm_r": [
+     -0.3298435,
+     0.0,
+     -0.0613877,
+     0.9420376
+    ],
+    "middle_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0170976,
+     -0.0,
+     0.7839336,
+     0.6206092
+    ],
+    "upperarm_r": [
+     0.0170976,
+     0.0,
+     -0.7839336,
+     0.6206092
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 1.0,
+    "corr_shoulder_raise_r": 1.0,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.0,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.0,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.0,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "fist": {
+   "rotations": {
+    "hand_l": [
+     -0.1162975,
+     0.6139165,
+     0.4922021,
+     0.6060682
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     0.5912201,
+     -0.0,
+     0.1450832,
+     0.7933534
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.7123263,
+     0.0332797,
+     0.1872476,
+     0.6755901
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.4463894,
+     0.0174881,
+     0.1168011,
+     0.8870108
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     0.4240549,
+     -0.0,
+     -0.0636492,
+     0.903397
+    ],
+    "lowerarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_l": [
+     0.6361533,
+     -2e-07,
+     0.0921138,
+     0.7660444
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.7276746,
+     -0.0330294,
+     0.1139155,
+     0.6755902
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.4540484,
+     -0.0076486,
+     0.0836262,
+     0.8870108
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     0.7059443,
+     -1e-06,
+     -0.0405296,
+     0.7071068
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.7358374,
+     -0.04397,
+     -0.0137109,
+     0.6755901
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.4224173,
+     -0.0128148,
+     -0.002381,
+     0.9063078
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.6701648,
+     -1e-07,
+     0.0854464,
+     0.7372774
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.7308514,
+     -0.0282765,
+     0.0929219,
+     0.6755902
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.4564745,
+     -0.0002594,
+     0.0695899,
+     0.8870108
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0490058,
+     -0.0,
+     -0.2377777,
+     0.9700826
+    ],
+    "upperarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.99876,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.99641,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.99823,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.99585,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.99644,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.99954,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 1.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.99695,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.99985,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 1.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.99498,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 1.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "open_hand": {
+   "rotations": {
+    "hand_l": [
+     -0.1162975,
+     0.6139165,
+     0.4922021,
+     0.6060682
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     -0.0287175,
+     -1e-07,
+     0.0822888,
+     0.9961947
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     -0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     0.4240549,
+     -0.0,
+     -0.0636492,
+     0.903397
+    ],
+    "lowerarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_l": [
+     0.0,
+     0.0,
+     -0.0,
+     1.0
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.0,
+     -0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.0,
+     -0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     -0.0182885,
+     1e-07,
+     -0.1379663,
+     0.9902681
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.0,
+     0.0,
+     -0.0,
+     1.0
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.0078008,
+     -0.0,
+     -0.0693189,
+     0.9975641
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     -0.0,
+     -0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0490058,
+     -0.0,
+     -0.2377777,
+     0.9700826
+    ],
+    "upperarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.0,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.0,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.0,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "pinch": {
+   "rotations": {
+    "hand_l": [
+     -0.1162975,
+     0.6139165,
+     0.4922021,
+     0.6060682
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     0.332165,
+     -0.0,
+     0.081512,
+     0.9396926
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.3304455,
+     0.0154383,
+     0.0868634,
+     0.9396926
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.2092401,
+     0.0081973,
+     0.0547492,
+     0.976296
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     0.4240549,
+     -0.0,
+     -0.0636492,
+     0.903397
+    ],
+    "lowerarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_l": [
+     0.2142057,
+     -1e-07,
+     0.0310166,
+     0.976296
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.255448,
+     -0.0115949,
+     0.0399897,
+     0.9659258
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.1283495,
+     -0.0021621,
+     0.0236393,
+     0.9914449
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     0.3002115,
+     -4e-07,
+     -0.0172358,
+     0.9537169
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.3001186,
+     -0.0179336,
+     -0.0055921,
+     0.9537169
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.1304641,
+     -0.0039579,
+     -0.0007354,
+     0.9914449
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.2567407,
+     -0.0,
+     0.0327346,
+     0.9659258
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.298085,
+     -0.0115328,
+     0.0378991,
+     0.9537169
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.1290353,
+     -7.33e-05,
+     0.0196715,
+     0.9914449
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0490058,
+     -0.0,
+     -0.2377777,
+     0.9700826
+    ],
+    "upperarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.24461,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.17016,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.01988,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.02408,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.09517,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.10361,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.09461,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "point": {
+   "rotations": {
+    "hand_l": [
+     -0.1162975,
+     0.6139165,
+     0.4922021,
+     0.6060682
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     0.0,
+     -0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     -0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     0.4240549,
+     -0.0,
+     -0.0636492,
+     0.903397
+    ],
+    "lowerarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_l": [
+     0.6361533,
+     -2e-07,
+     0.0921138,
+     0.7660444
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.7276746,
+     -0.0330294,
+     0.1139155,
+     0.6755902
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.4540484,
+     -0.0076486,
+     0.0836262,
+     0.8870108
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     0.7059443,
+     -1e-06,
+     -0.0405296,
+     0.7071068
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.7358374,
+     -0.04397,
+     -0.0137109,
+     0.6755901
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.4224173,
+     -0.0128148,
+     -0.002381,
+     0.9063078
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.6701648,
+     -1e-07,
+     0.0854464,
+     0.7372774
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.7308514,
+     -0.0282765,
+     0.0929219,
+     0.6755902
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.4564745,
+     -0.0002594,
+     0.0695899,
+     0.8870108
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0490058,
+     -0.0,
+     -0.2377777,
+     0.9700826
+    ],
+    "upperarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.99585,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.99644,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.99954,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 1.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.99695,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.99985,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 1.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.99498,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 1.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "thumbs_up": {
+   "rotations": {
+    "hand_l": [
+     -0.0911037,
+     -0.1108913,
+     0.055399,
+     0.9880962
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     0.5912201,
+     5e-07,
+     0.1450832,
+     0.7933534
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.7123262,
+     0.0332803,
+     0.1872474,
+     0.6755902
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.4463894,
+     0.0174884,
+     0.1168009,
+     0.8870108
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     0.4240549,
+     -0.0,
+     -0.0636492,
+     0.903397
+    ],
+    "lowerarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_l": [
+     0.6361533,
+     9e-07,
+     0.0921136,
+     0.7660444
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.7276746,
+     -0.0330283,
+     0.1139152,
+     0.6755903
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.4540486,
+     -0.0076478,
+     0.083626,
+     0.8870108
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     0.7059442,
+     5e-07,
+     -0.0405301,
+     0.7071068
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.7358376,
+     -0.0439686,
+     -0.0137116,
+     0.67559
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.4224173,
+     -0.012814,
+     -0.0023813,
+     0.9063078
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.6701648,
+     -4e-07,
+     0.0854466,
+     0.7372774
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.7308515,
+     -0.0282767,
+     0.0929222,
+     0.6755901
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.4564745,
+     -0.0002595,
+     0.0695901,
+     0.8870108
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0490058,
+     -0.0,
+     -0.2377777,
+     0.9700826
+    ],
+    "upperarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.99876,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.99641,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.99823,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.99585,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.99644,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.99954,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 1.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.99695,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.99985,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 1.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.99499,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 1.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "crossed_arms": {
+   "rotations": {
+    "hand_l": [
+     0.3430158,
+     0.4064541,
+     -0.3370231,
+     0.7768853
+    ],
+    "hand_r": [
+     0.3106066,
+     -0.2624434,
+     0.163177,
+     0.8988995
+    ],
+    "index_01_l": [
+     0.0677464,
+     -1e-07,
+     0.0166248,
+     0.9975641
+    ],
+    "index_01_r": [
+     0.0677464,
+     1e-07,
+     -0.0166247,
+     0.9975641
+    ],
+    "index_02_l": [
+     0.100991,
+     0.0047182,
+     0.0265474,
+     0.9945219
+    ],
+    "index_02_r": [
+     0.100991,
+     -0.0047181,
+     -0.0265474,
+     0.994522
+    ],
+    "index_03_l": [
+     0.0674361,
+     0.0026419,
+     0.0176453,
+     0.9975641
+    ],
+    "index_03_r": [
+     0.0674361,
+     -0.0026418,
+     -0.0176452,
+     0.9975641
+    ],
+    "lowerarm_l": [
+     0.1705445,
+     -0.0,
+     -0.341722,
+     0.9241973
+    ],
+    "lowerarm_r": [
+     -0.0870299,
+     -1e-07,
+     0.4140766,
+     0.906072
+    ],
+    "middle_01_l": [
+     0.0862561,
+     -0.0,
+     0.0124898,
+     0.9961947
+    ],
+    "middle_01_r": [
+     0.0862562,
+     -1e-07,
+     -0.0124897,
+     0.9961948
+    ],
+    "middle_02_l": [
+     0.120282,
+     -0.0054596,
+     0.01883,
+     0.9925461
+    ],
+    "middle_02_r": [
+     0.1202821,
+     0.0054595,
+     -0.0188297,
+     0.9925461
+    ],
+    "middle_03_l": [
+     0.0685932,
+     -0.0011555,
+     0.0126335,
+     0.9975641
+    ],
+    "middle_03_r": [
+     0.0685932,
+     0.0011554,
+     -0.0126333,
+     0.997564
+    ],
+    "pinky_01_l": [
+     0.121669,
+     1e-07,
+     -0.0069852,
+     0.9925461
+    ],
+    "pinky_01_r": [
+     0.1216691,
+     -1e-07,
+     0.0069853,
+     0.9925461
+    ],
+    "pinky_02_l": [
+     0.1561289,
+     -0.0093292,
+     -0.0029092,
+     0.9876884
+    ],
+    "pinky_02_r": [
+     0.1561289,
+     0.0093293,
+     0.0029093,
+     0.9876884
+    ],
+    "pinky_03_l": [
+     0.0871142,
+     -0.0026426,
+     -0.000491,
+     0.9961947
+    ],
+    "pinky_03_r": [
+     0.0871143,
+     0.0026426,
+     0.0004911,
+     0.9961947
+    ],
+    "ring_01_l": [
+     0.1036891,
+     -0.0,
+     0.0132205,
+     0.9945219
+    ],
+    "ring_01_r": [
+     0.1036891,
+     -1e-07,
+     -0.0132204,
+     0.9945219
+    ],
+    "ring_02_l": [
+     0.1379601,
+     -0.0053376,
+     0.0175406,
+     0.9902681
+    ],
+    "ring_02_r": [
+     0.1379602,
+     0.0053375,
+     -0.0175405,
+     0.9902681
+    ],
+    "ring_03_l": [
+     0.0861602,
+     -4.89e-05,
+     0.0131353,
+     0.9961947
+    ],
+    "ring_03_r": [
+     0.0861602,
+     4.89e-05,
+     -0.0131352,
+     0.9961947
+    ],
+    "upperarm_l": [
+     0.3316362,
+     -0.0,
+     -0.4020132,
+     0.8534652
+    ],
+    "upperarm_r": [
+     0.3010321,
+     0.0,
+     0.3332445,
+     0.8934919
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.52897,
+    "corr_shoulder_forward_r": 0.45728,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.0,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.0,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.0,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "hands_at_chest": {
+   "rotations": {
+    "hand_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     0.0677464,
+     -0.0,
+     0.0166247,
+     0.9975641
+    ],
+    "index_01_r": [
+     0.0677464,
+     0.0,
+     -0.0166247,
+     0.9975641
+    ],
+    "index_02_l": [
+     0.100991,
+     0.0047182,
+     0.0265473,
+     0.9945219
+    ],
+    "index_02_r": [
+     0.100991,
+     -0.0047182,
+     -0.0265473,
+     0.9945219
+    ],
+    "index_03_l": [
+     0.0674361,
+     0.0026419,
+     0.0176452,
+     0.9975641
+    ],
+    "index_03_r": [
+     0.0674361,
+     -0.0026419,
+     -0.0176452,
+     0.9975641
+    ],
+    "lowerarm_l": [
+     0.7051255,
+     -1e-07,
+     -0.0559206,
+     0.7068741
+    ],
+    "lowerarm_r": [
+     0.7051255,
+     1e-07,
+     0.0559206,
+     0.7068741
+    ],
+    "middle_01_l": [
+     0.0862562,
+     0.0,
+     0.0124897,
+     0.9961947
+    ],
+    "middle_01_r": [
+     0.0862562,
+     -0.0,
+     -0.0124897,
+     0.9961947
+    ],
+    "middle_02_l": [
+     0.1202821,
+     -0.0054596,
+     0.0188298,
+     0.9925461
+    ],
+    "middle_02_r": [
+     0.1202821,
+     0.0054596,
+     -0.0188298,
+     0.9925461
+    ],
+    "middle_03_l": [
+     0.0685932,
+     -0.0011554,
+     0.0126334,
+     0.9975641
+    ],
+    "middle_03_r": [
+     0.0685932,
+     0.0011554,
+     -0.0126334,
+     0.9975641
+    ],
+    "pinky_01_l": [
+     0.121669,
+     -1e-07,
+     -0.0069853,
+     0.9925461
+    ],
+    "pinky_01_r": [
+     0.121669,
+     1e-07,
+     0.0069853,
+     0.9925461
+    ],
+    "pinky_02_l": [
+     0.1561289,
+     -0.0093294,
+     -0.0029092,
+     0.9876884
+    ],
+    "pinky_02_r": [
+     0.1561289,
+     0.0093294,
+     0.0029092,
+     0.9876884
+    ],
+    "pinky_03_l": [
+     0.0871143,
+     -0.0026427,
+     -0.0004911,
+     0.9961948
+    ],
+    "pinky_03_r": [
+     0.0871143,
+     0.0026427,
+     0.0004911,
+     0.9961948
+    ],
+    "ring_01_l": [
+     0.1036891,
+     -0.0,
+     0.0132204,
+     0.9945219
+    ],
+    "ring_01_r": [
+     0.1036891,
+     0.0,
+     -0.0132204,
+     0.9945219
+    ],
+    "ring_02_l": [
+     0.1379602,
+     -0.0053376,
+     0.0175405,
+     0.9902681
+    ],
+    "ring_02_r": [
+     0.1379602,
+     0.0053376,
+     -0.0175405,
+     0.9902681
+    ],
+    "ring_03_l": [
+     0.0861602,
+     -4.9e-05,
+     0.0131352,
+     0.9961947
+    ],
+    "ring_03_r": [
+     0.0861602,
+     4.9e-05,
+     -0.0131352,
+     0.9961947
+    ],
+    "upperarm_l": [
+     0.2490847,
+     0.0,
+     -0.1959659,
+     0.9484484
+    ],
+    "upperarm_r": [
+     0.2490847,
+     -0.0,
+     0.1959659,
+     0.9484484
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.99284,
+    "corr_elbow_bend_r": 0.99284,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.33719,
+    "corr_shoulder_forward_r": 0.33719,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.0,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.0,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.0,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "hand_at_face": {
+   "rotations": {
+    "hand_l": [
+     -0.4133844,
+     -0.1163193,
+     -0.0560475,
+     0.9013555
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     0.0677464,
+     -0.0,
+     0.0166247,
+     0.9975641
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.100991,
+     0.0047183,
+     0.0265473,
+     0.9945219
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.0674361,
+     0.0026419,
+     0.0176452,
+     0.9975641
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     0.8213404,
+     -0.0,
+     -0.0199675,
+     0.5700889
+    ],
+    "lowerarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_l": [
+     0.0862562,
+     -0.0,
+     0.0124898,
+     0.9961947
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.1202821,
+     -0.0054596,
+     0.0188299,
+     0.9925462
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.0685931,
+     -0.0011554,
+     0.0126334,
+     0.9975641
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     0.1216691,
+     0.0,
+     -0.0069853,
+     0.9925461
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.1561289,
+     -0.0093293,
+     -0.0029092,
+     0.9876884
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.0871143,
+     -0.0026427,
+     -0.0004911,
+     0.9961947
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.1036891,
+     -0.0,
+     0.0132205,
+     0.9945219
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.1379602,
+     -0.0053377,
+     0.0175406,
+     0.9902681
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.0861603,
+     -4.9e-05,
+     0.0131352,
+     0.9961947
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.5322529,
+     0.0,
+     -0.1380638,
+     0.8352516
+    ],
+    "upperarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 1.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.0,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 1.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.0,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.0,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.0,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  },
+  "wave": {
+   "rotations": {
+    "hand_l": [
+     -0.1110029,
+     -0.3708417,
+     0.0673959,
+     0.919572
+    ],
+    "hand_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_01_l": [
+     -0.0287174,
+     -0.0,
+     0.0822887,
+     0.9961947
+    ],
+    "index_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "index_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "lowerarm_l": [
+     0.0339557,
+     -0.0,
+     0.5764163,
+     0.8164504
+    ],
+    "lowerarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_l": [
+     0.0,
+     -0.0,
+     0.0,
+     1.0
+    ],
+    "middle_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "middle_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_01_l": [
+     -0.0182883,
+     -1e-07,
+     -0.1379663,
+     0.9902681
+    ],
+    "pinky_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_02_l": [
+     0.0,
+     0.0,
+     -0.0,
+     1.0
+    ],
+    "pinky_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "pinky_03_l": [
+     0.0,
+     0.0,
+     -0.0,
+     1.0
+    ],
+    "pinky_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_01_l": [
+     0.0078009,
+     -0.0,
+     -0.0693189,
+     0.9975641
+    ],
+    "ring_01_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_l": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_02_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ring_03_l": [
+     0.0,
+     0.0,
+     -0.0,
+     1.0
+    ],
+    "ring_03_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "upperarm_l": [
+     0.0657461,
+     -0.0,
+     0.2684202,
+     0.9610557
+    ],
+    "upperarm_r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "weights": {
+    "corr_elbow_bend_l": 0.0,
+    "corr_elbow_bend_r": 0.0,
+    "corr_shoulder_raise_l": 0.21469,
+    "corr_shoulder_raise_r": 0.0,
+    "corr_shoulder_forward_l": 0.0,
+    "corr_shoulder_forward_r": 0.0,
+    "corr_knuckle_index_01_l": 0.0,
+    "corr_knuckle_index_01_r": 0.0,
+    "corr_knuckle_index_02_l": 0.0,
+    "corr_knuckle_index_02_r": 0.0,
+    "corr_knuckle_index_03_l": 0.0,
+    "corr_knuckle_index_03_r": 0.0,
+    "corr_knuckle_middle_01_l": 0.0,
+    "corr_knuckle_middle_01_r": 0.0,
+    "corr_knuckle_middle_02_l": 0.0,
+    "corr_knuckle_middle_02_r": 0.0,
+    "corr_knuckle_middle_03_l": 0.0,
+    "corr_knuckle_middle_03_r": 0.0,
+    "corr_knuckle_ring_01_l": 0.0,
+    "corr_knuckle_ring_01_r": 0.0,
+    "corr_knuckle_ring_02_l": 0.0,
+    "corr_knuckle_ring_02_r": 0.0,
+    "corr_knuckle_ring_03_l": 0.0,
+    "corr_knuckle_ring_03_r": 0.0,
+    "corr_knuckle_pinky_01_l": 0.0,
+    "corr_knuckle_pinky_01_r": 0.0,
+    "corr_knuckle_pinky_02_l": 0.0,
+    "corr_knuckle_pinky_02_r": 0.0,
+    "corr_knuckle_pinky_03_l": 0.0,
+    "corr_knuckle_pinky_03_r": 0.0
+   }
+  }
+ }
+}

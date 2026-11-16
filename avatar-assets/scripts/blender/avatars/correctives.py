@@ -46,7 +46,7 @@ def player_rules():
             keys.append({
                 "key": key_name(name, side), "bone": f"{entry['bone']}_{side}",
                 # swing of the bone's rotation from rest (swing then twist about Y), in radians:
-                # its X or Z part, or its whole angle for a finger curl
+                # 2 * asin of the swing quaternion's X or Z part, or the whole angle for a curl
                 "reading": {"X": "swing_x", "Z": "swing_z", "curl": "swing_angle"}[entry["axis"]],
                 "sign": _sign(entry, side), "start": entry["start"], "full": entry["angle"],
             })

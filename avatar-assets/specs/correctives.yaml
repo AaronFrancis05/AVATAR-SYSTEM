@@ -10,7 +10,9 @@
 # Runtime rule (Blender drivers here; the web player must do the same, since three.js does not
 # run drivers). Take the bone's local rotation (pose relative to rest, as a quaternion), split it
 # into swing then twist about the bone's Y axis, and read the swing as an angle about X and Z
-# (radians, the vector part of the swing's log map, i.e. Blender's SWING_TWIST_Y ROT_X / ROT_Z).
+# (radians: 2 * asin of the swing quaternion's X and Z parts, which is what Blender's SWING_TWIST_Y
+# ROT_X / ROT_Z give; not the swing's rotation vector, which reads up to 0.02 of a weight higher
+# when the bone swings on both axes; web/player/test/rig.test.ts holds the player to Blender's values).
 # On the right side the Z reading is negated (mirror). Then
 #     weight = clamp((reading - start) / (angle - start), 0, 1)
 # so the key is off below `start` and fully on at the sculpt angle.

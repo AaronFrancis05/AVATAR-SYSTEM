@@ -1,0 +1,120 @@
+import { Canvas, useFrame } from "@react-three/fiber";
+import { useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Quaternion, Vector3 } from "three";
+import { AvatarPlayer, type AvatarHandle } from "../src/AvatarPlayer";
+
+// Rig test page: turn the forearm, bend the elbow, curl the fingers and cycle the visemes, with
+// the rig rules on or off, to see the twist bones and correctives at work on each LOD.
+const VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "aa", "E", "ih", "oh", "ou"];
+const FINGERS = ["index", "middle", "ring", "pinky"];
+// A fist, knuckle to tip, in degrees (rig_poses.py); curling every joint further puts the tips through the palm.
+const FIST = [80, 95, 55];
+const X = new Vector3(1, 0, 0);
+const Y = new Vector3(0, 1, 0);
+const VIEWS = { body: [0, 1.1, 2.6, 1.05], arm: [0.45, 1.15, 0.9, 1.1], face: [0, 1.56, 0.55, 1.56] } as const;
+
+interface Controls {
+  roll: number;
+  elbow: number;
+  curl: number;
+  visemes: boolean;
+  rules: boolean;
+}
+
+function Fps({ report }: { report: (fps: number) => void }) {
+  const frames = useRef({ count: 0, since: 0 });
+  useFrame(({ clock }) => {
+    const f = frames.current;
+    f.count += 1;
+    if (clock.elapsedTime - f.since >= 1) {
+      report(Math.round(f.count / (clock.elapsedTime - f.since)));
+      f.count = 0;
+      f.since = clock.elapsedTime;
+    }
+  });
+  return null;
+}
+
+function Camera({ view }: { view: keyof typeof VIEWS }) {
+  useFrame(({ camera }) => {
+    const [x, y, z, lookY] = VIEWS[view];
+    camera.position.set(x, y, z);
+    camera.lookAt(x, lookY, 0);
+  });
+  return null;
+}
+
+function App() {
+  const [lod, setLod] = useState(1);
+  const [view, setView] = useState<keyof typeof VIEWS>("arm");
+  const [fps, setFps] = useState(0);
+  const [info, setInfo] = useState("loading");
+  const [controls, setControls] = useState<Controls>({ roll: 0, elbow: 0, curl: 0, visemes: false, rules: true });
+  const live = useRef(controls);
+  live.current = controls;
+  const rest = useRef(new Map<string, Quaternion>());
+
+  const onReady = (avatar: AvatarHandle) => {
+    rest.current.clear();
+    avatar.root.traverse((node) => rest.current.set(node.name, node.quaternion.clone()));
+    setInfo(avatar.rig.missing.length ? `rig.json mismatch: ${avatar.rig.missing.join(", ")}` : "loaded, rig rules match the file");
+  };
+
+  const onFrame = (avatar: AvatarHandle, seconds: number) => {
+    const c = live.current;
+    const turn = (name: string, axis: Vector3, degrees: number) => {
+      const bone = avatar.bone(name);
+      const base = rest.current.get(name);
+      if (bone && base) bone.quaternion.copy(base).multiply(new Quaternion().setFromAxisAngle(axis, (degrees * Math.PI) / 180));
+    };
+    for (const side of ["l", "r"]) {
+      turn(`hand_${side}`, Y, side === "l" ? c.roll : -c.roll);
+      turn(`lowerarm_${side}`, X, c.elbow);
+      for (const finger of FINGERS) FIST.forEach((angle, i) => turn(`${finger}_0${i + 1}_${side}`, X, (angle * c.curl) / 100));
+      if (!c.rules) turn(`lowerarm_twist_01_${side}`, Y, 0);
+    }
+    const now = c.visemes ? Math.floor(seconds * 4) % VISEMES.length : -1;
+    VISEMES.forEach((name, i) => avatar.rig.setKey(name, i === now ? 1 : 0));
+    if (!c.rules) avatar.rig.clearCorrectives();
+  };
+
+  const slider = (label: string, key: "roll" | "elbow" | "curl", min: number, max: number, unit = "°") => (
+    <label style={{ display: "block" }}>
+      {label}: {controls[key]}{unit}
+      <input type="range" min={min} max={max} value={controls[key]} style={{ width: "100%" }}
+        onChange={(e) => setControls({ ...controls, [key]: Number(e.target.value) })} />
+    </label>
+  );
+
+  return (
+    <div style={{ display: "flex", height: "100vh", fontFamily: "system-ui, sans-serif", fontSize: 14 }}>
+      <div style={{ width: 260, padding: 16, overflow: "auto" }}>
+        <h1 style={{ fontSize: 16, margin: "0 0 12px" }}>AV-01 rig test</h1>
+        <p>LOD {[0, 1, 2].map((n) => <button key={n} disabled={n === lod} onClick={() => { setInfo("loading"); setLod(n); }}>{n}</button>)}</p>
+        <p>View {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((v) => <button key={v} disabled={v === view} onClick={() => setView(v)}>{v}</button>)}</p>
+        {slider("Forearm roll (on the hand)", "roll", -120, 120)}
+        {slider("Elbow bend", "elbow", 0, 130)}
+        {slider("Finger curl, share of a fist", "curl", 0, 100, "%")}
+        <label style={{ display: "block" }}>
+          <input type="checkbox" checked={controls.rules} onChange={(e) => setControls({ ...controls, rules: e.target.checked })} /> Rig rules on (twist bones and correctives)
+        </label>
+        <label style={{ display: "block" }}>
+          <input type="checkbox" checked={controls.visemes} onChange={(e) => setControls({ ...controls, visemes: e.target.checked })} /> Cycle the 15 visemes
+        </label>
+        <p>{fps} fps</p>
+        <p>{info}</p>
+      </div>
+      <Canvas style={{ flex: 1, background: "#d9dde3" }} camera={{ fov: 35, near: 0.05, far: 20 }}>
+        <ambientLight intensity={1.1} />
+        <directionalLight position={[1.5, 2.5, 3]} intensity={2.2} />
+        <directionalLight position={[-2, 1.5, -1]} intensity={0.8} />
+        <Camera view={view} />
+        <Fps report={setFps} />
+        <AvatarPlayer avatarUrl={`/AV-01_Amara_LOD${lod}.glb`} rigUrl="/AV-01.rig.json" rules={controls.rules} onReady={onReady} onFrame={onFrame} />
+      </Canvas>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<App />);
