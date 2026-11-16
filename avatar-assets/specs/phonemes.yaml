@@ -1,0 +1,46 @@
+# Sounds to the 15 runtime visemes (prompt M5). Read by scripts/blender/lib/lipsync.py.
+# Grouping follows the 15-viseme standard the names come from (Oculus / Meta visemes): one mouth
+# shape per group of sounds that look alike.
+#
+# `arpabet` is for English phoneme timings (Windows' voice reports SAPI phone IDs, which
+# lipsync.SAPI_US turns into these names). Diphthongs take their first, more open, shape.
+# `h` has no shape of its own: it takes the next sound's shape.
+#
+# `letters` is for text spread (docs/build-plan.md: Luganda and Swahili visemes come from the
+# text, spread across the audio length, because Sunbird gives no timing; both languages spell
+# close to how they sound). Longest match first, so `ng'` and `ny` win over `n`. `c` is Luganda's
+# ch sound. Luganda writes one sound as `r` or `l`; each letter keeps its usual shape here.
+# Prenasalised `mb`, `nd`, `nj` take the stop's shape, the nasal being too short to see.
+arpabet:
+  sil: [_]
+  PP: [p, b, m]
+  FF: [f, v]
+  TH: [th, dh]
+  DD: [t, d]
+  kk: [k, g, ng]
+  CH: [ch, jh, sh, zh]
+  SS: [s, z]
+  nn: [n, l]
+  RR: [r, er]
+  aa: [aa, ae, ah, ax, aw, ay]
+  E: [eh, ey]
+  ih: [ih, iy, y]
+  oh: [ao, ow, oy]
+  ou: [uw, uh, w]
+  next: [h]
+letters:
+  PP: [p, b, m, mb]
+  FF: [f, v]
+  TH: [th, dh]
+  DD: [t, d, nd]
+  kk: [k, g, ng, gh, ky, gy]
+  CH: [ch, sh, j, c, nj]
+  SS: [s, z]
+  nn: [n, l, ny, "ng'", "ŋ"]
+  RR: [r]
+  aa: [a]
+  E: [e]
+  ih: [i, y]
+  oh: [o]
+  ou: [u, w]
+  next: [h]
