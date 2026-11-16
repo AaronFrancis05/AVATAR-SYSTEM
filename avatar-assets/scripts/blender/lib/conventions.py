@@ -18,6 +18,11 @@ FPS = 30
 AVATAR_HEIGHT_RANGE = (1.55, 1.90)
 LOD_TRI_BUDGET = {0: 60000, 1: 25000, 2: 10000}
 TEX_SIZE = {0: 2048, 1: 1024, 2: 512}
+# Share of each region's LOD0 triangles an avatar LOD keeps (prompt A9). `face` is the skin the
+# face shapes move, `hands` the skin on the hand and finger bones, `rest` everything else on
+# every mesh. Face and hands alone are 12,766 triangles on AV-01, over LOD2's whole budget.
+LOD_KEEP = {1: {"face": 1.0, "hands": 1.0, "rest": 0.36}, 2: {"face": 0.5, "hands": 0.35, "rest": 0.12}}
+HAND_BONE_WORDS = ("hand", "thumb", "index", "middle", "ring", "pinky")
 LOD_FILE_MB = {1: 12, 2: 4}
 MAX_MATERIALS = 6
 RIG_BONES = 55  # MPFB game_engine rig (53, no face bones) plus 2 forearm twist bones; the plan said 70
