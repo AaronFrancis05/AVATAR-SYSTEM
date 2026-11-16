@@ -14,12 +14,16 @@ const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const VIEWS = { body: [0, 1.1, 2.6, 1.05], arm: [0.45, 1.15, 0.9, 1.1], face: [0, 1.56, 0.55, 1.56] } as const;
 
+const IDLES = ["MO-IDLE-01", "MO-IDLE-02", "MO-IDLE-03", "MO-IDLE-04"];
+
 interface Controls {
   roll: number;
   elbow: number;
   curl: number;
   visemes: boolean;
   rules: boolean;
+  idle: string;
+  blink: boolean;
 }
 
 function Fps({ report }: { report: (fps: number) => void }) {
@@ -50,7 +54,9 @@ function App() {
   const [view, setView] = useState<keyof typeof VIEWS>("arm");
   const [fps, setFps] = useState(0);
   const [info, setInfo] = useState("loading");
-  const [controls, setControls] = useState<Controls>({ roll: 0, elbow: 0, curl: 0, visemes: false, rules: true });
+  const [controls, setControls] = useState<Controls>({
+    roll: 0, elbow: 0, curl: 0, visemes: false, rules: true, idle: IDLES[0], blink: true,
+  });
   const live = useRef(controls);
   live.current = controls;
   const rest = useRef(new Map<string, Quaternion>());
@@ -63,9 +69,10 @@ function App() {
 
   const onFrame = (avatar: AvatarHandle, seconds: number) => {
     const c = live.current;
+    // On top of the idle clip when one plays (the mixer sets the pose each frame); from rest otherwise.
     const turn = (name: string, axis: Vector3, degrees: number) => {
       const bone = avatar.bone(name);
-      const base = rest.current.get(name);
+      const base = c.idle ? bone?.quaternion.clone() : rest.current.get(name);
       if (bone && base) bone.quaternion.copy(base).multiply(new Quaternion().setFromAxisAngle(axis, (degrees * Math.PI) / 180));
     };
     for (const side of ["l", "r"]) {
@@ -93,6 +100,13 @@ function App() {
         <h1 style={{ fontSize: 16, margin: "0 0 12px" }}>AV-01 rig test</h1>
         <p>LOD {[0, 1, 2].map((n) => <button key={n} disabled={n === lod} onClick={() => { setInfo("loading"); setLod(n); }}>{n}</button>)}</p>
         <p>View {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((v) => <button key={v} disabled={v === view} onClick={() => setView(v)}>{v}</button>)}</p>
+        <label style={{ display: "block", marginBottom: 8 }}>
+          Idle loop{" "}
+          <select value={controls.idle} onChange={(e) => setControls({ ...controls, idle: e.target.value })}>
+            <option value="">none (rest pose)</option>
+            {IDLES.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
         {/* A forearm rolls about 90 degrees each way. With the upper arm at the side, the hands
             reach the collar from about 120 degrees of elbow bend (measured in Blender, 2026-11-16);
             the rig has no collision, so the page stops before that. */}
@@ -105,6 +119,9 @@ function App() {
         <label style={{ display: "block" }}>
           <input type="checkbox" checked={controls.visemes} onChange={(e) => setControls({ ...controls, visemes: e.target.checked })} /> Cycle the 15 visemes
         </label>
+        <label style={{ display: "block" }}>
+          <input type="checkbox" checked={controls.blink} onChange={(e) => setControls({ ...controls, blink: e.target.checked })} /> Blink
+        </label>
         <p>{fps} fps</p>
         <p>{info}</p>
       </div>
@@ -116,7 +133,8 @@ function App() {
         <directionalLight position={[0, 2.2, -2.5]} intensity={1.2} />
         <Camera view={view} />
         <Fps report={setFps} />
-        <AvatarPlayer avatarUrl={`/AV-01_Amara_LOD${lod}.glb`} rigUrl="/AV-01.rig.json" rules={controls.rules} onReady={onReady} onFrame={onFrame} />
+        <AvatarPlayer avatarUrl={`/AV-01_Amara_LOD${lod}.glb`} rigUrl="/AV-01.rig.json" motionUrl="/idle.motion.glb"
+          clip={controls.idle || undefined} rules={controls.rules} blink={controls.blink} onReady={onReady} onFrame={onFrame} />
       </Canvas>
     </div>
   );

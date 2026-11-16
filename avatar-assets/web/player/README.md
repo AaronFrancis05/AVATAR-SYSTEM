@@ -1,14 +1,21 @@
 # player
 
-three.js / React Three Fiber player for the avatars (prompt B4). First part: it shows one avatar
-LOD and runs its rig rules; the motion set, lip-sync events and scene are not in yet.
+three.js / React Three Fiber player for the avatars (prompt B4). So far: one avatar LOD, its rig
+rules, a looping clip from a motion set, and live blinks; lip-sync events, layers and the scene
+are not in yet.
 
 - `src/rig.ts`: the rig maths with no three.js in it: swing and twist of a bone's rotation, the
   weight of a pose-corrective key, the rotation of a twist bone.
 - `src/RigDriver.ts`: applies `<ID>.rig.json` to a loaded avatar every frame.
-- `src/AvatarPlayer.tsx`: `<AvatarPlayer avatarUrl rigUrl onReady onFrame />`.
-- `demo/main.tsx`: a rig test page (forearm roll, elbow bend, finger curl, viseme cycle, LOD and
-  view pickers, fps, rules on or off).
+- `src/blink.ts`: the live blink layer (2 to 6 s apart, never even; 2 frames to close, 3 to open).
+- `src/AvatarPlayer.tsx`: `<AvatarPlayer avatarUrl rigUrl motionUrl clip blink onReady onFrame />`.
+  Each frame the clip poses the bones, `onFrame` adds to them, the rig rules run, then the blink.
+- `demo/main.tsx`: a rig test page (idle loop picker, forearm roll, elbow bend, finger curl,
+  viseme cycle, blink, LOD and view pickers, fps, rules on or off).
+
+A motion set is a bones-only `.glb` from `scripts/blender/export/export_motion.py`, for example
+`idle.motion.glb` with MO-IDLE-01 to 04. Its bone names match every LOD of the avatar. Blinks are
+not in the clips: the player blinks live, so it blinks over gestures too.
 
 The avatar is the `.glb` from `scripts/blender/export/export_web.py` plus the `rig.json` written
 beside it. three.js runs no Blender drivers and a `.glb` holds no constraints, so the player works

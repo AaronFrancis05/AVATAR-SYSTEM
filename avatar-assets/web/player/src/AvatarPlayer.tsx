@@ -1,8 +1,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
-import type { Bone, Object3D } from "three";
+import { AnimationMixer, LoopRepeat, type AnimationAction, type AnimationClip, type Bone, type Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { Blinker } from "./blink";
 import { RigDriver } from "./RigDriver";
 import type { RigRules } from "./rig";
 
@@ -10,6 +11,8 @@ export interface AvatarHandle {
   root: Object3D;
   rig: RigDriver;
   bone(name: string): Bone | undefined;
+  /** Clip names from the motion file, empty without one. */
+  clips: string[];
 }
 
 export interface AvatarPlayerProps {
@@ -17,48 +20,99 @@ export interface AvatarPlayerProps {
   avatarUrl: string;
   /** The <ID>.rig.json written beside it. */
   rigUrl: string;
+  /** A motion set from export_motion.py, such as idle.motion.glb. Bone names must match the avatar. */
+  motionUrl?: string;
+  /** The clip to loop (MO-IDLE-01 to 04); none leaves the avatar in its rest pose. */
+  clip?: string;
+  /** Seconds to blend from one clip to the next. */
+  fade?: number;
   /** Run the rig rules (twist bones, correctives). On by default; off only to compare. */
   rules?: boolean;
+  /** Blink live (blink.ts). On by default. */
+  blink?: boolean;
   /** Called once loaded; the avatar is in its rest pose. */
   onReady?: (avatar: AvatarHandle) => void;
-  /** Called every frame before the rig rules run: pose bones and set face keys here. */
+  /** Called every frame after the clip and before the rig rules: pose bones and set face keys here. */
   onFrame?: (avatar: AvatarHandle, seconds: number) => void;
 }
 
-/** Shows one avatar and runs its rig rules each frame (prompt B4, first part: no motion set yet). */
-export function AvatarPlayer({ avatarUrl, rigUrl, rules = true, onReady, onFrame }: AvatarPlayerProps) {
-  const [avatar, setAvatar] = useState<AvatarHandle | null>(null);
+interface Loaded {
+  handle: AvatarHandle;
+  mixer: AnimationMixer;
+  actions: Map<string, AnimationAction>;
+  /** Every bone's rest transform, put back when a clip stops (the mixer leaves the last pose). */
+  rest: Map<Bone, Pick<Bone, "position" | "quaternion" | "scale">>;
+}
+
+/**
+ * Shows one avatar (prompt B4). Each frame: the clip poses the bones, onFrame adds to them, the
+ * rig rules set the twist bones and corrective keys from the pose, then the blink layer.
+ */
+export function AvatarPlayer({
+  avatarUrl, rigUrl, motionUrl, clip, fade = 0.4, rules = true, blink = true, onReady, onFrame,
+}: AvatarPlayerProps) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const callbacks = useRef({ onReady, onFrame });
   callbacks.current = { onReady, onFrame };
+  const playing = useRef<AnimationAction | null>(null);
+  const blinker = useRef(new Blinker());
 
   useEffect(() => {
     let live = true;
-    setAvatar(null);
+    setLoaded(null);
+    playing.current = null;
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    Promise.all([loader.loadAsync(avatarUrl), fetch(rigUrl).then((r) => r.json() as Promise<RigRules>)]).then(
-      ([gltf, rules]) => {
+    const motion: Promise<AnimationClip[]> = motionUrl ? loader.loadAsync(motionUrl).then((g) => g.animations) : Promise.resolve([]);
+    Promise.all([loader.loadAsync(avatarUrl), fetch(rigUrl).then((r) => r.json() as Promise<RigRules>), motion]).then(
+      ([gltf, rules, clips]) => {
         if (!live) return;
         const bones = new Map<string, Bone>();
         gltf.scene.traverse((node) => {
           if ((node as Bone).isBone) bones.set(node.name, node as Bone);
           node.frustumCulled = false; // a skinned mesh's bounds are its rest pose
         });
-        const handle: AvatarHandle = { root: gltf.scene, rig: new RigDriver(gltf.scene, rules), bone: (n) => bones.get(n) };
+        const handle: AvatarHandle = {
+          root: gltf.scene, rig: new RigDriver(gltf.scene, rules), bone: (n) => bones.get(n), clips: clips.map((c) => c.name),
+        };
         if (handle.rig.missing.length) console.warn("rig.json names things this file lacks:", handle.rig.missing);
-        setAvatar(handle);
+        const mixer = new AnimationMixer(gltf.scene);
+        const actions = new Map(clips.map((c) => [c.name, mixer.clipAction(c).setLoop(LoopRepeat, Infinity)]));
+        const rest = new Map([...bones.values()].map((b) => [b, { position: b.position.clone(), quaternion: b.quaternion.clone(), scale: b.scale.clone() }]));
+        setLoaded({ handle, mixer, actions, rest });
         callbacks.current.onReady?.(handle);
       },
     );
     return () => {
       live = false;
     };
-  }, [avatarUrl, rigUrl]);
+  }, [avatarUrl, rigUrl, motionUrl]);
 
-  useFrame(({ clock }) => {
-    if (!avatar) return;
-    callbacks.current.onFrame?.(avatar, clock.elapsedTime);
-    if (rules) avatar.rig.update();
+  useEffect(() => {
+    if (!loaded) return;
+    const next = clip ? loaded.actions.get(clip) ?? null : null;
+    if (clip && !next) console.warn(`no clip ${clip} in ${motionUrl}`);
+    const before = playing.current;
+    if (next === before) return;
+    if (next) {
+      next.reset().play();
+      if (before) next.crossFadeFrom(before, fade, false);
+    } else if (before) {
+      loaded.mixer.stopAllAction();
+      for (const [bone, rest] of loaded.rest) bone.position.copy(rest.position), bone.quaternion.copy(rest.quaternion), bone.scale.copy(rest.scale);
+    }
+    playing.current = next;
+  }, [loaded, clip, fade, motionUrl]);
+
+  useFrame(({ clock }, delta) => {
+    if (!loaded) return;
+    const { handle, mixer } = loaded;
+    mixer.update(delta);
+    callbacks.current.onFrame?.(handle, clock.elapsedTime);
+    if (rules) handle.rig.update();
+    const lid = blink ? blinker.current.weight(clock.elapsedTime) : 0;
+    handle.rig.setKey("eyeBlinkLeft", lid);
+    handle.rig.setKey("eyeBlinkRight", lid);
   });
 
-  return avatar ? <primitive object={avatar.root} /> : null;
+  return loaded ? <primitive object={loaded.handle.root} /> : null;
 }
