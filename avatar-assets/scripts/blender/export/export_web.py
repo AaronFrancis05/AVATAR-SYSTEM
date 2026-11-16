@@ -392,9 +392,14 @@ def check_matches(entry, coll):
 
 
 def export_vrm(path):
+    """Write a VRM with its shape keys as sparse accessors (glTF core): each key stores only the
+    vertices it moves. Dense, the 95 keys and their normals were 29 of LOD0's 57.8 MB. The add-on
+    keeps this behind its advanced preferences because UniVRM 0.115 misread one index type; the
+    add-on fixed that in 2.20.23 (December 2023, add-on issue 381) and this project runs 4.10.4."""
     if not hasattr(bpy.ops, "export_scene") or not hasattr(bpy.ops.export_scene, "vrm"):
         sys.exit("The spec asks for VRM but the VRM add-on is not enabled in this Blender.")
-    bpy.ops.export_scene.vrm(filepath=str(path))
+    # The exporter reads these from the operator's own properties, not the add-on preferences.
+    bpy.ops.export_scene.vrm(filepath=str(path), enable_advanced_preferences=True, export_try_sparse_sk=True)
 
 
 def main():
