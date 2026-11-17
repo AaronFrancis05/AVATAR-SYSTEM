@@ -5,6 +5,11 @@
 
 Reply time runs from the end of the recorded speech to the first agent audio heard here, so it
 includes end-of-turn waiting. The worker must be running. Needs 16-bit mono WAV files.
+
+Viseme timing: each chunk on the `visemes` topic is due when the reply's audio, heard here, reaches
+its `start`. Lead is due time minus arrival: negative means the mouth shapes came late and the
+player moved the jaw from the audio level meanwhile. Audio heard here has passed WebRTC's jitter
+buffer but not a browser's output, so a browser plays it a little later still.
 """
 import argparse
 import asyncio
@@ -34,6 +39,7 @@ class Listener:
         self.first_heard = None
         self.latency = []
         self.said = []
+        self.visemes = []
 
     def arm(self):
         self.first_heard = None
@@ -42,6 +48,7 @@ class Listener:
         self.arm()
         self.latency = []
         self.said = []
+        self.visemes = []
 
     async def listen(self, track):
         async for event in rtc.AudioStream(track, sample_rate=RATE, num_channels=1):
@@ -61,6 +68,21 @@ class Listener:
         while time.perf_counter() - self.last_heard < QUIET_S:
             await asyncio.sleep(0.02)
         return True
+
+
+def viseme_report(heard):
+    """Lead of each viseme chunk against the audio heard here, for the turn's first reply."""
+    if not heard.visemes or heard.first_heard is None:
+        return None
+    utt = heard.visemes[0][1]["utt"]
+    mine = [(at, m) for at, m in heard.visemes if m["utt"] == utt]
+    leads = [round((heard.first_heard + m["start"] - at) * 1000) for at, m in mine if m["w"]]
+    frames = sum(len(m["w"]) for _, m in mine)
+    seqs = sorted(m["seq"] for _, m in mine)
+    return {"chunks": len(mine), "complete": seqs == list(range(len(seqs))) and any(m["last"] for _, m in mine),
+            "first_lead_ms": leads[0] if leads else None, "worst_lead_ms": min(leads) if leads else None,
+            "late": sum(1 for x in leads if x < 0), "covered_s": round(frames / mine[0][1]["fps"], 2),
+            "heard_s": round(heard.last_heard - heard.first_heard, 2)}
 
 
 def load_wav(path):
@@ -133,6 +155,8 @@ async def main(args):
     def on_data(packet):
         if packet.topic == "latency":
             heard.latency.append(json.loads(packet.data))
+        elif packet.topic == "visemes":
+            heard.visemes.append((time.perf_counter(), json.loads(packet.data)))
 
     await room.connect(url, token)
     source = rtc.AudioSource(RATE, 1)
@@ -152,7 +176,9 @@ async def main(args):
         await room.disconnect()
         await lk.aclose()
         raise SystemExit("no greeting: is the worker running?")
-    print("greeting heard")
+    await asyncio.sleep(0.5)
+    visemes_all = [viseme_report(heard)]
+    print(f"greeting heard, visemes {visemes_all[0]}")
 
     clips = sorted(Path(args.audio).glob("*.wav")) * args.rounds
     replies, failed, stages = [], 0, []
@@ -172,6 +198,8 @@ async def main(args):
         turn = {k: v for item in heard.latency for k, v in item.items() if k != "role"}
         stages.append(turn)
         print(f"{clip.name}: {reply_ms} ms {turn}")
+        visemes_all.append(viseme_report(heard))
+        print(f"    visemes {visemes_all[-1]}")
         for who, text in heard.said:
             print(f"    {who}: {text}")
 
@@ -186,6 +214,12 @@ async def main(args):
         for stage in sorted({k for turn in stages for k in turn}):
             values = [turn[stage] for turn in stages if stage in turn]
             print(f"  {stage}: median {statistics.median(values):.0f} ms")
+    got = [v for v in visemes_all if v]
+    print(f"visemes: {len(got)} of {len(visemes_all)} replies, {sum(v['complete'] for v in got)} complete")
+    firsts = [v["first_lead_ms"] for v in got if v["first_lead_ms"] is not None]
+    if firsts:
+        print(f"  first chunk lead median {statistics.median(firsts):.0f} ms, worst {min(firsts)} ms; "
+              f"late chunks {sum(v['late'] for v in got)}")
 
 
 if __name__ == "__main__":

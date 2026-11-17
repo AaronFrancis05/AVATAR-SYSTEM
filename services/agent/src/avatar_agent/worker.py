@@ -11,10 +11,15 @@ import asyncio
 import json
 import logging
 import os
+import time
+import uuid
+from collections.abc import AsyncIterable
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from dotenv import load_dotenv
+from livekit import rtc
 from livekit.agents import (
     Agent,
     AgentServer,
@@ -22,11 +27,14 @@ from livekit.agents import (
     ConversationItemAddedEvent,
     JobContext,
     JobProcess,
+    ModelSettings,
     cli,
     inference,
+    tokenize,
 )
 from livekit.plugins import silero
 
+from avatar_agent import visemes
 from avatar_agent.llm_provider import build_llm
 
 load_dotenv(Path(__file__).resolve().parents[4] / ".env.local")
@@ -62,6 +70,75 @@ def build_session(vad: silero.VAD) -> AgentSession:
     )
 
 
+class AvatarAgent(Agent):
+    """Speaks sentence by sentence and sends each sentence's mouth shapes once it is voiced."""
+
+    def __init__(self, room: rtc.Room, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._room = room
+        self._table = visemes.load_table()
+
+    async def tts_node(
+        self, text: AsyncIterable[str], model_settings: ModelSettings
+    ) -> AsyncIterable[rtc.AudioFrame]:
+        if os.environ.get("VISEMES", "on") == "off":  # one TTS stream per reply, no mouth shapes
+            async for frame in Agent.default.tts_node(self, text, model_settings):
+                yield frame
+            return
+        # One TTS stream per sentence, so each sentence's audio is known exactly. The default node
+        # splits the same way for TTS without streaming (blingfire, retain_format).
+        sentences = tokenize.blingfire.SentenceTokenizer(retain_format=True).stream()
+
+        async def feed() -> None:
+            async for piece in text:
+                sentences.push_text(piece)
+            sentences.end_input()
+
+        feeder = asyncio.create_task(feed())
+        utt, seq, offset = uuid.uuid4().hex[:12], 0, 0.0
+        began = None
+        sends: list[asyncio.Task] = []
+        try:
+            async for token in sentences:
+                sentence = token.token
+
+                async def one(s: str = sentence) -> AsyncIterable[str]:
+                    yield s
+
+                pcm: list[np.ndarray] = []
+                rate = 0
+                async for frame in Agent.default.tts_node(self, one(), model_settings):
+                    began = began or time.perf_counter()
+                    data = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
+                    pcm.append(data.mean(axis=1) / 32768.0)
+                    rate = frame.sample_rate
+                    yield frame
+                if not pcm:
+                    continue
+                samples = np.concatenate(pcm)
+                chunks = await asyncio.to_thread(
+                    visemes.sentence_chunks, utt, seq, offset, sentence, samples.tolist(), rate, self._table
+                )
+                sent_after = time.perf_counter() - began
+                logger.info("visemes utt=%s seq=%d start=%.2fs audio=%.2fs sent_after=%.2fs lead=%.2fs",
+                            utt, seq, offset, len(samples) / rate, sent_after, offset - sent_after)
+                sends += [asyncio.create_task(self._send(c)) for c in chunks]
+                seq += len(chunks)
+                offset += len(samples) / rate
+            if began is not None:
+                sends.append(asyncio.create_task(self._send(visemes.end_chunk(utt, seq, offset))))
+        finally:
+            feeder.cancel()
+            await sentences.aclose()
+            if sends:
+                await asyncio.gather(*sends, return_exceptions=True)
+
+    async def _send(self, chunk: dict) -> None:
+        await self._room.local_participant.publish_data(
+            json.dumps(chunk, separators=(",", ":")), reliable=True, topic=visemes.TOPIC
+        )
+
+
 server = AgentServer()
 
 
@@ -88,7 +165,7 @@ async def entrypoint(ctx: JobContext) -> None:
             ctx.room.local_participant.publish_data(json.dumps(report), topic=LATENCY_TOPIC)
         )
 
-    await session.start(agent=Agent(instructions=INSTRUCTIONS), room=ctx.room)
+    await session.start(agent=AvatarAgent(ctx.room, instructions=INSTRUCTIONS), room=ctx.room)
     await session.say(GREETING)
 
 

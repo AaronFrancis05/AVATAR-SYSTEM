@@ -1,0 +1,17 @@
+{
+  "valid": [
+    {"v": 1, "type": "visemes", "utt": "r1", "seq": 0, "start": 0.0, "fps": 30, "names": ["PP", "aa"],
+     "w": [[0, 0], [100, 0], [40, 35], [0, 80], [0, 62]], "src": "text", "last": false},
+    {"v": 1, "type": "visemes", "utt": "r1", "seq": 1, "start": 1.6, "fps": 30, "names": [],
+     "w": [[], []], "src": "text", "last": true}
+  ],
+  "invalid": [
+    {"why": "version", "message": {"v": 2, "type": "visemes", "utt": "r1", "seq": 0, "start": 0, "fps": 30, "names": [], "w": [], "src": "text", "last": true}},
+    {"why": "sil is never sent", "message": {"v": 1, "type": "visemes", "utt": "r1", "seq": 0, "start": 0, "fps": 30, "names": ["sil"], "w": [[0]], "src": "text", "last": true}},
+    {"why": "unknown viseme", "message": {"v": 1, "type": "visemes", "utt": "r1", "seq": 0, "start": 0, "fps": 30, "names": ["xx"], "w": [[0]], "src": "text", "last": true}},
+    {"why": "row length", "message": {"v": 1, "type": "visemes", "utt": "r1", "seq": 0, "start": 0, "fps": 30, "names": ["aa", "PP"], "w": [[10]], "src": "text", "last": true}},
+    {"why": "weight over 100", "message": {"v": 1, "type": "visemes", "utt": "r1", "seq": 0, "start": 0, "fps": 30, "names": ["aa"], "w": [[101]], "src": "text", "last": true}},
+    {"why": "negative start", "message": {"v": 1, "type": "visemes", "utt": "r1", "seq": 0, "start": -0.1, "fps": 30, "names": [], "w": [], "src": "text", "last": true}},
+    {"why": "empty utt", "message": {"v": 1, "type": "visemes", "utt": "", "seq": 0, "start": 0, "fps": 30, "names": [], "w": [], "src": "text", "last": true}}
+  ]
+}
