@@ -1,8 +1,9 @@
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Quaternion, Vector3 } from "three";
 import { AvatarPlayer, type AvatarHandle } from "../src/AvatarPlayer";
+import { Talk } from "./talk";
 
 // Rig test page: turn the forearm, bend the elbow, curl the fingers and cycle the visemes, with
 // the rig rules on or off, to see the twist bones and correctives at work on each LOD.
@@ -60,6 +61,43 @@ function App() {
   const live = useRef(controls);
   live.current = controls;
   const rest = useRef(new Map<string, Quaternion>());
+  const talk = useRef<Talk | null>(null);
+  const [talkStatus, setTalkStatus] = useState("");
+  const [talking, setTalking] = useState(false);
+  const [leads, setLeads] = useState("");
+
+  const startTalk = async () => {
+    const t = new Talk();
+    talk.current = t;
+    setTalking(true);
+    try {
+      await t.start(setTalkStatus);
+    } catch (error) {
+      await t.stop().catch(() => undefined);
+      talk.current = null;
+      setTalking(false);
+      setTalkStatus(`could not connect: ${String(error)}. Try again.`);
+    }
+  };
+  const stopTalk = async () => {
+    const t = talk.current;
+    talk.current = null;
+    setTalking(false);
+    await t?.stop();
+    setTalkStatus("");
+  };
+
+  // Each finished reply: when its viseme chunks arrived against their audio (negative = late).
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const t = talk.current;
+      if (!t) return;
+      const rows = t.visemes.reports.slice(-6).map((r) => `${r.leads.join(", ")} ms`);
+      const latency = t.outputLatencyMs === null ? "" : `audio output latency ${t.outputLatencyMs} ms; `;
+      setLeads(`${latency}rejected ${t.rejected}\n${rows.join("\n")}`);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const onReady = (avatar: AvatarHandle) => {
     rest.current.clear();
@@ -81,8 +119,13 @@ function App() {
       for (const finger of FINGERS) FIST.forEach((angle, i) => turn(`${finger}_0${i + 1}_${side}`, X, (angle * c.curl) / 100));
       if (!c.rules) turn(`lowerarm_twist_01_${side}`, Y, 0);
     }
-    const now = c.visemes ? Math.floor(seconds * 4) % VISEMES.length : -1;
-    VISEMES.forEach((name, i) => avatar.rig.setKey(name, i === now ? 1 : 0));
+    if (talk.current) {
+      const w = talk.current.weights();
+      VISEMES.forEach((name) => avatar.rig.setKey(name, w[name] ?? 0));
+    } else {
+      const now = c.visemes ? Math.floor(seconds * 4) % VISEMES.length : -1;
+      VISEMES.forEach((name, i) => avatar.rig.setKey(name, i === now ? 1 : 0));
+    }
     if (!c.rules) avatar.rig.clearCorrectives();
   };
 
@@ -122,6 +165,13 @@ function App() {
         <label style={{ display: "block" }}>
           <input type="checkbox" checked={controls.blink} onChange={(e) => setControls({ ...controls, blink: e.target.checked })} /> Blink
         </label>
+        <h2 style={{ fontSize: 14, margin: "16px 0 4px" }}>Live lip-sync</h2>
+        <p style={{ margin: "0 0 4px" }}>Needs the agent worker running. Use the face view and headphones.</p>
+        {talking
+          ? <button onClick={stopTalk}>Stop talking</button>
+          : <button onClick={startTalk}>Talk to Amara</button>}
+        <p>{talkStatus}</p>
+        {leads && <pre style={{ fontSize: 12, whiteSpace: "pre-wrap" }}>Viseme lead per reply (negative = late):{"\n"}{leads}</pre>}
         <p>{fps} fps</p>
         <p>{info}</p>
       </div>
