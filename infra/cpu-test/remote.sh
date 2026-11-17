@@ -20,8 +20,11 @@ for asr in "$@"; do
   ASR_PROVIDER=$asr .venv/bin/python -m avatar_agent.worker start > "$log" 2>&1 &
   worker=$!
   for _ in $(seq 1 90); do grep -q 'registered worker' "$log" && break; sleep 1; done
-  timeout 400 .venv/bin/python -u -W ignore ../../tools/gatebot/run.py \
+  # About 60 s per round of 5 turns; 400 s flat cut a 10-round gate run short.
+  timeout $((rounds * 90 + 120)) .venv/bin/python -u -W ignore ../../tools/gatebot/run.py \
     --audio ../../tools/gatebot/audio --rounds "$rounds" 2>&1 | grep -v AUDIO_CAPTURE | cut -c1-170
   kill "$worker"; wait "$worker" 2>/dev/null
   echo "worker warnings: $(grep -c '"level": "WARNING"' "$log"), errors: $(grep -c '"level": "ERROR"' "$log")"
+  # The log stays on the stopped server's disk, so show what the errors were.
+  grep '"level": "ERROR"' "$log" | cut -c1-300 | head -5
 done

@@ -30,7 +30,9 @@ if ! $AWS s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
   $AWS s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration \
     BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 fi
-tar --force-local -czf bundle.tgz $(git ls-files services/agent tools/gatebot) infra/cpu-test tools/gatebot/audio
+# The agent's viseme timelines use the asset pipeline's lip-sync rules and phoneme table.
+tar --force-local -czf bundle.tgz $(git ls-files services/agent tools/gatebot avatar-assets/scripts/blender/lib avatar-assets/specs) \
+  infra/cpu-test tools/gatebot/audio
 $AWS s3 cp bundle.tgz "s3://$BUCKET/bundle.tgz" --only-show-errors
 rm bundle.tgz
 
