@@ -61,7 +61,18 @@ def latency_report(metrics: dict[str, Any]) -> dict[str, float] | None:
     return report or None
 
 
+def vad_silence() -> float:
+    """Seconds of silence before the VAD reports the end of speech. The turn cannot end before
+    that, so silero's default 0.55 s set the 577 ms end-of-turn delay at Gate P1 (2026-11-17;
+    1,520 ms median reply). LiveKit's turn-detector model (picked automatically, 0.3 s minimum
+    wait) still judges whether the sentence is finished, so a shorter silence should not cut
+    people off mid-sentence. Tune with VAD_SILENCE_S."""
+    return float(os.environ.get("VAD_SILENCE_S", "0.35"))
+
+
 def build_session(vad: silero.VAD) -> AgentSession:
+    # Preemptive LLM generation is on by default. Preemptive TTS stays off: a discarded
+    # preemptive reply would still send viseme chunks for audio that never plays.
     return AgentSession(
         stt=inference.STT(os.environ.get("ASR_PROVIDER", "deepgram/nova-3"), language="en"),
         llm=build_llm(),
@@ -143,7 +154,7 @@ server = AgentServer()
 
 
 def prewarm(proc: JobProcess) -> None:
-    proc.userdata["vad"] = silero.VAD.load()
+    proc.userdata["vad"] = silero.VAD.load(min_silence_duration=vad_silence())
 
 
 server.setup_fnc = prewarm
