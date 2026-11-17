@@ -71,6 +71,8 @@ function App() {
   const benchStarted = useRef(new Set<number>());
   const [benchLines, setBenchLines] = useState<string[]>([]);
   const [device, setDevice] = useState("");
+  const deviceRef = useRef("");
+  deviceRef.current = device;
 
   const startTalk = async () => {
     const t = new Talk();
@@ -115,6 +117,11 @@ function App() {
       benchStep(lod, (line) => {
         setBenchLines((lines) => [...lines, line]);
         const next = BENCH_ORDER[BENCH_ORDER.indexOf(lod) + 1];
+        // Also to the dev server (renders/bench/results.jsonl), for devices without DevTools.
+        fetch("/bench-result", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ lod, line, device: deviceRef.current, done: next === undefined }),
+        }).catch(() => undefined);
         if (next === undefined) setInfo("bench done");
         else setLod(next);
       });

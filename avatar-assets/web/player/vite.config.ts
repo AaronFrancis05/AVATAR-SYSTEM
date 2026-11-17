@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { randomUUID } from "node:crypto";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
 import { loadEnv, type Plugin } from "vite";
@@ -7,6 +8,7 @@ import { defineConfig } from "vitest/config";
 
 const REPO = fileURLToPath(new URL("../../..", import.meta.url));
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+const BENCH_DIR = `${REPO}/avatar-assets/renders/bench`;
 
 /**
  * Dev server only: GET /token gives the demo page a room token that also dispatches the agent
@@ -19,6 +21,32 @@ function devToken(): Plugin {
     apply: "serve",
     configureServer(server) {
       const env = loadEnv("development", REPO, "LIVEKIT_");
+      // The phone fps test posts its result here, so a device with no DevTools (an emulator, a
+      // borrowed phone) still reports back. One small JSON line per run, in renders/ (not in git).
+      server.middlewares.use("/bench-result", (req, res) => {
+        if (req.method !== "POST") {
+          res.statusCode = 405;
+          res.end();
+          return;
+        }
+        let body = "";
+        req.on("data", (part: Buffer) => {
+          body += part.toString();
+          if (body.length > 20_000) req.destroy();
+        });
+        req.on("end", () => {
+          try {
+            const result = JSON.parse(body) as Record<string, unknown>;
+            const line = JSON.stringify({ at: new Date().toISOString(), from: req.socket.remoteAddress, ...result });
+            mkdirSync(BENCH_DIR, { recursive: true });
+            appendFileSync(`${BENCH_DIR}/results.jsonl`, `${line}\n`);
+            res.statusCode = 204;
+          } catch {
+            res.statusCode = 400;
+          }
+          res.end();
+        });
+      });
       server.middlewares.use("/token", async (req, res) => {
         // The page may be served on the local network for the phone fps test; tokens (which start
         // agent sessions on this LiveKit project) go to this machine only.
