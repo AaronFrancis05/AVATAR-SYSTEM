@@ -29,7 +29,7 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | FR-CNS-05 | M | Consent records with audit trail | Planned D3 |
 | FR-VOC-01 | M | Two stock voices per language | Partial: 3 languages; Sunbird's voice list decides |
 | FR-VOC-02 | M | Voice cloning | NOT MET by Day 5 |
-| FR-VOC-03 | M | First audio under 200 ms at p50 | Measure at Gate P1 |
+| FR-VOC-03 | M | First audio under 200 ms at p50 | Met at Gate P1 for TTS first audio: median 106 ms over 50 turns (Cartesia Sonic-3 through LiveKit Inference, sentence by sentence) |
 | FR-VOC-04 | S | SSML-style controls | After Day 5 |
 | FR-VOC-05 | S | Mixed-language text | Basic, D3 |
 | FR-PER-01 | M | Define a persona | Planned D3 |
@@ -81,15 +81,15 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 
 | ID | Pri | Requirement | v1.0 status |
 |---|---|---|---|
-| NFR-PERF-01 | M | p50 under 1.0 s, p95 under 1.5 s | Interim, 10 turns, end of speech to first audio, hosted speech, in `eu-north-1`: median 1,373 ms, p95 1,663 ms. Gate P1 needs 50 conversations |
+| NFR-PERF-01 | M | p50 under 1.0 s, p95 under 1.5 s | NOT MET (Gate P1's own 1.5 s median met). Gate P1, 2026-11-17, 50 turns in one session from `eu-north-1`, hosted speech, live lip-sync on: median 1,314 ms, p95 1,960 ms (end of turn 353, transcription 245, LLM first token 124, TTS first audio 106). Before the VAD silence was cut from 0.55 to 0.35 s: 1,520 and 2,285 ms |
 | NFR-PERF-02 | M | 25 fps at 512x512, under 1% dropped | Measure on L4 at Day 2 |
-| NFR-PERF-03 | M | A/V offset within 45 ms | Measure at Gate P1 |
+| NFR-PERF-03 | M | A/V offset within 45 ms | Partial (3D). Where a viseme timeline covers the moment, the mouth leads the sound by the browser's output latency, 40 to 42 ms in Chrome. A reply's first chunk arrives a median 54 ms late (worst 859 ms, 50 turns from `eu-north-1`), and the jaw follows the audio level until it does. 2D not measured |
 | NFR-PERF-04 | S | Batch 720p within 2x duration | Measure D4 |
-| NFR-PERF-05 | M | 3D 30 fps on low-end phone, under 150 kbit/s | Gate P1, needs your phone |
+| NFR-PERF-05 | M | 3D 30 fps on low-end phone, under 150 kbit/s | Partial. iPhone 12 (not low-end): 52 to 60 fps on every LOD in Safari and Chrome (`?bench`, 2026-11-17). A low-end Android emulator (Android 13, 2 GB, software GPU) could not run on the 8 GB laptop: System UI stopped responding and Chrome closed. Low-end Android still to measure on a real phone; bitrate not measured |
 | NFR-SCL-01 | M | 100 sessions, scale in 90 s | NOT MET: one warm worker, session cap |
 | NFR-AVL-01 | M | 99.5% monthly API availability | Unproven in 5 days |
 | NFR-AVL-02 | S | Recover a session within 10 s | NOT MET: single worker |
-| NFR-COST-01 | M | 2D under $0.06/min, 3D under $0.02/min | Measure at Gate P1 |
+| NFR-COST-01 | M | 2D under $0.06/min, 3D under $0.02/min | 3D borderline: about $0.021 per conversation minute with one session per server, $0.020 with four or more (list prices, 2026-11-17: Nova-3 $0.0048/min, Sonic-3 $0.030 per minute of speech at a measured 39% agent share, Groq gpt-oss-120b about $0.002/min estimated, WebRTC $0.001, `c7i-flex.large` $0.09077/h). TTS is 56% of it; LiveKit's Scale plan ($0.0225/min) brings it to about $0.018. Plan fees and the free tiers left out. 2D not measured |
 | NFR-QUAL-01 | M | Voice MOS 4.0+ | NOT MET: needs native panels |
 | NFR-QUAL-02 | M | Lip-sync natural for 80% | NOT MET: needs native panels |
 | NFR-QUAL-03 | M | WER targets | NOT MET: needs test sets |
@@ -127,10 +127,10 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 
 | Test | v1.0 status |
 |---|---|
-| FT-01 Turn latency | Partial at Gate P1: 50 conversations, one region; 500 sessions in four cities after Day 5 |
+| FT-01 Turn latency | Partial at Gate P1: 50 turns in one session (not 50 sessions), one region, median 1,314 ms, p95 1,960 ms; 500 sessions in four cities after Day 5 |
 | FT-02 Live 2D quality | Partial at Gate P1 |
-| FT-03 3D on low-end phones | Gate P1, needs your phone |
-| FT-04 Cost per minute | Partial at Gate P1: single session, not 100 |
+| FT-03 3D on low-end phones | Partial at Gate P1: iPhone 12 only; low-end Android carried to Prototype 2 (real phone, `?bench`; results post to `renders/bench/results.jsonl`) |
+| FT-04 Cost per minute | Partial at Gate P1: worked out from list prices and one measured session (see NFR-COST-01), not billed usage across 100; sessions per server not measured |
 | FT-05 Batch render | Partial D4 |
 | FT-06 Voice and lip-sync quality | Not run: needs native panels |
 | FT-07 ASR accuracy | Not run: needs test sets |

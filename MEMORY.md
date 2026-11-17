@@ -32,6 +32,8 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | 2026-11-16 | Natural lip-sync (coarticulation, loudness, smoothing) approved by Aaron; Sunbird's Luganda and Swahili translations of the test sentence accepted |
 | 2026-11-15 | Rig goes from 53 to 55 bones: `lowerarm_twist_01_l/r` take half the hand's roll (wrist girth 0.71-0.76 without, 0.82-0.86 with, at 91 degrees). Test poses now put all roll on the hand. Upper-arm twist bones left out: no measured failure, and a VRM roll constraint cannot counter-rotate. Aaron accepted see-through 16 to 18 px in hand_at_face |
 | 2026-11-15 | Avatar files carry no animation; clips ship in the motion set (the export puts the rig at rest and stops if a runtime shape key is not zero) |
+| 2026-11-17 | Gate P1 passed with conditions (Aaron took the recommended decision): median reply 1,314 ms, 3D cost about $0.020 to $0.021 a minute, phone fps on iPhone 12 only. Low-end Android fps, 50 separate sessions, the 3 worker errors and TTS cost carry into Prototype 2 |
+| 2026-11-17 | The VAD's end-of-speech silence is 0.35 s, not silero's 0.55 (`VAD_SILENCE_S`); LiveKit's turn-detector model still decides whether a sentence is finished |
 
 ## Accounts
 
@@ -73,4 +75,6 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - A `::build --only rig` trial that passes the check can be copied over the master (back it up first); a rebuild on the same machine gives the same file.
 - Check `uv run modal profile current` says `aarontaremwa8` before any Modal run; `voxsign3` is still on this PC.
 - The master Body has 121 shape keys and two Mask modifiers (helper geometry, skin under the outfit). Blender applies no modifier to a mesh with shape keys, so only `export_web.py`'s in-memory preparation ships the right mesh: 10,793 Body vertices, 97 runtime keys, 42,286 triangles in all. Triangle counts taken from the `.blend` include the helpers.
+- The Android emulator (SDK in `%LOCALAPPDATA%\Android\Sdk`, AVD `lowend_a13`) cannot run the fps test on this 8 GB laptop: with a software GPU, System UI froze and Chrome closed (2026-11-17). Use a real phone. The test page posts each result to `renders/bench/results.jsonl`.
+- Only one agent worker may run per agent name: a laptop worker left running can take the CPU server's test calls. Stop it before a gate run.
 - An LOD0 export is 27.6 MB, of which 26.3 MB is eight PNG textures; geometry and all shape keys are about 1.3 MB. The `.vrm` is 57.8 MB because nothing compresses it.
