@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Quaternion, Vector3 } from "three";
 import { AvatarPlayer, type AvatarHandle } from "../src/AvatarPlayer";
+import { BENCH, BENCH_ORDER, FrameRecorder, useBenchStep, type Sample } from "./bench";
 import { Talk } from "./talk";
 
 // Rig test page: turn the forearm, bend the elbow, curl the fingers and cycle the visemes, with
@@ -51,12 +52,12 @@ function Camera({ view }: { view: keyof typeof VIEWS }) {
 }
 
 function App() {
-  const [lod, setLod] = useState(1);
-  const [view, setView] = useState<keyof typeof VIEWS>("arm");
+  const [lod, setLod] = useState(BENCH ? BENCH_ORDER[0] : 1);
+  const [view, setView] = useState<keyof typeof VIEWS>(BENCH ? "body" : "arm");
   const [fps, setFps] = useState(0);
   const [info, setInfo] = useState("loading");
   const [controls, setControls] = useState<Controls>({
-    roll: 0, elbow: 0, curl: 0, visemes: false, rules: true, idle: IDLES[0], blink: true,
+    roll: 0, elbow: 0, curl: 0, visemes: BENCH, rules: true, idle: IDLES[0], blink: true,
   });
   const live = useRef(controls);
   live.current = controls;
@@ -65,6 +66,11 @@ function App() {
   const [talkStatus, setTalkStatus] = useState("");
   const [talking, setTalking] = useState(false);
   const [leads, setLeads] = useState("");
+  const sample = useRef<Sample | null>(null);
+  const benchStep = useBenchStep(sample);
+  const benchStarted = useRef(new Set<number>());
+  const [benchLines, setBenchLines] = useState<string[]>([]);
+  const [device, setDevice] = useState("");
 
   const startTalk = async () => {
     const t = new Talk();
@@ -103,6 +109,16 @@ function App() {
     rest.current.clear();
     avatar.root.traverse((node) => rest.current.set(node.name, node.quaternion.clone()));
     setInfo(avatar.rig.missing.length ? `rig.json mismatch: ${avatar.rig.missing.join(", ")}` : "loaded, rig rules match the file");
+    if (BENCH && !benchStarted.current.has(lod)) {
+      benchStarted.current.add(lod);
+      setInfo(`measuring LOD${lod}, about 25 s`);
+      benchStep(lod, (line) => {
+        setBenchLines((lines) => [...lines, line]);
+        const next = BENCH_ORDER[BENCH_ORDER.indexOf(lod) + 1];
+        if (next === undefined) setInfo("bench done");
+        else setLod(next);
+      });
+    }
   };
 
   const onFrame = (avatar: AvatarHandle, seconds: number) => {
@@ -137,10 +153,18 @@ function App() {
     </label>
   );
 
+  // A phone in portrait gets the controls above the view, not beside it.
+  const narrow = window.innerWidth < 700;
   return (
-    <div style={{ display: "flex", height: "100vh", fontFamily: "system-ui, sans-serif", fontSize: 14 }}>
-      <div style={{ width: 260, padding: 16, overflow: "auto" }}>
+    <div style={{ display: "flex", flexDirection: narrow ? "column" : "row", height: "100vh", fontFamily: "system-ui, sans-serif", fontSize: 14 }}>
+      <div style={narrow ? { maxHeight: "40vh", padding: 12, overflow: "auto" } : { width: 260, padding: 16, overflow: "auto" }}>
         <h1 style={{ fontSize: 16, margin: "0 0 12px" }}>AV-01 rig test</h1>
+        {/* First in the panel, so the results show on a phone without scrolling. */}
+        {BENCH && (
+          <pre style={{ fontSize: 12, margin: "0 0 12px", whiteSpace: "pre-wrap" }}>
+            {["Phone fps test (each LOD: 3 s to settle, 20 s measured)", info, ...benchLines, device].join("\n")}
+          </pre>
+        )}
         <p>LOD {[0, 1, 2].map((n) => <button key={n} disabled={n === lod} onClick={() => { setInfo("loading"); setLod(n); }}>{n}</button>)}</p>
         <p>View {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((v) => <button key={v} disabled={v === view} onClick={() => setView(v)}>{v}</button>)}</p>
         <label style={{ display: "block", marginBottom: 8 }}>
@@ -183,6 +207,7 @@ function App() {
         <directionalLight position={[0, 2.2, -2.5]} intensity={1.2} />
         <Camera view={view} />
         <Fps report={setFps} />
+        {BENCH && <FrameRecorder sample={sample} device={setDevice} />}
         <AvatarPlayer avatarUrl={`/AV-01_Amara_LOD${lod}.glb`} rigUrl="/AV-01.rig.json" motionUrl="/idle.motion.glb"
           clip={controls.idle || undefined} rules={controls.rules} blink={controls.blink} onReady={onReady} onFrame={onFrame} />
       </Canvas>

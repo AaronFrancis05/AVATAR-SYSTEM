@@ -6,6 +6,7 @@ import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 const REPO = fileURLToPath(new URL("../../..", import.meta.url));
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 /**
  * Dev server only: GET /token gives the demo page a room token that also dispatches the agent
@@ -18,7 +19,14 @@ function devToken(): Plugin {
     apply: "serve",
     configureServer(server) {
       const env = loadEnv("development", REPO, "LIVEKIT_");
-      server.middlewares.use("/token", async (_req, res) => {
+      server.middlewares.use("/token", async (req, res) => {
+        // The page may be served on the local network for the phone fps test; tokens (which start
+        // agent sessions on this LiveKit project) go to this machine only.
+        if (!LOOPBACK.has(req.socket.remoteAddress ?? "")) {
+          res.statusCode = 403;
+          res.end("talking is only available on this machine (127.0.0.1)");
+          return;
+        }
         if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) {
           res.statusCode = 500;
           res.end("LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET are not all in .env.local");
