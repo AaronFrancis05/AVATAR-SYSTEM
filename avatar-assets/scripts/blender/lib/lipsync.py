@@ -353,6 +353,31 @@ def smooth_tracks(tracks, frame_ms, tau_ms=30.0, keep=("PP", "FF")):
     return out
 
 
+def frame_tracks(segments, table, times, loudness=None, natural=True):
+    """Per-frame weights {viseme: [w per time]} for the 14 visemes that move (not `sil`), at
+    `times` (ms, evenly spaced). The one rule set for the Blender clip and the live agent.
+
+    `natural`: articulate (coarticulation, loudness, peaks), then zero-phase smoothing, then the
+    frame nearest each p, b and m's middle closes fully, even when the sound falls between two
+    frames (a Luganda "mb" peaked at 0.79 on its frames). Otherwise every sound at full shape."""
+    names = [v for v in cv.VISEMES_15 if v != "sil"]
+    if natural:
+        raw = [articulate(segments, t, table, loudness) for t in times]
+    else:
+        raw = [weights(segments, t) for t in times]
+    tracks = {name: [w.get(name, 0.0) for w in raw] for name in names}
+    if not natural or len(times) < 2:
+        return tracks
+    step = times[1] - times[0]
+    tracks = smooth_tracks(tracks, step)
+    for start, end, viseme in segments:
+        if viseme == "PP":
+            k = round(((start + end) / 2 - times[0]) / step)
+            if 0 <= k < len(times):
+                tracks["PP"][k] = max(tracks["PP"][k], table["peak"].get("PP", 1.0))
+    return tracks
+
+
 def timeline(segments):
     """Runtime events: {"t": ms from utterance start, "v": viseme}, one per segment start."""
     return [{"t": round(start), "v": viseme} for start, _, viseme in segments]

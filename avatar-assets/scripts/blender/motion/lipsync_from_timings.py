@@ -65,19 +65,8 @@ def key_visemes(segments, frames, table, loudness, natural=True):
                 keys.key_blocks[name].value = 0.0
     step = 1000.0 / cv.FPS
     times = [(frame - 1) * step for frame in range(1, frames + 1)]
-    if natural:
-        raw = [ls.articulate(segments, t, table, loudness) for t in times]
-    else:
-        raw = [ls.weights(segments, t) for t in times]
-    tracks = {name: [w.get(name, 0.0) for w in raw] for name in names}
-    if natural:
-        tracks = ls.smooth_tracks(tracks, step)
-        # Lips must meet on p, b and m: the frame nearest each one's middle closes fully, even when
-        # the sound falls between two frames (a Luganda "mb" peaked at 0.79 on its frames).
-        for start, end, viseme in segments:
-            if viseme == "PP":
-                k = min(len(times) - 1, round((start + end) / 2 / step))
-                tracks["PP"][k] = max(tracks["PP"][k], table["peak"].get("PP", 1.0))
+    # The same rules the live agent sends to the player (lipsync.frame_tracks).
+    tracks = ls.frame_tracks(segments, table, times, loudness, natural)
     reached = [0.0] * len(segments)
     for i, (start, end, viseme) in enumerate(segments):
         if viseme == "sil":
