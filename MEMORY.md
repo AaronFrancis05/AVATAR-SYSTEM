@@ -43,7 +43,7 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | AWS, do not use | Profiles `default` and `remwa` are account `355103369250` |
 | GitHub | `AaronFrancis05/AVATAR-SYSTEM`, private, `origin` |
 | Vercel | Team `taremwa-aaron-francis-projects` |
-| Supabase | Org "Land"; project not created yet |
+| Supabase | Org "Land" (`szysbpmzmpcxchsrsqxf`), project `avatar-system`, ref `kcsdmfpeiavxagbfrhfn`, `eu-north-1`, Free plan, created 2026-11-17. DB password in `.env.local` as `SUPABASE_DB_PASSWORD`. CLI signed in on the laptop (`npx supabase login`). Aaron's other Supabase projects are paused and not this project |
 | Modal | Workspace `aarontaremwa8` (profile of the same name, active since 2026-11-15), Starter plan, $30 credits, app `avatar-blender`. Its `whisper_endpoint_small_v1` app is not this project |
 | Modal, do not use | Profile `voxsign3` is another project's workspace; the old `avatar-blender` app there is stopped and left alone |
 
@@ -53,6 +53,10 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - GPU quota request `fdf263f8421b4c2bae7aa16510646b0772oEn8Il` was filed on 2026-11-06 for 8 vCPUs.
 - Aaron's installed Blender 5.1.2 has the MCP add-on and is the hands-on version. Portable 5.2.3 is at `C:\Users\ARON\tools\blender-5.2.3-windows-x64` if needed.
 - `ktx` is not installed, so exports use meshopt only until it is.
+- From the laptop, Postgres connections to Supabase fail: the pooler (ports 5432 and 6543) opens TCP then drops the session, even with a fresh password, and the direct host is IPv6-only. `supabase db push` therefore cannot run here. Apply migrations with `npx supabase db query --linked -f <file>` (HTTPS Management API) inside `begin;`/`commit;`, with an insert into `supabase_migrations.schema_migrations (version, name)` in the same transaction. Pass SQL as a file; multi-line SQL on the command line arrives empty.
+- Supabase grants EXECUTE on new functions in `public` straight to `authenticated`, so `revoke ... from public` is not enough. Run `npx supabase db advisors --linked` after every migration.
+- `npx supabase projects api-keys` masks `sb_secret_` keys with `·` characters unless given `--reveal`; a masked key gets "Invalid API key". `.env.local` has `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (server only, bypasses RLS), `SUPABASE_PUBLISHABLE_KEY` and `WEBHOOK_DISPATCH_SECRET`.
+- `apps/web/next.config.ts` loads the repo-root `.env.local` with `loadEnvConfig(..., forceReload=true)`. Without the reload, `@next/env` returns its cached (empty) apps/web result and the API answers 500 under `next start`, while vitest still passes.
 - Latency measured from the laptop is not valid (slow TLS, low RAM). Use `infra/cpu-test` and stop the server afterwards; it also stops itself 2 hours after boot.
 - Rekognition is not available in `eu-north-1`.
 - Aaron's Gemini key is free tier, which may let Google use content to improve its products (third-party sources; check Google's terms). Testing only: before any real person's conversation, move to a paid key or drop Gemini from `LLM_CHAIN`.

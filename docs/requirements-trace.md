@@ -11,9 +11,9 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | ID | Pri | Requirement | v1.0 status |
 |---|---|---|---|
 | FR-AUTH-01 | M | Sign-up with email or Google, verified first | Planned D3 |
-| FR-AUTH-02 | M | Test and live keys, shown once, revocable | Planned D3 |
+| FR-AUTH-02 | M | Test and live keys, shown once, revocable | Partial: keys are `av_test_` or `av_live_` with 192 random bits, stored as SHA-256 only, refused once revoked (live tests); issuing, revoking and rotating from the dashboard is still to build, and test and live keys see the same data |
 | FR-AUTH-03 | M | Organisations and five roles | Planned D3 |
-| FR-AUTH-04 | M | Short-lived client tokens | Planned D3 |
+| FR-AUTH-04 | M | Short-lived client tokens | Met in the API: `POST /sessions` returns a LiveKit token for that one room, 10 minutes to join, no admin grant, carrying only the session and persona IDs (live tests decode it); browser SDK use comes with the dashboard and widget |
 | FR-AUTH-05 | C | SSO | After Day 5 |
 | FR-AVT-01 | M | Stock avatar library | Planned D2-D3 (Amara, Daniel) |
 | FR-AVT-02 | M | Instant avatar from one photo | NOT MET by Day 5 |
@@ -32,11 +32,11 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | FR-VOC-03 | M | First audio under 200 ms at p50 | Met at Gate P1 for TTS first audio: median 106 ms over 50 turns (Cartesia Sonic-3 through LiveKit Inference, sentence by sentence) |
 | FR-VOC-04 | S | SSML-style controls | After Day 5 |
 | FR-VOC-05 | S | Mixed-language text | Basic, D3 |
-| FR-PER-01 | M | Define a persona | Planned D3 |
+| FR-PER-01 | M | Define a persona | Partial: `/personas` create, list, get, update and disable, on own or stock avatars and voices; the worker does not read the persona yet (it keeps its fixed prompt) |
 | FR-PER-02 | M | Knowledge base upload | Planned D3 |
 | FR-PER-03 | M | Tools (JSON schema + URL) | Planned D3, with SSRF block |
 | FR-PER-04 | C | Memory across sessions | After Day 5 |
-| FR-RTS-01 | M | One API call starts a session within 3 s | Planned D3 |
+| FR-RTS-01 | M | One API call starts a session within 3 s | Partial: the API call meets it. On the Vercel preview (arn1, 2026-11-19, 20 sessions, `test/remote.live.test.ts`), `POST /sessions` took 54 ms median and 106 ms p95 in the handler (`Server-Timing`), and 97 ms on the first call; 377 ms median end to end from the laptop. Not yet measured: the agent joining the room after the client connects |
 | FR-RTS-02 | M | Stream ASR, LLM, TTS, rendering | Planned D1 |
 | FR-RTS-03 | M | Stop within 300 ms on barge-in | Planned D1-D2 |
 | FR-RTS-04 | M | End of turn by a model | Partial: English only; Luganda and Swahili use VAD (FT-10 fallback) |
@@ -49,7 +49,7 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | FR-RTS-11 | M | AI disclosure and persistent label | Planned D5 |
 | FR-RTS-12 | C | Camera and screen input | After Day 5 |
 | FR-VID-01 | M | Render video from script or audio | Planned D4 |
-| FR-VID-02 | M | Job status and webhook | Planned D4 |
+| FR-VID-02 | M | Job status and webhook | Partial: `/videos` queues jobs and reports status; the signed webhook sender works (session.ended tested live); the renderer and video.completed are D4 |
 | FR-VID-03 | M | Captions | Planned D4 |
 | FR-VID-04 | S | 30-minute videos without drift | After Day 5 |
 | FR-VID-05 | C | Studio editor | After Day 5 |

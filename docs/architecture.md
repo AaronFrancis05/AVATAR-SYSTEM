@@ -49,6 +49,17 @@ Core entities: Organisation, User, AvatarSubject, ConsentRecord, TrainingMedia, 
 - REST v1 on Next.js routes, OpenAPI generated from Zod schemas. Bearer keys, test and live per project, shown once. Client tokens are short-lived; browsers never hold API keys.
 - Session control runs over the LiveKit data channel and RPC, with REST for servers, because Vercel functions cannot hold a WebSocket. Operations: send text, interrupt, change settings, events.
 - Webhooks are HMAC-signed: `avatar.ready`, `video.completed`, `session.ended`, `consent.revoked`.
+- Built so far (`apps/web`, contract at `/api/v1/openapi.json`): `avatars` and `voices` (list), `personas` (create, list, get, update), `sessions` (create, list, get, end), `videos` (queue, list, get), `webhooks` (add, list, remove).
+  - Handlers in `src/server/handlers` reach Supabase over HTTPS with the secret key. API keys are not Supabase users, so row-level security cannot scope them: every query filters on the key's `org_id`, and the live tests check that one organisation cannot read or change another's rows.
+  - The database still enforces consent, persona and session rules; a refusal comes back as 422 `rule_violated`.
+  - Errors are `{ "error": { "code", "message", "details"? } }`. Lists are newest first, paged with `before`.
+  - `POST /sessions` writes the session, then returns `room_url` and a client token for room `session-<id>`, valid 10 minutes to join. The token dispatches agent `avatar` with `{ session_id, persona_id }` as metadata. The room starts when the browser joins.
+  - Webhook delivery:
+    - The database queues deliveries (`queue_webhook`), and `src/server/webhooks.ts` sends them.
+    - Each delivery carries `Avatar-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`, plus `Avatar-Event` and `Avatar-Delivery`. Delivery is at least once, so receivers dedupe on `Avatar-Delivery`.
+    - Retries come after 1, 5, 30, 120 and 480 minutes, then the delivery is marked failed.
+    - Each attempt gets 5 s, follows no redirects, and goes to public addresses only (the check runs at connect time too).
+    - API calls send straight away. A scheduler calls `/api/internal/webhooks/dispatch` every minute for retries (`docs/runbook.md`).
 - Credits: warn at 20%, stop at zero. Batch credits are reserved at queue time, charged on delivery, refunded on failure.
 
 ## Guards enforced in code
