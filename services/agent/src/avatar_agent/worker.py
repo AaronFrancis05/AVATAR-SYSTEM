@@ -34,7 +34,7 @@ from livekit.agents import (
 )
 from livekit.plugins import silero
 
-from avatar_agent import visemes
+from avatar_agent import persona, visemes
 from avatar_agent.llm_provider import build_llm
 
 load_dotenv(Path(__file__).resolve().parents[4] / ".env.local")
@@ -70,13 +70,14 @@ def vad_silence() -> float:
     return float(os.environ.get("VAD_SILENCE_S", "0.35"))
 
 
-def build_session(vad: silero.VAD) -> AgentSession:
+def build_session(vad: silero.VAD, tts_model: str | None = None, language: str = "en") -> AgentSession:
     # Preemptive LLM generation is on by default. Preemptive TTS stays off: a discarded
     # preemptive reply would still send viseme chunks for audio that never plays.
+    # TTS_PROVIDER, when set, overrides the persona's voice for every session (tests, fallbacks).
     return AgentSession(
-        stt=inference.STT(os.environ.get("ASR_PROVIDER", "deepgram/nova-3"), language="en"),
+        stt=inference.STT(os.environ.get("ASR_PROVIDER", "deepgram/nova-3"), language=language),
         llm=build_llm(),
-        tts=inference.TTS(os.environ.get("TTS_PROVIDER", "cartesia/sonic-3")),
+        tts=inference.TTS(os.environ.get("TTS_PROVIDER") or tts_model or persona.DEFAULT_TTS),
         vad=vad,
     )
 
@@ -162,7 +163,33 @@ server.setup_fnc = prewarm
 
 @server.rtc_session(agent_name=AGENT_NAME)
 async def entrypoint(ctx: JobContext) -> None:
-    session = build_session(ctx.proc.userdata["vad"])
+    # Sessions started through the API carry their session and persona (persona.py); the local
+    # demo page's rooms do not, and keep the built-in Amara persona.
+    job = persona.parse_job(ctx.job.metadata)
+    store = persona.SessionStore()
+    config: persona.PersonaConfig | None = None
+    if job:
+        try:
+            if not store.configured:
+                raise persona.PersonaUnavailable("SUPABASE_URL or SUPABASE_SECRET_KEY is not set")
+            config = await store.persona(job)
+        except persona.PersonaUnavailable as e:
+            # Never fall back to another persona's prompt or voice for a customer's session.
+            logger.error("session %s: %s", job.session_id, e)
+            if store.configured:
+                await store.failed(job, "persona_unavailable")
+            ctx.shutdown(reason="persona_unavailable")
+            return
+        logger.info("session %s: persona %s (%s, %s)", job.session_id, config.name, config.language, config.tts_model)
+
+        async def on_shutdown(reason: str) -> None:
+            logger.info("session %s ended: %s", job.session_id, reason)
+            await store.ended(job, "user_left")  # a no-op if the API already ended it
+
+        ctx.add_shutdown_callback(on_shutdown)
+
+    session = build_session(ctx.proc.userdata["vad"], config.tts_model if config else None,
+                            config.language if config else "en")
 
     @session.on("conversation_item_added")
     def on_item(event: ConversationItemAddedEvent) -> None:
@@ -176,8 +203,11 @@ async def entrypoint(ctx: JobContext) -> None:
             ctx.room.local_participant.publish_data(json.dumps(report), topic=LATENCY_TOPIC)
         )
 
-    await session.start(agent=AvatarAgent(ctx.room, instructions=INSTRUCTIONS), room=ctx.room)
-    await session.say(GREETING)
+    instructions = config.instructions if config else INSTRUCTIONS
+    await session.start(agent=AvatarAgent(ctx.room, instructions=instructions), room=ctx.room)
+    if job:
+        await store.started(job)
+    await session.say(config.greeting if config else GREETING)
 
 
 if __name__ == "__main__":

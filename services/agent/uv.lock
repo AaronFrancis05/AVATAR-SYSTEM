@@ -151,6 +151,7 @@ name = "avatar-agent"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "aiohttp" },
     { name = "livekit-agents", extra = ["anthropic", "google", "groq", "silero", "xai"] },
     { name = "python-dotenv" },
 ]
@@ -162,6 +163,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiohttp", specifier = ">=3.9" },
     { name = "livekit-agents", extras = ["anthropic", "google", "groq", "silero", "xai"], specifier = "~=1.8" },
     { name = "python-dotenv", specifier = ">=1.0" },
 ]
