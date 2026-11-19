@@ -47,7 +47,7 @@ Launch languages include Luganda and Swahili, not only English. Likeness is cons
 
 ## Brand Commitments
 
-- Name in use: "Avatar Platform" (working name). Logo v1 (2026-11-19): the content frame with the avatar inset breaking out of its corner, a caption line inside; Figma `Logo / Inset mark` (28:90) and board "Logo v1 · concepts" (96:6); files in `apps/web/public/brand/`.
+- Name: "Remwa Avatars" (Aaron, 2026-11-19; was the working name "Avatar Platform"). Logo v4: the content frame with the avatar inset breaking out of its corner, the inset holding Amara (stock avatar AV-01, our own render, so no real person's likeness); the geometric figure stands in below 32 px (favicon). Figma `Logo / Remwa mark` (28:90) and board "Logo v4 · Remwa Avatars" (101:11); files from `tools/design/make_logo.py` in `apps/web/public/brand/`.
 - Copy uses no em-dashes (Aaron, 2026-11-17).
 - No gradient fills or filters; not playful or cartoonish; not dark or terminal-style; no decorative African patterns used as a theme (Aaron, 2026-11-17).
 - The landing page has motion and a 3D motion hero: since 2026-11-19 a Blender studio-desk scene (Mobbin 3D references), not the avatar; the avatar appears lower on the page.
