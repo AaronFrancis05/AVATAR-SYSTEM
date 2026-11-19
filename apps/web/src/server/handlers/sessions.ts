@@ -1,0 +1,66 @@
+import { authenticate } from "../auth";
+import { db, dbError, must } from "../db";
+import { env } from "../env";
+import { ApiError, defer, handle, idParam, json, readBody, readQuery } from "../http";
+import { page } from "../list";
+import { clientToken, closeRoom, roomName } from "../livekit";
+import { ListQuery, SessionCreate } from "../schemas";
+import { dispatchDue } from "../webhooks";
+
+// Real-time sessions (FR-RTS-01, FR-AUTH-04, UC-06). One call returns the room URL and a
+// short-lived client token; the room and the agent start when the browser joins with it, so
+// nothing here waits on LiveKit. The database refuses sessions on a disabled persona or one
+// whose consent was revoked (check_session_persona).
+
+const COLUMNS = "id, persona_id, mode, state, room, started_at, ended_at, end_reason, active_seconds, end_user_ref, created_at";
+const FINAL = new Set(["ended", "failed"]);
+
+export const createSession = handle(async (req) => {
+  const caller = await authenticate(req);
+  const body = await readBody(req, SessionCreate);
+  if (body.mode === "2d") {
+    throw new ApiError(422, "mode_unavailable", "2d mode is not live yet; use 3d");
+  }
+  // One round trip after the key check: the ID is made here so the row goes in complete, and the
+  // token is signed locally. The database refuses a persona that is missing, disabled, revoked or
+  // another organisation's with one message for all four (check_session_persona: 422).
+  const id = crypto.randomUUID();
+  const room = roomName(id);
+  const token = await clientToken({ sessionId: id, personaId: body.persona_id, room });
+  const row = must(await db().from("sessions").insert({ id, org_id: caller.orgId, persona_id: body.persona_id,
+    mode: body.mode, end_user_ref: body.end_user_ref ?? null, room, state: "waiting_for_client" })
+    .select(COLUMNS).single());
+  return json({ ...row, room_url: env.livekitUrl, client_token: token.token,
+    client_token_expires_at: token.expiresAt }, 201);
+});
+
+export const listSessions = handle(async (req) => {
+  const caller = await authenticate(req);
+  const q = readQuery(req, ListQuery);
+  return page(db().from("sessions").select(COLUMNS).eq("org_id", caller.orgId), q, "Sessions");
+});
+
+export const getSession = handle<{ id: string }>(async (req, ctx) => {
+  const caller = await authenticate(req);
+  const id = await idParam(ctx, "Session");
+  return json(must(await db().from("sessions").select(COLUMNS).eq("id", id).eq("org_id", caller.orgId).maybeSingle(),
+    "Session"));
+});
+
+/** Ends a session from the customer's server ("end API" in FR-RTS-10). Safe to call twice. */
+export const endSession = handle<{ id: string }>(async (req, ctx) => {
+  const caller = await authenticate(req);
+  const id = await idParam(ctx, "Session");
+  const current = must(await db().from("sessions").select(COLUMNS).eq("id", id).eq("org_id", caller.orgId)
+    .maybeSingle(), "Session");
+  if (FINAL.has(current.state as string)) return json(current);
+  if (current.room) await closeRoom(current.room as string);
+  const { data, error } = await db().from("sessions")
+    .update({ state: "ended", ended_at: new Date().toISOString(), end_reason: "api" })
+    .eq("id", id).eq("org_id", caller.orgId).not("state", "in", "(ended,failed)").select(COLUMNS).maybeSingle();
+  if (error) throw dbError(error);
+  // The database queued session.ended (sessions_webhook); send it now rather than at the next sweep.
+  if (data && env.inlineWebhookDispatch) defer(() => dispatchDue({ orgId: caller.orgId }));
+  // Someone else ended it between the read and the update: return what it is now.
+  return json(data ?? must(await db().from("sessions").select(COLUMNS).eq("id", id).single(), "Session"));
+});

@@ -8,6 +8,8 @@
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
-    "gltf-validator": "2.0.0-dev.3.10"
+    "gltf-validator": "2.0.0-dev.3.10",
+    "supabase": "2.122.1",
+    "vercel": "65.11.0"
   }
 }

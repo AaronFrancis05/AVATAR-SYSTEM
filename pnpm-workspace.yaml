@@ -3,3 +3,10 @@ packages:
   - "packages/*"
   - "infra"
   - "avatar-assets/web/player"
+
+# esbuild (via vite and vitest) checks its platform binary on install; allowed so CI and
+# Vercel installs do not fail on the ignored script.
+# koffi comes with the Vercel CLI (a root dev tool) and nothing here needs its native build.
+allowBuilds:
+  esbuild: true
+  koffi: false

@@ -21,3 +21,6 @@ tools/gatebot/audio/
 avatar-assets/2D Lipsync video(me)/
 *.MOV
 *.mov
+*.tsbuildinfo
+next-env.d.ts
+.vercel/

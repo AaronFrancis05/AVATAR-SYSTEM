@@ -1,0 +1,123 @@
+/* Tokens from the "Interpreter Inset" world (PRODUCT.md, .impeccable/surfaces/figma-landing.md).
+   Working dashboard screens only; the full dashboard design is its own step. */
+:root {
+  --ground: #f2f4f5;
+  --paper: #ffffff;
+  --ink: #14181f;
+  --ink-soft: #4a5260;
+  --rule: #d5dade;
+  --blue: #1f4fd8;
+  --blue-ink: #ffffff;
+  --red: #b42318;
+  --amber-ground: #fdf3dc;
+  --radius: 4px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+h1, h2, .wordmark {
+  font-family: var(--font-head), system-ui, sans-serif;
+  font-stretch: 85%;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+h1 { font-size: 2rem; margin: 0 0 0.5rem; }
+h2 { font-size: 1.25rem; margin: 2rem 0 0.5rem; }
+
+main { max-width: 72rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+main.narrow { max-width: 28rem; }
+.lede { color: var(--ink-soft); margin: 0 0 1.5rem; }
+
+a { color: var(--blue); }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
+
+label { font-weight: 700; font-size: 0.875rem; }
+input, select {
+  font: inherit;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 2.5rem;
+}
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  font-weight: 700;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--blue);
+  border-radius: var(--radius);
+  background: var(--blue);
+  color: var(--blue-ink);
+  cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+button.quiet { background: transparent; color: var(--ink); border-color: var(--rule); font-weight: 400; }
+button.quiet.danger { color: var(--red); }
+
+.stack { display: flex; flex-direction: column; gap: 0.5rem; }
+.stack button { align-self: flex-start; margin-top: 0.5rem; }
+.row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.field { display: flex; flex-direction: column; gap: 0.25rem; }
+
+.error { color: var(--red); margin: 0.25rem 0; }
+.notice { background: var(--paper); border-left: 4px solid var(--blue); padding: 0.75rem 1rem; }
+
+.reveal {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: var(--amber-ground);
+  border: 1px solid #e7c873;
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.reveal p { margin: 0; }
+.key { display: block; max-width: 100%; overflow-wrap: anywhere; background: var(--paper); padding: 0.5rem; }
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  padding: 0.75rem 1rem;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.bar .wordmark { font-size: 1.125rem; font-weight: 800; }
+.bar nav a { color: var(--ink); text-decoration: none; }
+.bar nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.3em; }
+.bar .who { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; color: var(--ink-soft); }
+
+table { width: 100%; border-collapse: collapse; background: var(--paper); }
+th, td { text-align: left; padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 0.875rem; color: var(--ink-soft); }
+tr.revoked td { color: var(--ink-soft); }
+.mode { font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.mode-live { color: var(--red); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+@media (max-width: 48rem) {
+  table, thead, tbody, tr, th, td { display: block; }
+  thead { display: none; }
+  tr { border-bottom: 1px solid var(--rule); padding: 0.5rem 0; }
+  td { border: 0; padding: 0.25rem 0.75rem; }
+}
