@@ -1,0 +1,34 @@
+# `vercel deploy` uploads from this folder. Send only what apps/web's build needs: the workspace
+# files, the web app, and the manifests pnpm checks against the lockfile. Never secrets
+# (.env.local), renders, Blender files or the Python services.
+/*
+!/package.json
+!/pnpm-lock.yaml
+!/pnpm-workspace.yaml
+
+!/apps
+/apps/*
+!/apps/web
+
+!/packages
+/packages/*
+!/packages/db
+/packages/db/*
+!/packages/db/package.json
+!/packages/protocol
+/packages/protocol/*
+!/packages/protocol/package.json
+
+!/avatar-assets
+/avatar-assets/*
+!/avatar-assets/web
+/avatar-assets/web/*
+!/avatar-assets/web/player
+/avatar-assets/web/player/*
+!/avatar-assets/web/player/package.json
+
+node_modules
+.next
+.env*
+*.tsbuildinfo
+next-env.d.ts
