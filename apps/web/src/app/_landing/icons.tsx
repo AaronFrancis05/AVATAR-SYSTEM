@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 // Monoline icons for the card captions, paths from Lucide (ISC licence), the set the Figma icons follow.
 const PATHS = {
   book: ["M12 7v14", "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"],
@@ -23,14 +25,21 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
 const FRAME =
   "M19.6875 3.17188C22.5266 3.17188 24.8281 5.47341 24.8281 8.3125V11.0889C24.4436 10.9899 24.0404 10.9375 23.625 10.9375H22.4219V8.3125C22.4219 6.80235 21.1977 5.57812 19.6875 5.57812H5.6875C4.17735 5.57812 2.95312 6.80235 2.95312 8.3125V17.0625C2.95312 18.5727 4.17735 19.7969 5.6875 19.7969H11.8125V21C11.8125 21.4154 11.8649 21.8186 11.9639 22.2031H5.6875C2.84841 22.2031 0.546875 19.9016 0.546875 17.0625V8.3125C0.546875 5.47341 2.84841 3.17188 5.6875 3.17188H19.6875Z";
 
-export function LogoMark() {
-  // Logo v1 (2026-11-19), exported from Figma "Logo / Inset mark" (node 28:90): the content frame
-  // with the avatar inset breaking out of its corner, a caption line inside. Files: public/brand/.
+export function LogoMark({ size = 36 }: { size?: number }) {
+  // Remwa Avatars logo v4 (Aaron, 2026-11-19): the content frame with the avatar inset breaking out of
+  // its corner, the inset holding Amara (stock avatar AV-01). Files: public/brand/, tools/design/make_logo.py.
+  const clip = `inset-${useId().replace(/:/g, "")}`;
   return (
-    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" focusable="false">
+    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" focusable="false">
+      <defs>
+        <clipPath id={clip}>
+          <rect x="13.5625" y="12.6875" width="13.125" height="11.375" rx="3.0625" />
+        </clipPath>
+      </defs>
       <path d={FRAME} fill="#14181F" />
       <rect x="13.5625" y="12.6875" width="13.125" height="11.375" rx="3.0625" fill="#1F4FD8" />
-      <rect x="16.625" y="19.4688" width="7" height="1.96875" rx="0.984375" fill="#FFFFFF" />
+      <image href="/brand/remwa-inset.webp" x="13.5625" y="12.6875" width="13.125" height="11.375"
+        preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip})`} />
     </svg>
   );
 }
