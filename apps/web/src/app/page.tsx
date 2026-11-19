@@ -9,7 +9,7 @@ import s from "./_landing/landing.module.css";
 // Facts only from PRODUCT.md: no customers, logos or prices beyond the free pilot are claimed.
 
 export const metadata = {
-  title: { absolute: "Avatar Platform · Talking avatars in Luganda, Swahili and English" },
+  title: { absolute: "Remwa Avatars · Talking avatars in Luganda, Swahili and English" },
   description:
     "A person speaks and an avatar answers out loud, with a face, a voice and captions. Built for classrooms, front desks and creators, starting with Luganda and Swahili.",
 };
@@ -49,7 +49,7 @@ export default function Home() {
       <header className={s.nav}>
         <a className={s.brand} href="/">
           <LogoMark />
-          Avatar Platform
+          Remwa Avatars
         </a>
         <nav className={s.links} aria-label="Main">
           <a href="#story">Product</a>
@@ -190,7 +190,7 @@ export default function Home() {
 
       <footer className={s.footer}>
         <div>
-          <a className={s.brand} href="/"><LogoMark />Avatar Platform</a>
+          <a className={s.brand} href="/"><LogoMark />Remwa Avatars</a>
           <p>Every avatar is labelled as AI. Every export carries content credentials (C2PA).</p>
         </div>
         <nav className={s.footCols} aria-label="Footer">

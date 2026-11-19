@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { CookieNotice } from "./_landing/cookie-notice";
 import "./globals.css";
 
-export const metadata = { title: { default: "Avatar Platform", template: "%s · Avatar Platform" } };
+export const metadata = { title: { default: "Remwa Avatars", template: "%s · Remwa Avatars" } };
 
 const head = Archivo({ subsets: ["latin"], variable: "--font-head", axes: ["wdth"] });
 const body = Atkinson_Hyperlegible({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-body" });

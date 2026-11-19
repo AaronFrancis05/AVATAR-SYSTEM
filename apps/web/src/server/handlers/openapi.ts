@@ -76,7 +76,7 @@ let doc: unknown;
 export function openApiDocument(): unknown {
   doc ??= new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",
-    info: { title: "Avatar Platform API", version: "1.0.0",
+    info: { title: "Remwa Avatars API", version: "1.0.0",
       description: "REST v1. Errors are `{ \"error\": { \"code\", \"message\", \"details\"? } }`. Lists are newest first; " +
         "page with `before` set to the last item's created_at." },
     servers: [{ url: "/api/v1" }],

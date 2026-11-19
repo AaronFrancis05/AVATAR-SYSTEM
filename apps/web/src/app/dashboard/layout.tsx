@@ -6,7 +6,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   return (
     <>
       <header className="bar">
-        <span className="wordmark">Avatar Platform</span>
+        <span className="wordmark">Remwa Avatars</span>
         <nav aria-label="Dashboard">
           <a href="/dashboard/keys" aria-current="page">API keys</a>
         </nav>

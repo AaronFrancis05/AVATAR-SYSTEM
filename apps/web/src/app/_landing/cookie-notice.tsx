@@ -53,7 +53,7 @@ export function CookieNotice() {
     <section className={c.box} role="region" aria-labelledby="cookie-title">
       {view === "notice" ? (
         <>
-          <h2 id="cookie-title" className={c.title}>Cookies on Avatar Platform</h2>
+          <h2 id="cookie-title" className={c.title}>Cookies on Remwa Avatars</h2>
           <p className={c.text}>
             We use essential cookies to keep you signed in and remember your language. With your OK we also count
             which pages help people. We never use advertising cookies. <a href="/privacy#cookies">Privacy policy</a>

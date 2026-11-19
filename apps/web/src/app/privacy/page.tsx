@@ -18,7 +18,7 @@ export default function Privacy() {
   return (
     <>
       <header className="bar">
-        <a className="wordmark" href="/" style={{ color: "var(--ink)", textDecoration: "none" }}>Avatar Platform</a>
+        <a className="wordmark" href="/" style={{ color: "var(--ink)", textDecoration: "none" }}>Remwa Avatars</a>
       </header>
       <main className="narrow" style={{ maxWidth: "44rem" }}>
         <h1>Privacy policy</h1>
