@@ -1,5 +1,6 @@
 import { Archivo, Atkinson_Hyperlegible } from "next/font/google";
 import type { ReactNode } from "react";
+import { CookieNotice } from "./_landing/cookie-notice";
 import "./globals.css";
 
 export const metadata = { title: { default: "Avatar Platform", template: "%s · Avatar Platform" } };
@@ -7,11 +8,15 @@ export const metadata = { title: { default: "Avatar Platform", template: "%s · 
 const head = Archivo({ subsets: ["latin"], variable: "--font-head", axes: ["wdth"] });
 const body = Atkinson_Hyperlegible({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-body" });
 
-// The public site and the full dashboard are later steps (PLAN.md). The API lives under /api/v1.
+// The landing page is v3 (approved 2026-11-19); the full dashboard is a later step (PLAN.md).
+// The cookie notice sits on every page (Aaron, 2026-11-17). The API lives under /api/v1.
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${head.variable} ${body.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <CookieNotice />
+      </body>
     </html>
   );
 }

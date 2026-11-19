@@ -1,0 +1,43 @@
+import { CookieSettingsLink } from "../_landing/cookie-notice";
+
+// Text from Figma "Public / Privacy policy" (node 40:532). A pilot draft: it needs a lawyer's review
+// and the legal entity details before anyone outside the team uses the platform (PLAN.md).
+export const metadata = { title: "Privacy policy" };
+
+const SECTIONS: [string, string, string][] = [
+  ["who-we-are", "Who we are", "[Legal entity name, address and registration number to be added before launch.] Contact: privacy@[domain to be confirmed]."],
+  ["what-we-collect", "What we collect", "Account details (name, work email). What you set up: personas, documents you upload, tools. Conversations: the audio is processed live and not stored unless a customer turns on recording and you agree; transcripts are stored. Usage: minutes, reply times and costs per session."],
+  ["your-face-and-voice", "Your face and voice", "We make an avatar of a real person only after they read a random phrase on camera and the check passes. They can revoke at any time with their link or identity code. Within 10 minutes every avatar made from their likeness stops working, live sessions using it end, and derived files are deleted. They receive a deletion certificate."],
+  ["how-long-we-keep-it", "How long we keep it", "Raw consent and training video: 30 days. Transcripts: 30 days. Rendered videos: 90 days. Session records: 1 year. Audit log of consent and safety actions: 3 years, never edited."],
+  ["where-it-is-processed", "Where it is processed", "Storage and our own speech and video servers are in Stockholm, Sweden (EU). To answer you, the text of a conversation is sent to the language-model providers a customer has chosen (currently Groq and Google Gemini) and, for Luganda and Swahili speech, to Sunbird AI. Some of these process data outside the EU."],
+  ["your-rights", "Your rights", "You can ask for a copy of your data or for it to be deleted, and we answer within 30 days. You can complain to Uganda's Personal Data Protection Office or, in the EU, your national data protection authority."],
+  ["cookies", "Cookies", "Essential cookies keep you signed in and remember your language. Analytics cookies are off unless you allow them. We use no advertising cookies. Change your choice from Cookie settings at the bottom of any page."],
+];
+
+export default function Privacy() {
+  return (
+    <>
+      <header className="bar">
+        <a className="wordmark" href="/" style={{ color: "var(--ink)", textDecoration: "none" }}>Avatar Platform</a>
+      </header>
+      <main className="narrow" style={{ maxWidth: "44rem" }}>
+        <h1>Privacy policy</h1>
+        <p className="notice" role="note">
+          Draft for the pilot. It must be reviewed by a lawyer before anyone outside the team uses the platform.
+        </p>
+        <p className="lede">Last updated 17 November 2026</p>
+        <nav aria-label="On this page">
+          <p><strong>On this page</strong></p>
+          <ul>{SECTIONS.map(([id, title]) => <li key={id}><a href={`#${id}`}>{title}</a></li>)}</ul>
+        </nav>
+        {SECTIONS.map(([id, title, body]) => (
+          <section key={id} aria-labelledby={id}>
+            <h2 id={id}>{title}</h2>
+            <p>{body}</p>
+          </section>
+        ))}
+        <p><CookieSettingsLink className="quiet" /></p>
+      </main>
+    </>
+  );
+}
