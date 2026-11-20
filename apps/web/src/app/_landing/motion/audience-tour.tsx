@@ -3,7 +3,7 @@
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import s from "../landing.module.css";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -42,8 +42,32 @@ const AUDIENCES = [
   },
 ] as const;
 
+// Looping clips (infra/modal/audience_app.py): VP9 WebM with alpha. Safari plays WebM but drops the
+// alpha (a black box), and reduced motion wants stills, so both keep the image, which is also the poster.
+function canPlayClips() {
+  const ua = navigator.userAgent;
+  const safari = /safari/i.test(ua) && !/chrome|chromium|crios|edg|android|fxios|firefox/i.test(ua);
+  return !safari && !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+    document.createElement("video").canPlayType('video/webm; codecs="vp9"') !== "";
+}
+
 export function AudienceTour() {
   const root = useRef<HTMLElement>(null);
+  const [clips, setClips] = useState(false);
+  useEffect(() => { setClips(canPlayClips()); }, []);
+
+  // Play only the clips on screen.
+  useEffect(() => {
+    if (!clips) return;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const v = e.target as HTMLVideoElement;
+        if (e.isIntersecting) v.play().catch(() => {}); else v.pause();
+      }
+    }, { rootMargin: "200px" });
+    root.current!.querySelectorAll("video").forEach((v) => io.observe(v));
+    return () => io.disconnect();
+  }, [clips]);
 
   useGSAP(() => {
     const mm = gsap.matchMedia();
@@ -71,7 +95,7 @@ export function AudienceTour() {
       });
     });
     return () => mm.revert();
-  }, { scope: root });
+  }, { scope: root, dependencies: [clips], revertOnUpdate: true });
 
   return (
     <section ref={root} id="audiences" className={s.tour} aria-labelledby="tour-title">
@@ -84,7 +108,10 @@ export function AudienceTour() {
         {AUDIENCES.map((a) => (
           <article key={a.key} className={`${s.tourCard} ${s[a.tint]}`} aria-labelledby={`aud-${a.key}`}>
             <div className={s.tourMedia}>
-              <img className={s.tourIsland} src={`/landing/v5/${a.key}.webp`} width={1000} height={1000} alt="" loading="lazy" />
+              {clips
+                ? <video className={s.tourIsland} src={`/landing/v5/clips/${a.key}.webm`} poster={`/landing/v5/${a.key}.webp`}
+                    width={800} height={800} muted loop playsInline preload="metadata" aria-hidden="true" />
+                : <img className={s.tourIsland} src={`/landing/v5/${a.key}.webp`} width={1000} height={1000} alt="" loading="lazy" />}
               <img className={s.tourProp} src={`/landing/v5/props/${a.prop}.webp`} width={320} height={320} alt="" loading="lazy" />
               <p className={s.tourCaption}>
                 <span className={s.liveDot} aria-hidden="true" />
