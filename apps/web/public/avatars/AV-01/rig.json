@@ -1,0 +1,319 @@
+{
+  "id": "AV-01",
+  "humanoid": {
+    "hips": "pelvis",
+    "spine": "spine_01",
+    "chest": "spine_02",
+    "upperChest": "spine_03",
+    "neck": "neck_01",
+    "head": "head",
+    "leftShoulder": "clavicle_l",
+    "leftUpperArm": "upperarm_l",
+    "leftLowerArm": "lowerarm_l",
+    "leftHand": "hand_l",
+    "rightShoulder": "clavicle_r",
+    "rightUpperArm": "upperarm_r",
+    "rightLowerArm": "lowerarm_r",
+    "rightHand": "hand_r",
+    "leftUpperLeg": "thigh_l",
+    "leftLowerLeg": "calf_l",
+    "leftFoot": "foot_l",
+    "leftToes": "ball_l",
+    "rightUpperLeg": "thigh_r",
+    "rightLowerLeg": "calf_r",
+    "rightFoot": "foot_r",
+    "rightToes": "ball_r",
+    "leftThumbMetacarpal": "thumb_01_l",
+    "leftThumbProximal": "thumb_02_l",
+    "leftThumbDistal": "thumb_03_l",
+    "leftIndexProximal": "index_01_l",
+    "leftIndexIntermediate": "index_02_l",
+    "leftIndexDistal": "index_03_l",
+    "leftMiddleProximal": "middle_01_l",
+    "leftMiddleIntermediate": "middle_02_l",
+    "leftMiddleDistal": "middle_03_l",
+    "leftRingProximal": "ring_01_l",
+    "leftRingIntermediate": "ring_02_l",
+    "leftRingDistal": "ring_03_l",
+    "leftLittleProximal": "pinky_01_l",
+    "leftLittleIntermediate": "pinky_02_l",
+    "leftLittleDistal": "pinky_03_l",
+    "rightThumbMetacarpal": "thumb_01_r",
+    "rightThumbProximal": "thumb_02_r",
+    "rightThumbDistal": "thumb_03_r",
+    "rightIndexProximal": "index_01_r",
+    "rightIndexIntermediate": "index_02_r",
+    "rightIndexDistal": "index_03_r",
+    "rightMiddleProximal": "middle_01_r",
+    "rightMiddleIntermediate": "middle_02_r",
+    "rightMiddleDistal": "middle_03_r",
+    "rightRingProximal": "ring_01_r",
+    "rightRingIntermediate": "ring_02_r",
+    "rightRingDistal": "ring_03_r",
+    "rightLittleProximal": "pinky_01_r",
+    "rightLittleIntermediate": "pinky_02_r",
+    "rightLittleDistal": "pinky_03_r"
+  },
+  "meshes": [
+    "Body",
+    "Top"
+  ],
+  "correctives": [
+    {
+      "key": "corr_elbow_bend_l",
+      "bone": "lowerarm_l",
+      "reading": "swing_x",
+      "sign": 1.0,
+      "start": 0.9,
+      "full": 1.57
+    },
+    {
+      "key": "corr_elbow_bend_r",
+      "bone": "lowerarm_r",
+      "reading": "swing_x",
+      "sign": 1.0,
+      "start": 0.9,
+      "full": 1.57
+    },
+    {
+      "key": "corr_shoulder_raise_l",
+      "bone": "upperarm_l",
+      "reading": "swing_z",
+      "sign": 1.0,
+      "start": 0.2,
+      "full": 1.8
+    },
+    {
+      "key": "corr_shoulder_raise_r",
+      "bone": "upperarm_r",
+      "reading": "swing_z",
+      "sign": -1.0,
+      "start": 0.2,
+      "full": 1.8
+    },
+    {
+      "key": "corr_shoulder_forward_l",
+      "bone": "upperarm_l",
+      "reading": "swing_x",
+      "sign": 1.0,
+      "start": 0.2,
+      "full": 1.1
+    },
+    {
+      "key": "corr_shoulder_forward_r",
+      "bone": "upperarm_r",
+      "reading": "swing_x",
+      "sign": 1.0,
+      "start": 0.2,
+      "full": 1.1
+    },
+    {
+      "key": "corr_knuckle_index_01_l",
+      "bone": "index_01_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.31
+    },
+    {
+      "key": "corr_knuckle_index_01_r",
+      "bone": "index_01_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.31
+    },
+    {
+      "key": "corr_knuckle_index_02_l",
+      "bone": "index_02_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.66
+    },
+    {
+      "key": "corr_knuckle_index_02_r",
+      "bone": "index_02_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.66
+    },
+    {
+      "key": "corr_knuckle_index_03_l",
+      "bone": "index_03_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 0.96
+    },
+    {
+      "key": "corr_knuckle_index_03_r",
+      "bone": "index_03_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 0.96
+    },
+    {
+      "key": "corr_knuckle_middle_01_l",
+      "bone": "middle_01_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.4
+    },
+    {
+      "key": "corr_knuckle_middle_01_r",
+      "bone": "middle_01_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.4
+    },
+    {
+      "key": "corr_knuckle_middle_02_l",
+      "bone": "middle_02_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.66
+    },
+    {
+      "key": "corr_knuckle_middle_02_r",
+      "bone": "middle_02_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.66
+    },
+    {
+      "key": "corr_knuckle_middle_03_l",
+      "bone": "middle_03_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 0.96
+    },
+    {
+      "key": "corr_knuckle_middle_03_r",
+      "bone": "middle_03_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 0.96
+    },
+    {
+      "key": "corr_knuckle_ring_01_l",
+      "bone": "ring_01_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.48
+    },
+    {
+      "key": "corr_knuckle_ring_01_r",
+      "bone": "ring_01_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.48
+    },
+    {
+      "key": "corr_knuckle_ring_02_l",
+      "bone": "ring_02_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.66
+    },
+    {
+      "key": "corr_knuckle_ring_02_r",
+      "bone": "ring_02_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.66
+    },
+    {
+      "key": "corr_knuckle_ring_03_l",
+      "bone": "ring_03_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 0.96
+    },
+    {
+      "key": "corr_knuckle_ring_03_r",
+      "bone": "ring_03_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 0.96
+    },
+    {
+      "key": "corr_knuckle_pinky_01_l",
+      "bone": "pinky_01_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.57
+    },
+    {
+      "key": "corr_knuckle_pinky_01_r",
+      "bone": "pinky_01_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.57
+    },
+    {
+      "key": "corr_knuckle_pinky_02_l",
+      "bone": "pinky_02_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.66
+    },
+    {
+      "key": "corr_knuckle_pinky_02_r",
+      "bone": "pinky_02_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 1.66
+    },
+    {
+      "key": "corr_knuckle_pinky_03_l",
+      "bone": "pinky_03_l",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 0.87
+    },
+    {
+      "key": "corr_knuckle_pinky_03_r",
+      "bone": "pinky_03_r",
+      "reading": "swing_angle",
+      "sign": 1.0,
+      "start": 0.5,
+      "full": 0.87
+    }
+  ],
+  "twist_bones": [
+    {
+      "bone": "lowerarm_twist_01_l",
+      "source": "hand_l",
+      "axis": "Y",
+      "share": 0.5
+    },
+    {
+      "bone": "lowerarm_twist_01_r",
+      "source": "hand_r",
+      "axis": "Y",
+      "share": 0.5
+    }
+  ],
+  "corrective_weight": "clamp((sign * reading - start) / (full - start), 0, 1)",
+  "twist_rotation": "share of the source bone's twist about its Y axis, about the twist bone's Y axis"
+}

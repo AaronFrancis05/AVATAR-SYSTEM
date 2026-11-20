@@ -12,6 +12,8 @@ loadEnvConfig(REPO, process.env.NODE_ENV !== "production", undefined, true);
 const config: NextConfig = {
   outputFileTracingRoot: REPO,
   poweredByHeader: false,
+  // The live-talk player and its viseme protocol are workspace packages shipped as TypeScript source.
+  transpilePackages: ["@avatar/player", "@avatar/protocol"],
 };
 
 export default config;

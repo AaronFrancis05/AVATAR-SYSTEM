@@ -1,0 +1,128 @@
+"use client";
+
+import { AvatarPlayer, type AvatarHandle } from "@avatar/player/player";
+import { Talk } from "@avatar/player/talk";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { useCallback, useEffect, useRef, useState } from "react";
+import s from "../../_app/app.module.css";
+import { Icon } from "../../_landing/icons";
+import { endTalk, startTalk } from "./actions";
+
+// Live talk with a saved persona (FR-RTS-01): the 3D avatar on its idle loop, the agent's voice,
+// and mouth shapes from its viseme chunks (VisemeChunk in @avatar/protocol). Browser only.
+
+const VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "aa", "E", "ih", "oh", "ou"];
+/** Avatars whose web export is in public/avatars/<spec> (LOD1, rig rules, idle motion). */
+const MODELS = new Set(["AV-01"]);
+/** The agent worker joins within a few seconds when it runs; after this, say it is not running. */
+const AGENT_WAIT_MS = 25_000;
+
+type Phase = "idle" | "connecting" | "waiting" | "talking" | "error";
+
+function Framing() {
+  useFrame(({ camera }) => {
+    camera.position.set(0, 1.4, 1.9);
+    camera.lookAt(0, 1.3, 0);
+  });
+  return null;
+}
+
+export function LiveTalk({ personaId, spec, name }: { personaId: string; spec: string | null; name: string }) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [message, setMessage] = useState("");
+  const talk = useRef<Talk | null>(null);
+  const session = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const model = spec && MODELS.has(spec) ? `/avatars/${spec}` : null;
+
+  const stop = useCallback(async (next: Phase = "idle", text = "") => {
+    if (timer.current) clearTimeout(timer.current);
+    const t = talk.current, id = session.current;
+    talk.current = session.current = null;
+    setPhase(next);
+    setMessage(text);
+    await t?.stop().catch(() => undefined);
+    if (id) await endTalk(id).catch(() => undefined);
+  }, []);
+
+  useEffect(() => () => { void stop(); }, [stop]);
+
+  async function start() {
+    setPhase("connecting");
+    setMessage("");
+    const t = new Talk();
+    talk.current = t;
+    t.onAgentAudio = () => {
+      if (timer.current) clearTimeout(timer.current);
+      setPhase("talking");
+    };
+    try {
+      await t.start(() => undefined, async () => {
+        const r = await startTalk(personaId);
+        if (!r.ok) throw new Error(r.error);
+        session.current = r.sessionId;
+        return { url: r.url, token: r.token, room: r.room };
+      });
+      if (talk.current !== t) return;
+      setPhase((p) => (p === "talking" ? p : "waiting"));
+      timer.current = setTimeout(() => {
+        if (talk.current === t) {
+          void stop("error", `${name} did not join. During the pilot, live talk only works while the Remwa agent is running. Try again later.`);
+        }
+      }, AGENT_WAIT_MS);
+    } catch (e) {
+      const text = e instanceof Error && e.message ? e.message : "Live talk could not start.";
+      const mic = /permission|notallowed|denied/i.test(text);
+      await stop("error", mic ? "Allow the microphone to talk, then try again." : text);
+    }
+  }
+
+  const onFrame = useCallback((avatar: AvatarHandle) => {
+    const w = talk.current?.weights() ?? {};
+    for (const v of VISEMES) avatar.rig.setKey(v, w[v] ?? 0);
+  }, []);
+
+  const busy = phase === "connecting" || phase === "waiting";
+  const status = {
+    idle: "Press start, then speak. It answers out loud.",
+    connecting: "Connecting…",
+    waiting: `Waiting for ${name} to join…`,
+    talking: "Live. Speak when you are ready.",
+    error: message,
+  }[phase];
+
+  return (
+    <div className={s.card} style={{ display: "grid", gap: "0.875rem", padding: "1rem" }}>
+      <div className={s.sand} style={{ position: "relative", height: "min(26rem, 52vh)", borderRadius: 18, overflow: "hidden" }}>
+        {model ? (
+          <Canvas camera={{ fov: 30, near: 0.05, far: 20 }} dpr={[1, 2]} gl={{ alpha: true }} aria-label={`${name}, 3D avatar`}>
+            <ambientLight intensity={0.35} />
+            <directionalLight position={[1.8, 2.6, 2.4]} intensity={3.0} />
+            <directionalLight position={[-2.2, 1.4, 1.6]} intensity={0.9} />
+            <directionalLight position={[0, 2.2, -2.5]} intensity={1.2} />
+            <Framing />
+            <AvatarPlayer avatarUrl={`${model}/lod1.glb`} rigUrl={`${model}/rig.json`} motionUrl={`${model}/idle.motion.glb`}
+              clip="MO-IDLE-01" onFrame={onFrame} />
+          </Canvas>
+        ) : (
+          <p className={s.muted} style={{ position: "absolute", inset: "auto 1rem 1rem", margin: 0 }}>
+            The 3D model for this avatar is not published yet.
+          </p>
+        )}
+        {phase === "talking" && (
+          <span className={s.pill} style={{ position: "absolute", left: "0.75rem", top: "0.75rem" }}>
+            <span className={s.liveDot} aria-hidden="true" />Live
+          </span>
+        )}
+      </div>
+      <p role="status" className={phase === "error" ? s.error : s.muted} style={{ margin: 0 }}>{status}</p>
+      <div style={{ display: "flex", gap: "0.5rem" }}>
+        {phase === "talking" || busy
+          ? <button type="button" className={`${s.btn} ${s.secondary}`} onClick={() => void stop()}>End</button>
+          : <button type="button" className={`${s.btn} ${s.primary}`} onClick={() => void start()} disabled={!model}>
+              <Icon name="mic" size={16} />{phase === "error" ? "Try again" : "Start talking"}
+            </button>}
+      </div>
+    </div>
+  );
+}

@@ -1,9 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useActionState, useState } from "react";
 import s from "../../_app/app.module.css";
 import { Icon } from "../../_landing/icons";
 import { savePersona, type SetupState } from "./actions";
+
+// three.js and LiveKit run in the browser only, and only this step needs them.
+const LiveTalk = dynamic(() => import("../talk/live-talk").then((m) => m.LiveTalk), { ssr: false });
 
 // First avatar setup (onboarding C, Figma 125:120). Steps 1 to 3 are one form that saves the
 // persona (FR-PER-01); steps 4 and 5 only open once it is saved. Fields stay mounted while
@@ -64,7 +68,7 @@ export function SetupWizard({ avatars, voices, initial, startStep }: {
     : `curl -X POST https://<your-host>/api/v1/sessions \\\n  -H "Authorization: Bearer $REMWA_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"persona_id": "${initial.persona}", "mode": "3d"}'`;
 
   return (
-    <div className={s.wizard}>
+    <div className={`${s.wizard} ${step === 3 ? s.wizardWide : ""}`}>
       <nav className={s.stepper} aria-label="Setup steps">
         <p className={s.overline}>New avatar</p>
         <ol>
@@ -165,14 +169,10 @@ export function SetupWizard({ avatars, voices, initial, startStep }: {
         {step === 3 && (
           <section style={{ flex: 1, display: "flex", flexDirection: "column", gap: "0.875rem" }}>
             <h1 className={`${s.head} ${s.stepTitle}`}>Test it.</h1>
-            <p className={s.notice}>
-              Saved. Live talk in the browser is not hosted yet during the pilot, so this step shows the greeting
-              your avatar opens with. Your app can already start sessions through the API on the next step.
+            <p className={s.muted} style={{ margin: 0 }}>
+              Saved. Talk to {v.name} here before you share it. It opens with &ldquo;<span lang={v.language}>{v.greeting || lang.hello}</span>&rdquo;
             </p>
-            <div className={s.card}>
-              <p className={s.overline}>{v.name} says</p>
-              <p style={{ fontSize: "1.25rem", margin: "0.5rem 0 0" }} lang={v.language}>{v.greeting || lang.hello}</p>
-            </div>
+            {initial.persona && <LiveTalk personaId={initial.persona} spec={avatar?.spec ?? null} name={v.name} />}
             <div className={s.formNav}>
               <button type="button" className={`${s.btn} ${s.ghost}`} onClick={() => go(2)}>Edit instructions</button>
               <button type="button" className={`${s.btn} ${s.primary}`} onClick={() => go(4)}>Continue</button>
@@ -202,7 +202,7 @@ export function SetupWizard({ avatars, voices, initial, startStep }: {
         )}
       </div>
 
-      <aside className={`${s.preview} ${avatar?.spec === "AV-02" ? s.sage : s.sand}`} aria-label="Preview">
+      {step !== 3 && <aside className={`${s.preview} ${avatar?.spec === "AV-02" ? s.sage : s.sand}`} aria-label="Preview">
         <div className={s.bubbles}>
           <span className={`${s.bubble} ${s.bubbleDark}`}>
             <span className={s.overline} style={{ display: "block" }}>{v.name || "Your avatar"} · {lang.name}</span>
@@ -211,7 +211,7 @@ export function SetupWizard({ avatars, voices, initial, startStep }: {
           {v.system_prompt && <span className={s.bubble} style={{ whiteSpace: "pre-line" }}>{v.system_prompt.slice(0, 140)}{v.system_prompt.length > 140 ? "…" : ""}</span>}
         </div>
         {avatar?.portrait && <img className={s.previewImg} src={avatar.portrait} alt={`${avatar.name}, the avatar you picked`} width={640} height={740} />}
-      </aside>
+      </aside>}
     </div>
   );
 }

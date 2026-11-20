@@ -84,7 +84,7 @@ export default async function Home() {
                 const a = byId.get(p.avatar_id);
                 const src = a ? portrait(a) : null;
                 return (
-                  <a key={p.id} className={s.avatarCard} href={`/dashboard/setup?persona=${p.id}`}>
+                  <a key={p.id} className={s.avatarCard} href={`/dashboard/setup?persona=${p.id}&step=4`} title={`Talk to ${p.name}`}>
                     <span className={`${s.avatarThumb} ${a?.spec === "AV-02" ? s.sage : s.sand}`}>
                       <span className={s.badge}>{p.status === "active" ? "Active" : "Off"}</span>
                       {src && <img src={src} alt="" width={320} height={370} />}
