@@ -18,3 +18,43 @@ MO-IDLE:
   date: 2026-11-16
   files: [motion/master/idle.blend]
   note: keyframed by script on AV-01's rig, no outside motion data; actions MO-IDLE-01 to 04
+POLYHAVEN-PROPS:
+  source: https://polyhaven.com (models, glTF 1k)
+  licence: CC0
+  author: per model, see third_party/polyhaven/<id>/info.json
+  date: 2026-11-19
+  files: [third_party/polyhaven/]
+  fetch: tools/design/fetch_outside_assets.py (folder git-ignored)
+  models:
+    CashRegister_01: Joe Seabuhr
+    Megaphone_01: Ethan Simon-Law
+    SchoolChair_01: Ethan Place
+    SchoolDesk_01: Ethan Place
+    alarm_clock_01: Yann Kervran, James Ray Cock
+    bananas: Alexander Shulha
+    book_encyclopedia_set_01: John Malcolm
+    clipboard: ProgrammerOnCoffee
+    flood_lights: James Ray Cock
+    food_avocado_01: Oliver Harries
+    medical_box: Ulan Cabanilla
+    potted_plant_01: Rico Cilliers
+    potted_plant_04: James Ray Cock
+    standing_chalkboard_01: ParzivalCG
+    vintage_video_camera: James Ray Cock, Jenelle van Heerden
+    wicker_basket_01: Kuutti Siitonen
+  note: props for the landing v5 audience scenes (render_audience_scenes.py); no people, no likeness
+POLYHAVEN-HDRI:
+  source: https://polyhaven.com/a/studio_small_09
+  licence: CC0
+  author: Sergej Majboroda
+  date: 2026-11-19
+  files: [third_party/polyhaven/hdri/studio_small_09_1k.hdr]
+  fetch: tools/design/fetch_outside_assets.py
+3DICONS:
+  source: https://3dicons.co (v1, color style, dynamic angle, 400 px renders)
+  licence: CC0
+  author: Vijay Verma (realvjy)
+  date: 2026-11-19
+  files: [third_party/3dicons/]
+  fetch: tools/design/fetch_outside_assets.py (white backdrop keyed to transparency)
+  note: 21 icons used as floating 3D props on the landing page and onboarding
