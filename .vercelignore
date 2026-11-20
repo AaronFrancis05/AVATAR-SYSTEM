@@ -18,6 +18,7 @@
 !/packages/protocol
 /packages/protocol/*
 !/packages/protocol/package.json
+!/packages/protocol/src
 
 !/avatar-assets
 /avatar-assets/*
@@ -26,6 +27,8 @@
 !/avatar-assets/web/player
 /avatar-assets/web/player/*
 !/avatar-assets/web/player/package.json
+# The live-talk player and its protocol ship as TypeScript source (transpilePackages in apps/web).
+!/avatar-assets/web/player/src
 
 node_modules
 .next
