@@ -1,5 +1,8 @@
 """The live agent worker (services/agent) hosted on Modal: one always-on CPU container.
 
+Not in use: Aaron chose LiveKit Cloud's agent hosting on 2026-11-20 (infra/livekit-agent), which
+bills per conversation minute instead of around the clock. Never deployed; its secret was deleted.
+
     cd infra/modal
     uv run python agent_app.py secret          # copy the worker's keys from .env.local to the Modal secret
     uv run modal deploy agent_app.py           # start (or update) the hosted worker
