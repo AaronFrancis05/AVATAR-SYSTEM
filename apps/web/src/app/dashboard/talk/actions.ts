@@ -52,11 +52,12 @@ export async function endTalk(sessionId: string): Promise<void> {
   const { data } = await db().from("sessions").select("room, state, started_at").eq("id", id.data).eq("org_id", m.orgId)
     .eq("end_user_ref", `dashboard:${who.id}`).maybeSingle();
   if (!data || FINAL.includes(data.state as string)) return;
-  if (data.room) await closeRoom(data.room as string);
   // The agent writes active_seconds only when it ends the session itself, and leaves a session
   // already ended alone, so count the time here: from when the agent marked it active to now.
   const now = new Date();
   const active = data.started_at ? Math.max(0, (now.getTime() - new Date(data.started_at as string).getTime()) / 1000) : 0;
   await db().from("sessions").update({ state: "ended", ended_at: now.toISOString(), end_reason: "client",
     active_seconds: Math.round(active * 1000) / 1000 }).eq("id", id.data).not("state", "in", "(ended,failed)");
+  // Then close the room, which can take up to 5 s; the session is already recorded as ended.
+  if (data.room) await closeRoom(data.room as string);
 }
