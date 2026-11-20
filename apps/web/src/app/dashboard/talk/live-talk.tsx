@@ -14,8 +14,11 @@ import { endTalk, startTalk } from "./actions";
 const VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "aa", "E", "ih", "oh", "ou"];
 /** Avatars whose web export is in public/avatars/<spec> (LOD1, rig rules, idle motion). */
 const MODELS = new Set(["AV-01"]);
-/** The agent worker joins within a few seconds when it runs; after this, say it is not running. */
-const AGENT_WAIT_MS = 25_000;
+/**
+ * The agent runs on LiveKit Cloud (infra/livekit-agent). On the free plan it sleeps when idle and
+ * takes 10 to 20 s to wake, on top of the join; after this long, say it did not come.
+ */
+const AGENT_WAIT_MS = 45_000;
 
 type Phase = "idle" | "connecting" | "waiting" | "talking" | "error";
 
@@ -67,7 +70,7 @@ export function LiveTalk({ personaId, spec, name }: { personaId: string; spec: s
       setPhase((p) => (p === "talking" ? p : "waiting"));
       timer.current = setTimeout(() => {
         if (talk.current === t) {
-          void stop("error", `${name} did not join. During the pilot, live talk only works while the Remwa agent is running. Try again later.`);
+          void stop("error", `${name} did not join. Try again in a minute; if it keeps happening, the pilot's monthly talk minutes may be used up.`);
         }
       }, AGENT_WAIT_MS);
     } catch (e) {
@@ -86,7 +89,7 @@ export function LiveTalk({ personaId, spec, name }: { personaId: string; spec: s
   const status = {
     idle: "Press start, then speak. It answers out loud.",
     connecting: "Connecting…",
-    waiting: `Waiting for ${name} to join…`,
+    waiting: `Waiting for ${name} to join. The first call after a quiet spell can take up to half a minute.`,
     talking: "Live. Speak when you are ready.",
     error: message,
   }[phase];
