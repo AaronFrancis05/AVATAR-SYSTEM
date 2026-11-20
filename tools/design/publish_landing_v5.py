@@ -6,6 +6,7 @@ Inputs:
     avatar-assets/renders/marketing/audiences/{hero,education,health,media,service}.png
         from scripts/blender/export/render_audience_scenes.py (transparent, shadow catcher)
     avatar-assets/assets/third_party/3dicons/<name>.png  (tools/design/fetch_outside_assets.py, CC0)
+    avatar-assets/renders/marketing/AV-0x/portrait.png   (our stock avatars, to apps/web/public/avatars)
 """
 from pathlib import Path
 
@@ -15,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[2]
 RENDERS = ROOT / "avatar-assets" / "renders" / "marketing" / "audiences"
 ICONS = ROOT / "avatar-assets" / "assets" / "third_party" / "3dicons"
 OUT = ROOT / "apps" / "web" / "public" / "landing" / "v5"
+AVATAR_OUT = ROOT / "apps" / "web" / "public" / "avatars"
+PORTRAITS = ROOT / "avatar-assets" / "renders" / "marketing"
+AVATARS = ["AV-01", "AV-02"]  # stock avatars: transparent head-and-shoulders portraits for the app
 SCENES = {"hero": 1600, "education": 1000, "health": 1000, "media": 1000, "service": 1000}
 PROPS = ["chat-bubble", "notebook", "heart", "megaphone", "bag", "mic", "computer", "file-text", "link",
          "shield", "bulb", "calender", "map-pin", "rocket", "star"]
@@ -53,7 +57,12 @@ def main():
         total += webp(RENDERS / f"{name}.png", OUT / f"{name}.webp", w, 84, scene=True)
     for name in PROPS:
         total += webp(ICONS / f"{name}.png", OUT / "props" / f"{name}.webp", 320, 86)
-    print(f"{len(SCENES) + len(PROPS)} files, {total / 1e6:.2f} MB -> {OUT}")
+    for spec in AVATARS:
+        im = Image.open(PORTRAITS / spec / "portrait.png").convert("RGBA")
+        cut = ROOT / "avatar-assets" / "renders" / "marketing" / spec / "portrait-cut.png"
+        im.crop(im.getchannel("A").getbbox()).save(cut)
+        total += webp(cut, AVATAR_OUT / f"{spec}.webp", 640, 86)
+    print(f"{len(SCENES) + len(PROPS) + len(AVATARS)} files, {total / 1e6:.2f} MB -> {OUT}")
 
 
 if __name__ == "__main__":

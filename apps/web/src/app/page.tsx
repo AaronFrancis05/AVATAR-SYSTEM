@@ -45,12 +45,12 @@ export default function Home() {
             <a href="#audiences">Use cases</a>
             <a href="#how">How it works</a>
             <a href="#consent">Safety</a>
-            <a href="#pilot">Pricing</a>
+            <a href="/pricing">Pricing</a>
             <a href="/api/v1/openapi.json">Developers</a>
           </nav>
           <div className={s.navActions}>
             <a className={`${s.btn} ${s.btnSm} ${s.ghost}`} href="/login">Sign in</a>
-            <a className={`${s.btn} ${s.btnSm} ${s.primary}`} href="/login">Join the pilot</a>
+            <a className={`${s.btn} ${s.btnSm} ${s.primary}`} href="/start">Join the pilot</a>
           </div>
         </div>
       </header>
@@ -71,7 +71,7 @@ export default function Home() {
             a voice and captions, in about a second and a half.
           </p>
           <div className={s.ctas}>
-            <Magnet padding={60} magnetStrength={4}><a className={`${s.btn} ${s.primary}`} href="/login">Join the free pilot</a></Magnet>
+            <Magnet padding={60} magnetStrength={4}><a className={`${s.btn} ${s.primary}`} href="/start">Join the free pilot</a></Magnet>
             <a className={`${s.btn} ${s.secondary}`} href="#audiences">See who it is for</a>
           </div>
           <HeroStage />
@@ -154,7 +154,7 @@ export default function Home() {
             <p className={s.overline}>Free pilot</p>
             <h2 id="pilot-title" className={`${s.head} ${s.h2}`}>30 live minutes and 5 video minutes, free.</h2>
             <p>For schools, clinics, media teams and shops in Uganda while we test with real people. Test mode only: no card needed, nothing is charged.</p>
-            <Magnet padding={70} magnetStrength={4}><a className={`${s.btn} ${s.light}`} href="/login">Join the free pilot</a></Magnet>
+            <Magnet padding={70} magnetStrength={4}><a className={`${s.btn} ${s.light}`} href="/start">Join the free pilot</a></Magnet>
           </div>
         </section>
       </main>
@@ -166,7 +166,7 @@ export default function Home() {
             <p>Talking avatars for teaching, health, media and customer service in Luganda, Swahili and English. Every avatar is labelled as AI; every export carries content credentials (C2PA).</p>
           </div>
           <nav className={s.footCols} aria-label="Footer">
-            <ul><li>Product</li><li><a href="#audiences">Use cases</a></li><li><a href="#how">How it works</a></li><li><a href="#pilot">Pricing</a></li></ul>
+            <ul><li>Product</li><li><a href="#audiences">Use cases</a></li><li><a href="#how">How it works</a></li><li><a href="/pricing">Pricing</a></li></ul>
             <ul><li>Developers</li><li><a href="/api/v1/openapi.json">API reference</a></li><li><a href="/dashboard/keys">API keys</a></li></ul>
             <ul><li>Trust</li><li><a href="/privacy#your-face-and-voice">Consent and revoking</a></li><li><a href="#consent">Sign language policy</a></li><li><a href="/privacy#where-it-is-processed">Where data lives</a></li></ul>
             <ul><li>Legal</li><li><a href="/privacy">Privacy policy</a></li><li><CookieSettingsLink className={s.linkButton} /></li></ul>

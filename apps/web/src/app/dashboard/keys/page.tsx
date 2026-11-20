@@ -1,6 +1,8 @@
+import { redirect } from "next/navigation";
 import { KEY_ADMIN_ROLES, listKeys, membership } from "@/server/dashboard";
 import { requireUser } from "@/server/session";
-import { CreateKeyForm, CreateOrganisationForm, KeyActions } from "./forms";
+import s from "../../_app/app.module.css";
+import { CreateKeyForm, KeyActions } from "./forms";
 
 export const metadata = { title: "API keys" };
 export const dynamic = "force-dynamic";
@@ -12,22 +14,14 @@ export default async function KeysPage() {
   const { user, who } = await requireUser();
   const m = await membership(user, who.id);
 
-  if (!m) {
-    return (
-      <main className="narrow">
-        <h1>Name your organisation</h1>
-        <p className="lede">Keys, avatars and personas belong to an organisation. You will be its owner.</p>
-        <CreateOrganisationForm />
-      </main>
-    );
-  }
+  if (!m) redirect("/welcome");
 
   const canManage = (KEY_ADMIN_ROLES as readonly string[]).includes(m.role);
   const keys = canManage ? await listKeys(user, m.orgId) : [];
 
   return (
-    <main>
-      <h1>API keys</h1>
+    <div className={s.page}>
+      <h1 className={s.head} style={{ fontSize: "2.25rem", margin: "1rem 0 0.5rem" }}>API keys</h1>
       <p className="lede">
         {m.orgName}. Keys go on your server only. Browsers get a short-lived client token from{" "}
         <code>POST /api/v1/sessions</code> instead.
@@ -70,6 +64,6 @@ export default async function KeysPage() {
           </section>
         </>
       )}
-    </main>
+    </div>
   );
 }
