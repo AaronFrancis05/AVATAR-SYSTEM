@@ -14,6 +14,22 @@ const config: NextConfig = {
   poweredByHeader: false,
   // The live-talk player and its viseme protocol are workspace packages shipped as TypeScript source.
   transpilePackages: ["@avatar/player", "@avatar/protocol"],
+  // Security headers on every response (NFR-SEC-01). Not framed by other sites (clickjacking on the
+  // sign-in and consent screens); the microphone and camera only for this site (live talk, consent).
+  async headers() {
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" },
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+      ],
+    }];
+  },
 };
 
 export default config;

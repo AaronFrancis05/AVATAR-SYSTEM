@@ -9,7 +9,8 @@ import { Icon } from "../_landing/icons";
 // Workspace shell (Figma "v4 · App workspace", node 111:37): icon rail, top bar with the
 // organisation and this month's pilot allowance. Pilot plan: 30 live and 5 video minutes.
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, who } = await requireUser();
+  // The shell only; each page and action calls requireUser() itself, which enforces MFA for owners.
+  const { user, who } = await requireUser({ mfaSetup: true });
   const m = await membership(user, who.id);
   const used = m ? await liveMinutesThisMonth(user, m.orgId) : 0;
   return (

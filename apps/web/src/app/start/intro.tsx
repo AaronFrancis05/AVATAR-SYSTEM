@@ -67,7 +67,7 @@ export function Intro() {
           <div style={{ display: "flex", gap: "0.5rem" }}>
             {i > 0 && <button type="button" className={`${s.btn} ${s.ghost}`} onClick={() => setI(i - 1)}>Back</button>}
             {last
-              ? <a className={`${s.btn} ${s.primary}`} href="/login">Get started</a>
+              ? <a className={`${s.btn} ${s.primary}`} href="/signup">Get started</a>
               : <button type="button" className={`${s.btn} ${s.primary}`} onClick={() => setI(i + 1)}>Next</button>}
           </div>
         </div>
