@@ -138,6 +138,18 @@ describe("organisation isolation (row-level security)", () => {
     await expect(rows("alice", `select * from api_rate_counters`)).rejects.toThrow(/permission denied/);
   });
 
+  it("counts sign-in attempts per hashed bucket, for servers only (auth rate limits)", async () => {
+    const hit = (bucket: string) => rows("service", `select public.auth_rate_hit($1, 900) as n`, [bucket]);
+    expect((await hit("d".repeat(64)))[0].n).toBe(1);
+    expect((await hit("d".repeat(64)))[0].n).toBe(2);
+    expect((await hit("e".repeat(64)))[0].n).toBe(1);
+    // Raw IPs or emails are refused, so only the app's HMAC can be stored.
+    await expect(hit("203.0.113.9")).rejects.toThrow(/invalid rate bucket/);
+    await expect(rows("alice", `select public.auth_rate_hit($1)`, ["d".repeat(64)])).rejects.toThrow(/permission denied/);
+    await expect(rows("anon", `select public.auth_rate_hit($1)`, ["d".repeat(64)])).rejects.toThrow(/permission denied/);
+    await expect(rows("alice", `select * from auth_rate_counters`)).rejects.toThrow(/permission denied/);
+  });
+
   it("lets admins rename and revoke keys and edit their organisation, but nothing that bills, routes or un-revokes", async () => {
     await db.query(`insert into api_keys (id, org_id, mode, prefix, key_hash) values
       ('70000000-0000-0000-0000-000000000003', $1, 'test', 'av_test_ef', $2)`, [ID.orgA, "e".repeat(64)]);
