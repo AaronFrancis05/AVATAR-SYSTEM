@@ -10,11 +10,11 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 
 | ID | Pri | Requirement | v1.0 status |
 |---|---|---|---|
-| FR-AUTH-01 | M | Sign-up with email or Google, verified first | Planned D3 |
+| FR-AUTH-01 | M | Sign-up with email or Google, verified first | Built, not yet met live (2026-11-20): email and password, email link, Google and GitHub, confirmation required before an organisation can be made, optional authenticator-app MFA required for owners and admins; unit, DB and browser checks pass; waits on the Supabase settings, migration and OAuth clients (PLAN.md) |
 | FR-AUTH-02 | M | Test and live keys, shown once, revocable | Partial: keys are `av_test_` or `av_live_` with 192 random bits, stored as SHA-256 only, refused once revoked (live tests); issuing, revoking and rotating from the dashboard is still to build, and test and live keys see the same data |
 | FR-AUTH-03 | M | Organisations and five roles | Planned D3 |
 | FR-AUTH-04 | M | Short-lived client tokens | Met in the API: `POST /sessions` returns a LiveKit token for that one room, 10 minutes to join, no admin grant, carrying only the session and persona IDs (live tests decode it); browser SDK use comes with the dashboard and widget |
-| FR-AUTH-05 | C | SSO | After Day 5 |
+| FR-AUTH-05 | C | SSO | After Day 5 (Aaron, 2026-11-20: SAML needs the Supabase Pro plan, $25 a month; not now) |
 | FR-AVT-01 | M | Stock avatar library | Planned D2-D3 (Amara, Daniel) |
 | FR-AVT-02 | M | Instant avatar from one photo | NOT MET by Day 5 |
 | FR-AVT-03 | M | Video twin from 2-5 min | NOT MET by Day 5 |
