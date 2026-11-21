@@ -188,11 +188,20 @@ describe.skipIf(!LIVE)("REST v1 on the live project", () => {
   });
 
   it("ends a session once, queues session.ended, and signs the delivery", { timeout: 120_000 }, async () => {
+    // As the agent does on join: active since 30 s ago. Ending through the API must count that time,
+    // because the agent leaves a session already ended alone (metering).
+    const marked = await db().from("sessions").update({ state: "active", started_at: new Date(Date.now() - 30_000).toISOString() })
+      .eq("id", session).select("id");
+    expect(marked.error).toBeNull();
+    expect(marked.data).toHaveLength(1);
     const t0 = Date.now();
     const ended = await call(endSession, { key: key.a, id: session, method: "POST" });
     console.log(`POST /sessions/{id}/end took ${Date.now() - t0} ms from the laptop`);
     expect(ended.status).toBe(200);
     expect(ended.body).toMatchObject({ state: "ended", end_reason: "api" });
+    const counted = Number(ended.body.active_seconds);
+    expect(counted).toBeGreaterThanOrEqual(30);
+    expect(counted).toBeLessThan(90);
     const again = await call(endSession, { key: key.a, id: session, method: "POST" });
     expect(again.body.ended_at).toBe(ended.body.ended_at);
     expect((await call(endSession, { key: key.b, id: session, method: "POST" })).status).toBe(404);

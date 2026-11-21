@@ -55,8 +55,13 @@ export const endSession = handle<{ id: string }>(async (req, ctx) => {
     .maybeSingle(), "Session");
   if (FINAL.has(current.state as string)) return json(current);
   if (current.room) await closeRoom(current.room as string);
+  // The agent writes active_seconds only when it ends a session itself, and leaves one already
+  // ended alone, so count the time here: from when the agent marked it active to now (metering).
+  const now = new Date();
+  const started = current.started_at ? new Date(current.started_at as string).getTime() : null;
+  const active = started === null ? 0 : Math.round(Math.max(0, now.getTime() - started)) / 1000;
   const { data, error } = await db().from("sessions")
-    .update({ state: "ended", ended_at: new Date().toISOString(), end_reason: "api" })
+    .update({ state: "ended", ended_at: now.toISOString(), end_reason: "api", active_seconds: active })
     .eq("id", id).eq("org_id", caller.orgId).not("state", "in", "(ended,failed)").select(COLUMNS).maybeSingle();
   if (error) throw dbError(error);
   // The database queued session.ended (sessions_webhook); send it now rather than at the next sweep.
