@@ -16,8 +16,11 @@ const when = (iso?: string | null) =>
 const METHOD: Record<string, string> = { email: "Email and password or link", google: "Google", github: "GitHub" };
 
 // Account security and the person's own data (FR-AUTH-01; GDPR arts. 15 to 17, Uganda DPPA ss. 24 to 26).
-export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ required?: string }> }) {
-  const { required } = await searchParams;
+export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ required?: string; next?: string }> }) {
+  const { required, next: asked } = await searchParams;
+  // Where to go once the app is set up (the welcome flow sends new owners here first). Dashboard
+  // paths only, so the link can never lead off the site.
+  const next = asked && /^\/dashboard(\/[\w-]+)*(\?[\w=&%.-]*)?$/.test(asked) ? asked : undefined;
   const { user, who } = await requireUser({ mfaSetup: true });
   const [{ data: me }, { data: factors }, m] = await Promise.all([
     user.auth.getUser(), user.auth.mfa.listFactors(), membership(user, who.id),
@@ -46,7 +49,13 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
           password alone then cannot open your account.
           {mustHave ? " Required for owners and admins." : ""}
         </p>
-        {totp.length === 0 ? <Enroll /> : totp.map((f) => (
+        {next && totp.length > 0 && (
+          <div className={a.actions}>
+            <span>Your account is protected. Carry on setting up your avatar.</span>
+            <a className={`${s.btn} ${s.primary}`} href={next}>Continue</a>
+          </div>
+        )}
+        {totp.length === 0 ? <Enroll next={next} /> : totp.map((f) => (
           <div key={f.id} className={a.actions}>
             <span>{f.friendly_name ?? "Authenticator app"}, added {when(f.created_at)}</span>
             {!mustHave && (

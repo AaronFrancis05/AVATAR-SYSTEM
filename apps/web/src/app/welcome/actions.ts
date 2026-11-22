@@ -41,5 +41,9 @@ export async function finishWelcome(_: WelcomeState, form: FormData): Promise<We
   await user.auth.updateUser({ data: { onboarding: answers.data } });
   const params = new URLSearchParams({ language: answers.data.languages[0] });
   if (answers.data.starter_avatar) params.set("avatar", answers.data.starter_avatar);
-  redirect(`/dashboard/setup?${params}`);
+  // The new owner must set up an authenticator app before any other page (requireUser, Aaron
+  // 2026-11-20), so go there first and on to the setup wizard after. Sending them to the wizard
+  // directly chained two redirects and left a blank page.
+  const next = `/dashboard/setup?${params}`;
+  redirect(`/dashboard/security?${new URLSearchParams({ required: "1", next })}`);
 }

@@ -5,12 +5,19 @@ import s from "../../_app/app.module.css";
 import a from "../../_auth/auth.module.css";
 import { confirmEnroll, type ConfirmState, type Started, startEnroll } from "./actions";
 
-export function Enroll() {
+export function Enroll({ next }: { next?: string }) {
   const [started, setStarted] = useState<Started | null>(null);
   const [starting, start] = useTransition();
   const [state, action, pending] = useActionState<ConfirmState, FormData>(confirmEnroll, {});
 
-  if (state.done) return <p className={s.notice} role="status">Authenticator app set up. You will be asked for a code each time you sign in.</p>;
+  if (state.done) {
+    return (
+      <div className={a.section}>
+        <p className={s.notice} role="status">Authenticator app set up. You will be asked for a code each time you sign in.</p>
+        {next && <a className={`${s.btn} ${s.primary}`} href={next} style={{ justifySelf: "start" }}>Continue</a>}
+      </div>
+    );
+  }
   if (!started?.factorId) {
     return (
       <div className={a.actions}>
