@@ -147,6 +147,7 @@ Each model stage (ASR, LLM, TTS, renderer) sits behind one interface, as NFR-MNT
 | Wireframes show SC-03 "Science lab" | Interview room | The scene spec wins over sample wireframe text |
 | GitHub-to-AWS deployment implied | CI stays AWS-free; releases go to S3 from a logged-in session | The project policy denies `iam:*Provider*`, which blocks GitHub OIDC |
 | CI uses Git LFS | CI rebuilds from scripts without pulling LFS | Avoids GitHub's LFS bandwidth limits |
+| Live agent on a `g6.xlarge` GPU instance | Agent on LiveKit Cloud agent hosting (free plan); English speech through LiveKit Inference, Luganda and Swahili through Sunbird's API; GPUs only per job on Modal; pilot on free plans (ADR 0003) | No budget for an always-on GPU. Self-hosted Luganda and Swahili speech measured fast (0.34 s to first audio) but costs about $1,638 a month always on and needs Sunbird's permission; until then those replies take 13 to 49 s |
 | Payment provider and SMS not named | Built-in test-mode provider behind an interface; consent links by email through Resend, SMS adapter ready | No extra account needed; mobile money can plug in later |
 
 ## Changes from the Requirements Pack

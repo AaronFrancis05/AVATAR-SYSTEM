@@ -46,3 +46,43 @@ Project `avatar-system-web` (`prj_on96oVpCwS9zL0tiheOnCuAtQexb`) in team `taremw
 - **This PC:** `vercel link` fails here (Windows refuses the symlinks its framework detection makes), so `.vercel/project.json` was written by hand and the project was created with `vercel api`. Deploys work.
 - **Session start time (FR-RTS-01):** `REMOTE_API_BASE=https://avatar-system-web-preview.vercel.app pnpm --filter @avatar/web exec vitest run --mode live test/remote.live.test.ts`. It reads `Server-Timing: app`, the handler's own time on Vercel.
 - **Stuck deliveries:** `select id, event, attempts, last_status, last_error, next_attempt_at from webhook_deliveries where status = 'pending' order by next_attempt_at;`
+
+## LiveKit agent
+
+Agent `CA_JwDkKeMukjGj` (name `avatar`) on LiveKit Cloud agent hosting, `eu-central`, Build plan (free).
+
+- **Deploy:** `infra/livekit-agent/deploy.sh` from the repo root. It builds from files git tracks, so a new file needs `git add` (or `git add -N`) first. Secrets go up from `.env.local` on every deploy, `SUNBIRD_KEY` included.
+- **Check:** `infra/livekit-agent/deploy.sh status`, `logs` or `secrets` (names only). `lk agent versions` (run in `infra/livekit-agent`) lists versions; `lk agent rollback` returns to one.
+- **Test without the web app:** `cd services/agent && PYTHONUTF8=1 uv run python ../../tools/gatebot/run.py --audio <dir of 16-bit mono WAVs>`. Add `--persona <id> --reply-timeout 60` to run a stored Luganda or Swahili persona as an API session would. A local worker started with `AGENT_NAME=<name>` takes only calls dispatched to that name.
+- It sleeps when idle; the first call wakes it in 10 to 20 s.
+
+## Sunbird
+
+- `SUNBIRD_KEY` in `.env.local`, free key. Speech: 6 to 9 s for about 30 characters, 22 s for 91; transcription 1 to 5 s, timing out about once in every few calls. The agent logs each speech call's length and time as `sunbird speech <outcome>`, never the text.
+- Voices are stock rows in `supabase/seed.sql` (provider `sunbird`, speaker name in `provider_voice`, language on the row).
+
+## Modal
+
+Workspace `aarontaremwa8`, Starter plan, $30 credit a month.
+
+- Set the workspace spending limit to the credit in Modal's settings, so jobs stop instead of billing.
+- No `min_containers` on anything; every app shuts down a few minutes after its last job.
+- After any run: `cd infra/modal && COLUMNS=200 uv run modal app list` and stop anything not `stopped` with `uv run modal app stop --yes <app id>`.
+- A container that fails at startup is restarted again and again, and each start bills. Watch the first start of a new image and stop the app if it fails.
+- `region="eu"` costs 1.15x; use it for personal data only. EU GPUs can be short (2026-11-24: no L40S within 16 minutes, no L4 within 8); waiting is not billed.
+- Speech trial: `infra/modal/speech_trial_app.py` (`::main` for speech, `::hearing --audio <dir>` for transcription). Measurement only until Sunbird allows serving their voices from our GPU.
+
+## Free plans
+
+What each free plan allows, and what to watch. Paid steps and their triggers are in ADR 0003.
+
+| Service | Free limit | Watch |
+|---|---|---|
+| Vercel Hobby | About 100 GB delivery a month | Non-commercial use only: move to Pro on the first paying customer |
+| Supabase Free | 500 MB database, 50,000 monthly users | Pauses after 7 days idle; no daily backups, so export before risky changes |
+| LiveKit Build | 1,000 agent minutes, 5 calls at once, $2.50 inference credits | The credits cover only about 50 English minutes a month; Luganda and Swahili do not use them |
+| Modal Starter | $30 a month | See "Modal" above |
+| AWS free plan | Sign-up credits | The project pauses when credits or the plan period end; budget alerts as under "AWS" |
+| Resend | 3,000 emails a month, 100 a day | Sign-in links and alerts only |
+| GitHub | Free repo and Actions; Git LFS has a monthly bandwidth quota | Each clean deploy pulls about 8 MB of LFS files; check usage in GitHub billing if deploys get frequent |
+| Sunbird | Free key | Slow; no service level |

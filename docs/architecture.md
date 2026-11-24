@@ -4,19 +4,36 @@ Five layers plus an offline Blender pipeline. `docs/build-plan.md` records every
 
 ## Live path
 
-Media never touches the API. Clients send audio only to LiveKit, which relays to the GPU worker.
+Media never touches the API. Clients send audio only to LiveKit, which relays to the agent.
 
 ```
 Browser (web-sdk + player)
    |  WebRTC audio; data channel for visemes, state, captions
 LiveKit Cloud
    |
-services/agent on g6.xlarge: VAD/turn detection > ASR > LLM > TTS > viseme timeline
+services/agent on LiveKit Cloud agent hosting: VAD/turn detection > ASR > LLM > TTS > viseme timeline
    |-- 3D mode: audio + visemes to the browser, which renders on-device
    |-- 2D mode: audio to services/lipsync, which publishes a video track
 ```
 
+Speech for English goes through LiveKit Inference; Luganda and Swahili go through Sunbird's API (`services/agent/src/avatar_agent/sunbird.py`), which streams neither way, so those turns take 13 to 49 s (2026-11-24). The plan's `g6.xlarge` worker is not used; see ADR 0003.
+
 Turn latency runs from the end-of-turn event to the first avatar audio and frame at the client. All stages stream: TTS starts on the LLM's first sentence, the renderer on the first audio chunk. Each stage (ASR, LLM, TTS, renderer) sits behind one interface (NFR-MNT-01), selected by `ASR_PROVIDER`, `TTS_PROVIDER`, `LLM_CHAIN` and persona settings.
+
+## Hosting
+
+Decided in `docs/adr/0003-hosting.md`: free plans for the pilot, paid plans on the first paying customer, no always-on GPU.
+
+| Part | Host |
+|---|---|
+| 3D avatar | The caller's browser; files from Vercel (S3 and CloudFront before the widget ships) |
+| Web app, dashboard, API | Vercel, Stockholm |
+| Live calls and the agent | LiveKit Cloud, Frankfurt |
+| Speech | LiveKit Inference (English), Sunbird (Luganda, Swahili) |
+| Language model | Groq, then Gemini |
+| Database, sign-in, consent | Supabase, Stockholm |
+| Video renders, avatar builds | Modal, per job |
+| Finished videos | AWS S3 and CloudFront, Stockholm |
 
 ## Session states
 
