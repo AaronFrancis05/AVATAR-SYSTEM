@@ -13,9 +13,12 @@ Docs: https://docs.sunbird.ai/api-reference/speech/speech-to-text.md and text-to
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import os
+import tempfile
 import time
+from pathlib import Path
 
 import aiohttp
 from livekit import rtc
@@ -144,6 +147,22 @@ class TTS(tts.TTS):
         # One Sunbird speech request in flight per session: the agent still voices the next
         # sentence while this one plays, but never sends a burst to Sunbird's queue.
         self._one_at_a_time = asyncio.Semaphore(1)
+        self._remembered: set[str] = set()
+
+    def remember(self, text: str) -> None:
+        """Keep this text's audio on disk once voiced, for the life of the container: for a
+        persona's greeting, which opens every call (about 9 s to voice). Only texts named here are
+        kept, never what a caller said or the replies to it."""
+        self._remembered.add(text.strip())
+
+    def _cached(self, text: str) -> Path | None:
+        # The agent voices a greeting sentence by sentence, so any part of a remembered text counts.
+        piece = text.strip()
+        if not piece or not any(piece in kept for kept in self._remembered):
+            return None
+        folder = Path(os.environ.get("SUNBIRD_CACHE_DIR") or Path(tempfile.gettempdir()) / "sunbird-cache")
+        key = hashlib.sha256(f"{self._language}|{self._voice}|{text.strip()}".encode()).hexdigest()[:32]
+        return folder / f"{key}.wav"
 
     @property
     def model(self) -> str:
@@ -168,6 +187,11 @@ class ChunkedStream(tts.ChunkedStream):
 
     async def _run(self, output_emitter: tts.AudioEmitter) -> None:
         t = self._tts
+        cached = t._cached(self._input_text)
+        if cached and cached.exists():
+            logger.info("sunbird speech cached: %d chars", len(self._input_text))
+            self._emit(output_emitter, cached.read_bytes())
+            return
         body = {"text": self._input_text, "language": t._language, "voice": t._voice, "response_mode": "url"}
         timeout = aiohttp.ClientTimeout(total=SPEECH_TIMEOUT_S, sock_connect=self._conn_options.timeout)
         http = t._http.session()
@@ -201,6 +225,14 @@ class ChunkedStream(tts.ChunkedStream):
                 # Lengths and times only: the text itself is the caller's conversation.
                 logger.info("sunbird speech %s: %d chars, queued %.1fs, took %.1fs", outcome, chars,
                             began - asked, time.perf_counter() - began)
+        if cached:
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            cached.with_suffix(".part").write_bytes(audio)
+            cached.with_suffix(".part").replace(cached)  # whole file or none
+        self._emit(output_emitter, audio)
+
+    @staticmethod
+    def _emit(output_emitter: tts.AudioEmitter, audio: bytes) -> None:
         output_emitter.initialize(request_id=utils.shortuuid(), sample_rate=SAMPLE_RATE, num_channels=1,
                                   mime_type="audio/wav")
         output_emitter.push(audio)

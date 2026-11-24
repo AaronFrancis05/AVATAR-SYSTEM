@@ -30,6 +30,7 @@ from livekit.agents import (
     ModelSettings,
     cli,
     inference,
+    room_io,
     tokenize,
 )
 from livekit.agents import tts as tts_base
@@ -264,10 +265,18 @@ async def entrypoint(ctx: JobContext) -> None:
         )
 
     instructions = config.instructions if config else INSTRUCTIONS
-    await session.start(agent=AvatarAgent(ctx.room, instructions=instructions), room=ctx.room)
+    greeting = config.greeting if config else GREETING
+    options: dict[str, Any] = {}  # English keeps the framework's defaults
+    if isinstance(session.tts, sunbird.TTS):
+        # Every call opens with the same greeting: voice it once per container, not once per call.
+        session.tts.remember(greeting)
+        # Sunbird takes several seconds before a reply's audio starts; show the words as the model
+        # writes them instead of holding them back until the audio plays (FR-RTS-08 captions).
+        options["room_options"] = room_io.RoomOptions(text_output=room_io.TextOutputOptions(sync_transcription=False))
+    await session.start(agent=AvatarAgent(ctx.room, instructions=instructions), room=ctx.room, **options)
     if job:
         await store.started(job)
-    await session.say(config.greeting if config else GREETING)
+    await session.say(greeting)
 
 
 if __name__ == "__main__":

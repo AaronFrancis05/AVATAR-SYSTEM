@@ -91,6 +91,9 @@ def persona_config(row: dict[str, Any]) -> PersonaConfig:
         name = LANGUAGE_NAMES[language]
         instructions += (f" Always reply in {name}, even when the person mixes in English words; "
                          f"English names and terms may stay as they are.")
+        # Sunbird voices a whole sentence before any of it plays, and takes longer the longer it
+        # is (about 5 s for 22 characters, 22 s for 91, 2026-11-24), so keep replies short.
+        instructions += " Keep every reply to one short sentence of at most 12 words."
     return PersonaConfig(
         name=row.get("name") or "Assistant",
         instructions=instructions,
