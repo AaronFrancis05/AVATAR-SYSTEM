@@ -28,7 +28,7 @@ def test_customer_prompt_comes_first_and_platform_rules_always_follow():
                                   "language": "en", "voices": {"provider": "livekit-inference",
                                                                "provider_voice": "cartesia/sonic-3"}})
     assert cfg.instructions.startswith("You teach fractions.")
-    assert cfg.instructions.endswith(persona.PLATFORM_RULES)
+    assert cfg.instructions.endswith(persona.PLATFORM_RULES + persona.today_line())  # then today's date
     assert "You are an AI" in cfg.instructions  # FR-RTS-11
     assert (cfg.greeting, cfg.tts_model, cfg.language) == ("Hi!", "cartesia/sonic-3", "en")
 
@@ -36,7 +36,7 @@ def test_customer_prompt_comes_first_and_platform_rules_always_follow():
 def test_empty_persona_gets_rules_generic_greeting_and_default_voice():
     cfg = persona.persona_config({"system_prompt": "", "greeting": " ", "voices": {"provider": "sunbird",
                                                                                    "provider_voice": "Rehema"}})
-    assert cfg.instructions == persona.PLATFORM_RULES
+    assert cfg.instructions == persona.PLATFORM_RULES + persona.today_line()
     assert cfg.greeting == persona.GENERIC_GREETING
     assert cfg.tts_model == persona.DEFAULT_TTS  # Sunbird is T1
 
@@ -168,3 +168,16 @@ def test_never_reopens_a_session_the_api_already_ended():
         await store.ended(persona.Job(SESSION, PERSONA), "user_left")
         assert fake.sessions[SESSION]["end_reason"] == "api"
     run_with_fake(check)
+
+
+def test_the_model_is_told_today_in_east_africa_time():
+    from datetime import UTC, datetime
+
+    # 22:30 UTC on a Monday is already Tuesday in Kampala.
+    config = persona.persona_config({"language": "en"}, now=datetime(2026, 11, 23, 22, 30, tzinfo=UTC))
+    assert "Today is Tuesday 24 November 2026, East Africa Time." in config.instructions
+
+
+def test_facts_not_in_the_prompt_are_never_stated():
+    rules = persona.persona_config({"system_prompt": "You greet visitors at a clinic."}).instructions
+    assert "Never state a time, day, date, price, phone number, address or name" in rules

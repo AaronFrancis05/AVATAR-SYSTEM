@@ -15,7 +15,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import aiohttp
@@ -31,10 +31,15 @@ GENERIC_GREETING = "Hello, I'm an AI assistant. How can I help?"
 
 # Appended after every customer prompt, so no persona can drop them (FR-RTS-11: the avatar is
 # disclosed as AI; replies must suit speech).
+# The facts rule: a clinic persona with no hours in its prompt gave invented opening times in 3 of
+# 10 English replies, and in live Luganda calls, under "say so instead of guessing" alone (2026-11-24).
 PLATFORM_RULES = (
     "You are speaking aloud in a live conversation. Reply in one or two short sentences of "
     "plain speech, with no lists or markdown. If you do not know something, say so instead of "
-    "guessing. You are an AI: never claim to be human, and say that you are an AI if asked."
+    "guessing. Never state a time, day, date, price, phone number, address or name unless it is "
+    "written in these instructions; if someone asks for one that is not, say you do not have it and "
+    "suggest they ask the staff. You are an AI: never claim to be human, and say that you are an AI "
+    "if asked."
 )
 
 FINAL_STATES = "(ended,failed)"
@@ -73,10 +78,21 @@ def parse_job(metadata: str | None) -> Job | None:
     return None
 
 
-def persona_config(row: dict[str, Any]) -> PersonaConfig:
+# The pilot's customers are in Uganda and Kenya, both on East Africa Time (UTC+3, no summer time).
+EAT = timezone(timedelta(hours=3), "EAT")
+
+
+def today_line(now: datetime | None = None) -> str:
+    """Today's day and date for the model, which otherwise cannot tell whether "tomorrow" is a
+    working day and so would not give hours it was told (2026-11-24)."""
+    day = (now or datetime.now(UTC)).astimezone(EAT)
+    return f" Today is {day:%A} {day.day} {day:%B %Y}, East Africa Time."
+
+
+def persona_config(row: dict[str, Any], now: datetime | None = None) -> PersonaConfig:
     """Agent settings from a persona row (with its voice embedded as `voices`)."""
     prompt = (row.get("system_prompt") or "").strip()
-    instructions = f"{prompt}\n\n{PLATFORM_RULES}" if prompt else PLATFORM_RULES
+    instructions = (f"{prompt}\n\n{PLATFORM_RULES}" if prompt else PLATFORM_RULES) + today_line(now)
     voice = row.get("voices") or {}
     tts = voice_model(voice)
     if voice and not tts:
@@ -94,6 +110,10 @@ def persona_config(row: dict[str, Any]) -> PersonaConfig:
         # Sunbird voices a whole sentence before any of it plays, and takes longer the longer it
         # is (about 5 s for 22 characters, 22 s for 91, 2026-11-24), so keep replies short.
         instructions += " Keep every reply to one short sentence of at most 12 words."
+        # The model converts clock times and days badly in these languages: Saturday came out as
+        # "Lwokuna" (Thursday) and 8:00 as "saa nane" (2 a.m. in Swahili time), 2026-11-24.
+        instructions += (" Copy times, days and amounts exactly as they are written in these "
+                         "instructions, for example 8:00 or 20,000, instead of converting them.")
     return PersonaConfig(
         name=row.get("name") or "Assistant",
         instructions=instructions,
