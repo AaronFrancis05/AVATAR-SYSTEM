@@ -29,6 +29,8 @@ const CSS = `
 }
 .light-mode .t-doc__sidebar { --scalar-sidebar-background-1: #eeebe5; }
 h1, h2, h3, .section-header { font-family: "Archivo", system-ui, sans-serif; letter-spacing: -0.01em; }
+/* No credits on the site (Aaron, 2026-11-24): hide the sidebar's "Powered by Scalar" link. */
+a[href*="scalar.com"] { display: none !important; }
 `;
 
 const HTML = renderApiReference({
