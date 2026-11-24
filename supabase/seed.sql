@@ -57,3 +57,18 @@ values ('a0000000-0000-4000-8000-000000000401', 'a0000000-0000-4000-8000-0000000
         'Sonic-3 English', 'en', 'stock', 'livekit-inference', 'cartesia/sonic-3',
         'a0000000-0000-4000-8000-000000000201', 'ready')
 on conflict (id) do nothing;
+
+-- Luganda and Swahili voices: Sunbird's Orpheus-3B speakers, one female and one male per language
+-- (FR-VOC-01), from GET /tasks/voice/speakers on 2026-11-22. provider_voice is the speaker's
+-- name, which Sunbird scopes by language, so the agent reads both (services/agent sunbird.py).
+insert into public.voices (id, org_id, name, language, type, provider, provider_voice, consent_id, status)
+values
+  ('a0000000-0000-4000-8000-000000000402', 'a0000000-0000-4000-8000-000000000001',
+   'Namuli (Luganda, female)', 'lg', 'stock', 'sunbird', 'Namuli', 'a0000000-0000-4000-8000-000000000201', 'ready'),
+  ('a0000000-0000-4000-8000-000000000403', 'a0000000-0000-4000-8000-000000000001',
+   'Kato (Luganda, male)', 'lg', 'stock', 'sunbird', 'Kato', 'a0000000-0000-4000-8000-000000000201', 'ready'),
+  ('a0000000-0000-4000-8000-000000000404', 'a0000000-0000-4000-8000-000000000001',
+   'Rehema (Swahili, female)', 'sw', 'stock', 'sunbird', 'Rehema', 'a0000000-0000-4000-8000-000000000201', 'ready'),
+  ('a0000000-0000-4000-8000-000000000405', 'a0000000-0000-4000-8000-000000000001',
+   'Salim (Swahili, male)', 'sw', 'stock', 'sunbird', 'Salim', 'a0000000-0000-4000-8000-000000000201', 'ready')
+on conflict (id) do nothing;
