@@ -4,7 +4,8 @@ import { env } from "./env";
 /** How long a client token can be used to join (FR-AUTH-04). LiveKit renews it once joined. */
 export const CLIENT_TOKEN_TTL_S = 600;
 /** The worker's agent name (services/agent). */
-export const AGENT_NAME = "avatar";
+// AGENT_NAME lets a local worker take a test call without the hosted one picking it up.
+export const AGENT_NAME = process.env.AGENT_NAME || "avatar";
 
 export function roomName(sessionId: string): string {
   return `session-${sessionId}`;

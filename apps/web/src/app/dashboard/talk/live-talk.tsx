@@ -1,7 +1,7 @@
 "use client";
 
 import { AvatarPlayer, type AvatarHandle } from "@avatar/player/player";
-import { Talk } from "@avatar/player/talk";
+import { type AgentState, type Caption, Talk } from "@avatar/player/talk";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState } from "react";
 import s from "../../_app/app.module.css";
@@ -22,6 +22,11 @@ const AGENT_WAIT_MS = 45_000;
 
 type Phase = "idle" | "connecting" | "waiting" | "talking" | "error";
 
+// Luganda and Swahili run on Sunbird, which neither streams nor answers fast: about 11 to 14 s a
+// turn, measured 2026-11-22 (services/agent sunbird.py). Say so while it works.
+const SLOW: Record<string, string> = { lg: "Luganda", sw: "Swahili" };
+const CAPTION_LINES = 4;
+
 function Framing() {
   useFrame(({ camera }) => {
     camera.position.set(0, 1.4, 1.9);
@@ -30,8 +35,12 @@ function Framing() {
   return null;
 }
 
-export function LiveTalk({ personaId, spec, name }: { personaId: string; spec: string | null; name: string }) {
+export function LiveTalk({ personaId, spec, name, language = "en" }: {
+  personaId: string; spec: string | null; name: string; language?: string;
+}) {
   const [phase, setPhase] = useState<Phase>("idle");
+  const [agent, setAgent] = useState<AgentState | null>(null);
+  const [captions, setCaptions] = useState<(Caption & { key: number })[]>([]);
   const [message, setMessage] = useState("");
   const talk = useRef<Talk | null>(null);
   const session = useRef<string | null>(null);
@@ -44,6 +53,7 @@ export function LiveTalk({ personaId, spec, name }: { personaId: string; spec: s
     talk.current = session.current = null;
     setPhase(next);
     setMessage(text);
+    setAgent(null);
     await t?.stop().catch(() => undefined);
     if (id) await endTalk(id).catch(() => undefined);
   }, []);
@@ -53,8 +63,13 @@ export function LiveTalk({ personaId, spec, name }: { personaId: string; spec: s
   async function start() {
     setPhase("connecting");
     setMessage("");
+    setCaptions([]);
     const t = new Talk();
     talk.current = t;
+    t.onAgentState = (state) => { if (talk.current === t) setAgent(state); };
+    t.onCaption = (c) => {
+      if (talk.current === t) setCaptions((xs) => [...xs, { ...c, key: performance.now() }].slice(-CAPTION_LINES));
+    };
     t.onAgentAudio = () => {
       if (timer.current) clearTimeout(timer.current);
       setPhase("talking");
@@ -90,7 +105,9 @@ export function LiveTalk({ personaId, spec, name }: { personaId: string; spec: s
     idle: "Press start, then speak. It answers out loud.",
     connecting: "Connecting…",
     waiting: `Waiting for ${name} to join. The first call after a quiet spell can take up to half a minute.`,
-    talking: "Live. Speak when you are ready.",
+    talking: agent === "thinking"
+      ? (SLOW[language] ? `Thinking. Replies in ${SLOW[language]} take about 10 seconds for now.` : "Thinking…")
+      : agent === "speaking" ? `${name || "It"} is speaking.` : "Live. Speak when you are ready.",
     error: message,
   }[phase];
 
@@ -119,6 +136,15 @@ export function LiveTalk({ personaId, spec, name }: { personaId: string; spec: s
         )}
       </div>
       <p role="status" className={phase === "error" ? s.error : s.muted} style={{ margin: 0 }}>{status}</p>
+      {captions.length > 0 && (
+        <ol aria-label="Captions" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.25rem", fontSize: "0.9375rem" }}>
+          {captions.map((c) => (
+            <li key={c.key} lang={language}>
+              <span className={s.muted} style={{ fontWeight: 700 }}>{c.from === "you" ? "You" : name || "Avatar"}: </span>{c.text}
+            </li>
+          ))}
+        </ol>
+      )}
       <div style={{ display: "flex", gap: "0.5rem" }}>
         {phase === "talking" || busy
           ? <button type="button" className={`${s.btn} ${s.secondary}`} onClick={() => void stop()}>End</button>

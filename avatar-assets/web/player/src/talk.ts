@@ -2,6 +2,12 @@ import { parseVisemeChunk, VISEMES_TOPIC } from "@avatar/protocol";
 import { Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
 import { LiveVisemes, rms } from "./lipsync";
 
+/** What the agent is doing (LiveKit's `lk.agent.state` attribute). */
+export type AgentState = "initializing" | "idle" | "listening" | "thinking" | "speaking";
+
+/** A finished line of the conversation, in the language it was spoken (FR-RTS-08 captions). */
+export interface Caption { from: "agent" | "you"; text: string }
+
 /** Where a conversation's room comes from: a token for one room that also dispatches the agent. */
 export interface Join { url: string; token: string; room: string }
 
@@ -33,6 +39,10 @@ export class Talk {
 
   /** Called once the agent's audio track arrives. */
   onAgentAudio: (() => void) | null = null;
+  /** Called when the agent starts listening, thinking or speaking. */
+  onAgentState: ((state: AgentState) => void) | null = null;
+  /** Called with each finished line, the caller's and the agent's. */
+  onCaption: ((caption: Caption) => void) | null = null;
 
   async start(status: (text: string) => void, join: () => Promise<Join> = devJoin): Promise<void> {
     status("getting a token");
@@ -60,6 +70,16 @@ export class Talk {
         this.rejected += 1;
         console.warn(error);
       }
+    });
+    room.on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
+      const state = changed["lk.agent.state"];
+      if (state && participant !== room.localParticipant) this.onAgentState?.(state as AgentState);
+    });
+    // The agent sends both sides' transcripts, one text stream per line; the caller's lines carry
+    // the caller's identity.
+    room.registerTextStreamHandler("lk.transcription", async (reader, sender) => {
+      const text = (await reader.readAll()).trim();
+      if (text) this.onCaption?.({ from: sender.identity === room.localParticipant.identity ? "you" : "agent", text });
     });
     room.on(RoomEvent.Disconnected, () => status("disconnected"));
     // From this laptop the first signal attempt through the project URL sometimes hangs (30 s with

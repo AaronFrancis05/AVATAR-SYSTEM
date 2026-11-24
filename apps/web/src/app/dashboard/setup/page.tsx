@@ -29,7 +29,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         persona: existing?.id ?? null,
         name: existing?.name ?? "",
         avatar_id: existing?.avatar_id ?? q.avatar ?? avatars.find((a) => a.status === "ready")?.id ?? "",
-        voice_id: existing?.voice_id ?? voices[0]?.id ?? "",
+        voice_id: existing?.voice_id ?? (voices.find((v) => v.language === lang) ?? voices[0])?.id ?? "",
         language: lang,
         system_prompt: existing?.system_prompt ?? job,
         greeting: existing?.greeting ?? LANGUAGES.find((l) => l.code === lang)!.hello,

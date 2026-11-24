@@ -46,10 +46,18 @@ export function SetupWizard({ avatars, voices, initial, startStep }: {
 
   const avatar = avatars.find((a) => a.id === v.avatar_id);
   const lang = LANGS.find((l) => l.code === v.language) ?? LANGS[2];
+  // Voices that speak the chosen language; every voice if none does yet.
+  const speaks = (code: string) => voices.filter((x) => x.language === code);
+  const choices = speaks(v.language).length ? speaks(v.language) : voices;
 
   function pickLanguage(code: Lang) {
-    // Keep a greeting the user wrote; swap only our own default for the new language.
-    setV((x) => ({ ...x, language: code, greeting: LANGS.some((l) => l.hello === x.greeting) || !x.greeting ? LANGS.find((l) => l.code === code)!.hello : x.greeting }));
+    // Keep a greeting the user wrote; swap only our own default for the new language. Keep the
+    // voice if it speaks the new language, else take the first one that does.
+    setV((x) => {
+      const fit = speaks(code);
+      const voice_id = fit.some((f) => f.id === x.voice_id) ? x.voice_id : (fit[0]?.id ?? x.voice_id);
+      return { ...x, language: code, voice_id, greeting: LANGS.some((l) => l.hello === x.greeting) || !x.greeting ? LANGS.find((l) => l.code === code)!.hello : x.greeting };
+    });
   }
   function check(i: number): string | null {
     if (i === 0 && !avatar?.ready) return "Pick an avatar that is ready.";
@@ -127,10 +135,10 @@ export function SetupWizard({ avatars, voices, initial, startStep }: {
               <label htmlFor="voice_id">Voice</label>
               <select id="voice_id" name="voice_id" className={s.input} value={v.voice_id} onChange={set("voice_id")}>
                 {voices.length === 0 && <option value="">No voices ready</option>}
-                {voices.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                {choices.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </div>
-            {v.language !== "en" && voices.every((x) => !x.language.startsWith(v.language)) && (
+            {speaks(v.language).length === 0 && voices.length > 0 && (
               <p className={s.notice}>
                 There is no {lang.name} voice yet, so replies in {lang.name} are spoken with the voice above. Captions
                 still follow {lang.name}.
@@ -172,7 +180,7 @@ export function SetupWizard({ avatars, voices, initial, startStep }: {
             <p className={s.muted} style={{ margin: 0 }}>
               Saved. Talk to {v.name} here before you share it. It opens with &ldquo;<span lang={v.language}>{v.greeting || lang.hello}</span>&rdquo;
             </p>
-            {initial.persona && <LiveTalk personaId={initial.persona} spec={avatar?.spec ?? null} name={v.name} />}
+            {initial.persona && <LiveTalk personaId={initial.persona} spec={avatar?.spec ?? null} name={v.name} language={initial.language} />}
             <div className={s.formNav}>
               <button type="button" className={`${s.btn} ${s.ghost}`} onClick={() => go(2)}>Edit instructions</button>
               <button type="button" className={`${s.btn} ${s.primary}`} onClick={() => go(4)}>Continue</button>
