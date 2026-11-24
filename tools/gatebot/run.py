@@ -174,7 +174,7 @@ async def main(args):
         text = await reader.read_all()
         final = (reader.info.attributes or {}).get("lk.transcription_final") == "true"
         if final and text.strip():
-            heard.said.append(("you" if sender == "gatebot" else "agent", text.strip()))
+            heard.said.append(("you" if sender == "gatebot" else "agent", text.strip(), time.perf_counter()))
 
     room.register_text_stream_handler(
         "lk.transcription",
@@ -198,6 +198,7 @@ async def main(args):
     tasks.add(asyncio.create_task(speaker(source, queue)))
 
     lk = api.LiveKitAPI()
+    dispatched = time.perf_counter()
     await lk.agent_dispatch.create_dispatch(
         api.CreateAgentDispatchRequest(agent_name=os.environ.get("AGENT_NAME") or "avatar", room=room_name,
                                        metadata=metadata)
@@ -209,7 +210,8 @@ async def main(args):
         raise SystemExit("no greeting: is the worker running?")
     await asyncio.sleep(0.5)
     visemes_all = [viseme_report(heard)]
-    print(f"greeting heard, visemes {visemes_all[0]}")
+    print(f"greeting heard {heard.first_heard - dispatched:.1f} s after dispatch (includes the agent waking and "
+          f"joining), visemes {visemes_all[0]}")
 
     clips = sorted(Path(args.audio).glob("*.wav")) * args.rounds
     replies, failed, stages = [], 0, []
@@ -231,8 +233,10 @@ async def main(args):
         print(f"{clip.name}: {reply_ms} ms {turn}")
         visemes_all.append(viseme_report(heard))
         print(f"    visemes {visemes_all[-1]}")
-        for who, text in heard.said:
-            print(f"    {who}: {text}")
+        for who, text, at in heard.said:
+            # When the full line arrived, from the end of the recorded speech: with captions not held
+            # back for the audio (Sunbird languages), the reply's text can arrive before its sound.
+            print(f"    {who} (+{round((at - speech_end) * 1000)} ms): {text}")
 
     await room.disconnect()
     await lk.aclose()
