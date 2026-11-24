@@ -81,7 +81,7 @@ Workspace `aarontaremwa8`, Starter plan, $30 credit a month.
 - After any run: `cd infra/modal && COLUMNS=200 uv run modal app list` and stop anything not `stopped` with `uv run modal app stop --yes <app id>`.
 - A container that fails at startup is restarted again and again, and each start bills. Watch the first start of a new image and stop the app if it fails.
 - `region="eu"` costs 1.15x; use it for personal data only. EU GPUs can be short (2026-11-24: no L40S within 16 minutes, no L4 within 8); waiting is not billed.
-- Speech trial: `infra/modal/speech_trial_app.py` (`::main` for speech, `::hearing --audio <dir>` for transcription). Measurement only until Sunbird allows serving their voices from our GPU.
+- Speech trial: `infra/modal/speech_trial_app.py` (`::main` for speech, `::hearing --audio <dir>` for transcription). Serving these voices to callers is allowed under ADR 0004 (stop within 7 days if Sunbird asks); a GPU that runs all the time still needs Aaron's approval for the cost.
 
 ## Free plans
 
