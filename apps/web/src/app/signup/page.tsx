@@ -15,7 +15,7 @@ export default async function SignUpPage() {
   const { data } = await (await userClient()).auth.getUser();
   if (data.user) redirect("/dashboard");
   return (
-    <AuthShell tint="sage" note={["Free pilot", "30 live minutes and 5 video minutes a month. No card needed."]}>
+    <AuthShell tint="sage" note={["Free to start", "30 live minutes and 5 video minutes a month. No card needed."]}>
       <h1 className={`${s.head} ${a.title}`}>Create your account</h1>
       <p className={a.sub}>Then set up your workspace and first avatar in about five minutes.</p>
       <ProviderButtons providers={enabledProviders()} next="/welcome" verb="Sign up" />

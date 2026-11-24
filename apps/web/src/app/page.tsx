@@ -57,7 +57,6 @@ export default function Home() {
 
       <main>
         <section className={s.hero} aria-labelledby="hero-title">
-          <p className={s.pill}><span className={s.liveDot} aria-hidden="true" />Free pilot open in Uganda · every avatar labelled as AI</p>
           <h1 id="hero-title" className={`${s.head} ${s.h1}`}>
             <span className={s.h1Row}>Avatars that
               <RotatingText texts={["teach", "inform", "present", "serve"]} mainClassName={s.rotate}
@@ -71,7 +70,7 @@ export default function Home() {
             a voice and captions, in about a second and a half.
           </p>
           <div className={s.ctas}>
-            <Magnet padding={60} magnetStrength={4}><a className={`${s.btn} ${s.primary}`} href="/start">Join the free pilot</a></Magnet>
+            <Magnet padding={60} magnetStrength={4}><a className={`${s.btn} ${s.primary}`} href="/start">Start free</a></Magnet>
             <a className={`${s.btn} ${s.secondary}`} href="#audiences">See who it is for</a>
           </div>
           <HeroStage />
@@ -151,10 +150,9 @@ export default function Home() {
           <div className={s.pilot}>
             <Prop name="rocket" className={s.pilotRocket} />
             <Prop name="star" className={s.pilotStar} />
-            <p className={s.overline}>Free pilot</p>
             <h2 id="pilot-title" className={`${s.head} ${s.h2}`}>30 live minutes and 5 video minutes, free.</h2>
             <p>For schools, clinics, media teams and shops in Uganda while we test with real people. Test mode only: no card needed, nothing is charged.</p>
-            <Magnet padding={70} magnetStrength={4}><a className={`${s.btn} ${s.light}`} href="/start">Join the free pilot</a></Magnet>
+            <Magnet padding={70} magnetStrength={4}><a className={`${s.btn} ${s.light}`} href="/start">Start free</a></Magnet>
           </div>
         </section>
       </main>
@@ -173,8 +171,7 @@ export default function Home() {
           </nav>
         </div>
         <div className={s.footMeta}>
-          <span>© 2026 Remwa Avatars. Pilot software.</span>
-          <span>3D props: Poly Haven and 3dicons (CC0).</span>
+          <span>© 2026 Remwa Avatars.</span>
         </div>
         <p className={`${s.head} ${s.bigMark}`} aria-hidden="true">REMWA AVATARS</p>
       </footer>

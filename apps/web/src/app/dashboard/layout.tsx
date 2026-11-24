@@ -18,7 +18,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       <Rail />
       <div className={s.main}>
         <header className={s.topbar}>
-          <span className={s.pill}>{m ? `${m.orgName} · Pilot` : "No organisation yet"}</span>
+          <span className={s.pill}>{m ? m.orgName : "No organisation yet"}</span>
           <div className={s.pills} data-tour="usage">
             <span className={s.pill} title="Live minutes used this month"><Icon name="mic" size={16} />Live {used} / 30 min</span>
             <a className={`${s.btn} ${s.sm} ${s.secondary}`} href="/pricing">See plans</a>
