@@ -1,5 +1,3 @@
-import { useId } from "react";
-
 // Monoline icons for the card captions, paths from Lucide (ISC licence), the set the Figma icons follow.
 const PATHS = {
   book: ["M12 7v14", "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"],
@@ -30,24 +28,17 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
   );
 }
 
-const FRAME =
-  "M19.6875 3.17188C22.5266 3.17188 24.8281 5.47341 24.8281 8.3125V11.0889C24.4436 10.9899 24.0404 10.9375 23.625 10.9375H22.4219V8.3125C22.4219 6.80235 21.1977 5.57812 19.6875 5.57812H5.6875C4.17735 5.57812 2.95312 6.80235 2.95312 8.3125V17.0625C2.95312 18.5727 4.17735 19.7969 5.6875 19.7969H11.8125V21C11.8125 21.4154 11.8649 21.8186 11.9639 22.2031H5.6875C2.84841 22.2031 0.546875 19.9016 0.546875 17.0625V8.3125C0.546875 5.47341 2.84841 3.17188 5.6875 3.17188H19.6875Z";
+// Remwa Avatars logo v5 (Aaron, 2026-11-24): "the speaking R", a solid R whose bowl's edge is a side
+// profile, the eye a cut-out. Same path as tools/design/make_logo.py, which writes the files and favicon.
+const MARK =
+  "M12 56V12.5C12 10 14 8 16.5 8H36C44.6 8 49.6 12.6 49.6 19.2V22.4L53.6 27.6C54.2 28.4 53.8 29.4 52.8 29.5L49.8 29.8" +
+  "C50.6 30.6 50.6 31.6 49.9 32.2C50.6 33 50.5 34 49.8 34.6C49.6 38.6 47 41.2 42.2 41.2H33.4L52 56H40.8L22.6 41.6V56Z" +
+  "M41 18.3A2.1 2.1 0 1 0 41 22.5A2.1 2.1 0 1 0 41 18.3Z";
 
-export function LogoMark({ size = 36 }: { size?: number }) {
-  // Remwa Avatars logo v4 (Aaron, 2026-11-19): the content frame with the avatar inset breaking out of
-  // its corner, the inset holding Amara (stock avatar AV-01). Files: public/brand/, tools/design/make_logo.py.
-  const clip = `inset-${useId().replace(/:/g, "")}`;
+export function LogoMark({ size = 36, color = "#14181F" }: { size?: number; color?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" focusable="false">
-      <defs>
-        <clipPath id={clip}>
-          <rect x="13.5625" y="12.6875" width="13.125" height="11.375" rx="3.0625" />
-        </clipPath>
-      </defs>
-      <path d={FRAME} fill="#14181F" />
-      <rect x="13.5625" y="12.6875" width="13.125" height="11.375" rx="3.0625" fill="#1F4FD8" />
-      <image href="/brand/remwa-inset.webp" x="13.5625" y="12.6875" width="13.125" height="11.375"
-        preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip})`} />
+    <svg width={size} height={size} viewBox="9 8 48 48" aria-hidden="true" focusable="false">
+      <path d={MARK} fill={color} fillRule="evenodd" />
     </svg>
   );
 }

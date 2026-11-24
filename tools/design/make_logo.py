@@ -1,91 +1,76 @@
-"""Remwa Avatars logo files (logo v4, chosen by Aaron 2026-11-19: A2 with a realistic portrait).
+"""Remwa Avatars logo files (logo v5, chosen by Aaron 2026-11-24: "the speaking R", small eye, ink).
 
-    uv run --no-project --python 3.12 --with pillow==11.0.0 python tools/design/make_logo.py
+    uv run --no-project --python 3.12 --with resvg-py --with pillow==11.0.0 python tools/design/make_logo.py
 
-The mark: the content frame with the avatar inset breaking out of its corner (28-unit grid, from
-Figma "Logo / Inset mark"), the inset holding Amara, stock avatar AV-01 (our own render, no real
-person's likeness). A portrait does not survive 16 px, so the favicon keeps the geometric figure.
+The mark is one shape: a solid R whose bowl's right edge is a side profile (brow, nose, lips,
+chin), the leg its neck, the eye a hole. A letter first, a face that speaks second. One flat
+colour, no gradient, so it works in ink, in white and as a single-colour stamp; the eye is a cut
+(even-odd), so the ground shows through on any colour. Drawn on a 64 grid.
 
-Writes apps/web/public/brand/:
-    remwa-inset.webp        Amara cropped to the inset (head and shoulders on interpreter blue)
-    remwa-mark.svg          the mark, portrait embedded, for use anywhere at 32 px and up
-    remwa-mark-white.svg    the same on blue or dark grounds: white frame, white ring round the inset
-    remwa-mark-small.svg    the geometric mark for 16 to 24 px
-and apps/web/src/app/icon.svg (the favicon: geometric mark on a white tile).
+Writes:
+    apps/web/public/brand/remwa-mark.svg        ink mark, transparent ground
+    apps/web/public/brand/remwa-mark-white.svg  white mark for dark grounds
+    apps/web/src/app/icon.svg                   favicon: white mark on an ink tile (no blue: Aaron, 2026-11-24)
+    apps/web/src/app/favicon.ico                the same at 16, 32 and 48 px
+    apps/web/src/app/apple-icon.png             the same at 180 px (iOS home screen)
+The React component (LogoMark in apps/web/src/app/_landing/icons.tsx) carries the same path.
 """
-import base64
 import io
 from pathlib import Path
 
+import resvg_py
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-PORTRAIT = ROOT / "avatar-assets" / "renders" / "marketing" / "AV-01" / "portrait.png"
 BRAND = ROOT / "apps" / "web" / "public" / "brand"
-ICON = ROOT / "apps" / "web" / "src" / "app" / "icon.svg"
+APP = ROOT / "apps" / "web" / "src" / "app"
 
-INK, BLUE, WHITE = "#14181F", "#1F4FD8", "#FFFFFF"
-FRAME = ("M19.6875 3.17188C22.5266 3.17188 24.8281 5.47341 24.8281 8.3125V11.0889C24.4436 10.9899 24.0404 10.9375 "
-         "23.625 10.9375H22.4219V8.3125C22.4219 6.80235 21.1977 5.57812 19.6875 5.57812H5.6875C4.17735 5.57812 "
-         "2.95312 6.80235 2.95312 8.3125V17.0625C2.95312 18.5727 4.17735 19.7969 5.6875 19.7969H11.8125V21C11.8125 "
-         "21.4154 11.8649 21.8186 11.9639 22.2031H5.6875C2.84841 22.2031 0.546875 19.9016 0.546875 17.0625V8.3125C0.546875 "
-         "5.47341 2.84841 3.17188 5.6875 3.17188H19.6875Z")
-INSET = dict(x=13.5625, y=12.6875, w=13.125, h=11.375, r=3.0625)
-FIGURE = ('<circle cx="20.125" cy="16.85" r="2.05" fill="{c}"/>'
-          '<path d="M16.95 24.0625V23.1C16.95 21.25 18.37 20.05 20.125 20.05C21.88 20.05 23.3 21.25 23.3 23.1V24.0625Z" fill="{c}"/>')
-
-
-def inset_image() -> bytes:
-    """Amara, head and shoulders, at the inset's aspect ratio, on interpreter blue."""
-    im = Image.open(PORTRAIT).convert("RGBA")
-    w = 1040
-    h = round(w * INSET["h"] / INSET["w"])
-    x0, y0 = (im.width - w) // 2, 150
-    crop = im.crop((x0, y0, x0 + w, y0 + h))
-    bg = Image.new("RGBA", crop.size, (31, 79, 216, 255))
-    bg.alpha_composite(crop)
-    out = io.BytesIO()
-    bg.convert("RGB").resize((416, round(416 * h / w)), Image.LANCZOS).save(out, "WEBP", quality=86, method=6)
-    return out.getvalue()
+INK, WHITE = "#14181F", "#FFFFFF"
+# The R and its profile, then the eye as a second subpath cut out by the even-odd rule.
+MARK = ("M12 56V12.5C12 10 14 8 16.5 8H36C44.6 8 49.6 12.6 49.6 19.2V22.4"
+        "L53.6 27.6C54.2 28.4 53.8 29.4 52.8 29.5L49.8 29.8"
+        "C50.6 30.6 50.6 31.6 49.9 32.2C50.6 33 50.5 34 49.8 34.6"
+        "C49.6 38.6 47 41.2 42.2 41.2H33.4L52 56H40.8L22.6 41.6V56Z"
+        "M41 18.3A2.1 2.1 0 1 0 41 22.5A2.1 2.1 0 1 0 41 18.3Z")
+VIEWBOX = "9 8 48 48"  # the mark's bounds (x 12 to 53.8, y 8 to 56), squared and centred
 
 
-def portrait_mark(frame: str, ring: str | None, href: str) -> str:
-    i = INSET
-    ring_el = (f'<rect x="{i["x"] - 0.45}" y="{i["y"] - 0.45}" width="{i["w"] + 0.9}" height="{i["h"] + 0.9}" '
-               f'rx="{i["r"] + 0.45}" fill="{ring}"/>') if ring else ""
-    return (f'<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" '
-            f'role="img" aria-label="Remwa Avatars">\n'
-            f'<defs><clipPath id="inset"><rect x="{i["x"]}" y="{i["y"]}" width="{i["w"]}" height="{i["h"]}" rx="{i["r"]}"/></clipPath></defs>\n'
-            f'<path d="{FRAME}" fill="{frame}"/>\n{ring_el}\n'
-            f'<rect x="{i["x"]}" y="{i["y"]}" width="{i["w"]}" height="{i["h"]}" rx="{i["r"]}" fill="{BLUE}"/>\n'
-            f'<image href="{href}" x="{i["x"]}" y="{i["y"]}" width="{i["w"]}" height="{i["h"]}" '
-            f'preserveAspectRatio="xMidYMid slice" clip-path="url(#inset)"/>\n</svg>\n')
+def mark_svg(fill: str) -> str:
+    return (f'<svg width="48" height="48" viewBox="{VIEWBOX}" fill="none" xmlns="http://www.w3.org/2000/svg" '
+            f'role="img" aria-label="Remwa Avatars">\n<path d="{MARK}" fill="{fill}" fill-rule="evenodd"/>\n</svg>\n')
 
 
-def geometric(frame: str, inset: str, figure: str) -> str:
-    i = INSET
-    return (f'<path d="{FRAME}" fill="{frame}"/>\n'
-            f'<rect x="{i["x"]}" y="{i["y"]}" width="{i["w"]}" height="{i["h"]}" rx="{i["r"]}" fill="{inset}"/>\n'
-            + FIGURE.format(c=figure) + "\n")
+def tile_svg() -> str:
+    return ('<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">\n'
+            f'<rect width="64" height="64" rx="15" fill="{INK}"/>\n'
+            f'<g transform="translate(5 4) scale(0.84)"><path d="{MARK}" fill="{WHITE}" fill-rule="evenodd"/></g>\n'
+            '</svg>\n')
 
 
-def main():
+def png(svg: str, px: int) -> Image.Image:
+    data = bytes(resvg_py.svg_to_bytes(svg_string=svg, width=px, height=px))
+    return Image.open(io.BytesIO(data)).convert("RGBA")
+
+
+def write_text(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8", newline="\n")
+    print(f"{path.relative_to(ROOT)}: {path.stat().st_size} bytes")
+
+
+def main() -> None:
     BRAND.mkdir(parents=True, exist_ok=True)
-    webp = inset_image()
-    (BRAND / "remwa-inset.webp").write_bytes(webp)
-    data = "data:image/webp;base64," + base64.b64encode(webp).decode()
-    (BRAND / "remwa-mark.svg").write_text(portrait_mark(INK, None, data), encoding="utf-8", newline="\n")
-    (BRAND / "remwa-mark-white.svg").write_text(portrait_mark(WHITE, WHITE, data), encoding="utf-8", newline="\n")
-    (BRAND / "remwa-mark-small.svg").write_text(
-        '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" '
-        'aria-label="Remwa Avatars">\n' + geometric(INK, BLUE, WHITE) + "</svg>\n", encoding="utf-8", newline="\n")
-    ICON.write_text(
-        '<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">\n'
-        '<rect width="32" height="32" rx="7" fill="#FFFFFF"/>\n'
-        '<g transform="translate(16 16) scale(0.95) translate(-13.62 -13.62)">\n'
-        + geometric(INK, BLUE, WHITE) + "</g>\n</svg>\n", encoding="utf-8", newline="\n")
-    for f in sorted(BRAND.glob("remwa-*")):
-        print(f"{f.name}: {f.stat().st_size} bytes")
+    write_text(BRAND / "remwa-mark.svg", mark_svg(INK))
+    write_text(BRAND / "remwa-mark-white.svg", mark_svg(WHITE))
+    tile = tile_svg()
+    write_text(APP / "icon.svg", tile)
+    # Each ICO size rendered from the vector, not scaled down from one bitmap, so 16 px stays sharp.
+    frames = [png(tile, s) for s in (16, 32, 48)]
+    ico = APP / "favicon.ico"
+    frames[-1].save(ico, format="ICO", sizes=[(16, 16), (32, 32), (48, 48)], append_images=frames[:-1])
+    print(f"{ico.relative_to(ROOT)}: {ico.stat().st_size} bytes")
+    apple = APP / "apple-icon.png"
+    png(tile, 180).save(apple, optimize=True)
+    print(f"{apple.relative_to(ROOT)}: {apple.stat().st_size} bytes")
 
 
 if __name__ == "__main__":
