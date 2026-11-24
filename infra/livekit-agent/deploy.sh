@@ -10,7 +10,7 @@ set -euo pipefail
 
 REGION=eu-central
 HERE=infra/livekit-agent
-SECRET_KEYS="SUPABASE_URL SUPABASE_SECRET_KEY LLM_CHAIN GROQ_API_KEY GEMINI_API_KEY GEMINI_MODEL"
+SECRET_KEYS="SUPABASE_URL SUPABASE_SECRET_KEY LLM_CHAIN GROQ_API_KEY GEMINI_API_KEY GEMINI_MODEL SUNBIRD_KEY"
 LK=${LK:-lk}
 
 # The CLI reads the project's URL and keys from these; set them here without echoing.

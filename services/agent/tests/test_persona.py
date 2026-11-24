@@ -42,7 +42,24 @@ def test_empty_persona_gets_rules_generic_greeting_and_default_voice():
 
 
 def test_languages_not_live_yet_run_in_english():
-    assert persona.persona_config({"language": "lg"}).language == "en"
+    assert persona.persona_config({"language": "fr"}).language == "en"
+
+
+@pytest.mark.parametrize("language, name", [("lg", "Luganda"), ("sw", "Swahili")])
+def test_luganda_and_swahili_are_live_and_the_model_is_told_to_reply_in_them(language, name):
+    config = persona.persona_config({"language": language, "system_prompt": "Help with bookings."})
+    assert config.language == language
+    assert config.instructions.startswith("Help with bookings.")
+    assert f"Always reply in {name}" in config.instructions
+    assert "reply in" not in persona.persona_config({"language": "en"}).instructions
+
+
+def test_sunbird_voices_carry_their_language():
+    voice = {"provider": "sunbird", "provider_voice": "Namuli", "language": "lg"}
+    assert persona.persona_config({"language": "lg", "voices": voice}).tts_model == "sunbird/lg/Namuli"
+    # A Sunbird voice without its language cannot be named (speakers repeat across languages).
+    assert persona.voice_model({"provider": "sunbird", "provider_voice": "Namuli"}) is None
+    assert persona.voice_model({"provider": "elsewhere", "provider_voice": "x"}) is None
 
 
 class FakeSupabase:

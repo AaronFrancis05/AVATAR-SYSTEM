@@ -32,14 +32,15 @@ from livekit.agents import (
     inference,
     tokenize,
 )
+from livekit.agents import tts as tts_base
 from livekit.plugins import silero
 
-from avatar_agent import persona, visemes
+from avatar_agent import persona, sunbird, visemes
 from avatar_agent.llm_provider import build_llm
 
 load_dotenv(Path(__file__).resolve().parents[4] / ".env.local")
 
-AGENT_NAME = "avatar"
+AGENT_NAME = os.environ.get("AGENT_NAME") or "avatar"  # a local test worker can take its own name
 LATENCY_TOPIC = "latency"
 GREETING = "Hi, I'm Amara, an AI assistant. What can I help you with?"
 INSTRUCTIONS = (
@@ -70,14 +71,39 @@ def vad_silence() -> float:
     return float(os.environ.get("VAD_SILENCE_S", "0.35"))
 
 
+# Languages heard by Sunbird rather than LiveKit Inference (Deepgram lists neither).
+SUNBIRD_HEARS = {"lg", "sw"}
+
+
+def vad_patience() -> float:
+    """Seconds to wait after the VAD's end of speech before replying, for languages without
+    LiveKit's turn-detector model (Luganda, Swahili: FT-10's fallback). Longer than English's
+    0.35 s silence so a pause mid-sentence does not end the turn. Tune with VAD_PATIENCE_S."""
+    return float(os.environ.get("VAD_PATIENCE_S", "0.6"))
+
+
+def build_tts(model: str) -> tts_base.TTS:
+    """A LiveKit Inference model name, or `sunbird/<lang>/<speaker>` (persona.voice_model)."""
+    if model.startswith("sunbird/"):
+        _, language, voice = model.split("/", 2)
+        return sunbird.TTS(language=language, voice=voice)
+    return inference.TTS(model)
+
+
 def build_session(vad: silero.VAD, tts_model: str | None = None, language: str = "en") -> AgentSession:
     # Preemptive LLM generation is on by default. Preemptive TTS stays off: a discarded
     # preemptive reply would still send viseme chunks for audio that never plays.
     # TTS_PROVIDER, when set, overrides the persona's voice for every session (tests, fallbacks).
+    tts = build_tts(os.environ.get("TTS_PROVIDER") or tts_model or persona.DEFAULT_TTS)
+    if language in SUNBIRD_HEARS:
+        # Sunbird does not stream, so the session cuts speech with the VAD and sends each
+        # utterance whole; LiveKit's turn detector does not cover these languages.
+        return AgentSession(stt=sunbird.STT(language=language), llm=build_llm(), tts=tts, vad=vad,
+                            turn_detection="vad", min_endpointing_delay=vad_patience())
     return AgentSession(
         stt=inference.STT(os.environ.get("ASR_PROVIDER", "deepgram/nova-3"), language=language),
         llm=build_llm(),
-        tts=inference.TTS(os.environ.get("TTS_PROVIDER") or tts_model or persona.DEFAULT_TTS),
+        tts=tts,
         vad=vad,
     )
 
@@ -110,16 +136,43 @@ class AvatarAgent(Agent):
         utt, seq, offset = uuid.uuid4().hex[:12], 0, 0.0
         began = None
         sends: list[asyncio.Task] = []
-        try:
-            async for token in sentences:
-                sentence = token.token
+        # A TTS without streaming (Sunbird: 5 to 9 s a sentence) voices every sentence as soon as
+        # the LLM finishes it, rather than after the previous one has played, so sentence two is
+        # not a further wait. Streaming TTS keeps one sentence at a time (each starts in ~100 ms).
+        prefetch = not self.session.tts.capabilities.streaming if self.session.tts else False
+        planned: asyncio.Queue[tuple[str, asyncio.Task | None] | None] = asyncio.Queue()
 
-                async def one(s: str = sentence) -> AsyncIterable[str]:
-                    yield s
+        def voice(s: str) -> AsyncIterable[rtc.AudioFrame]:
+            async def one() -> AsyncIterable[str]:
+                yield s
+            return Agent.default.tts_node(self, one(), model_settings)
+
+        async def collect(s: str) -> list[rtc.AudioFrame]:
+            return [frame async for frame in voice(s)]
+
+        async def plan() -> None:
+            try:
+                async for token in sentences:
+                    await planned.put((token.token, asyncio.create_task(collect(token.token)) if prefetch else None))
+            finally:
+                await planned.put(None)
+
+        async def replay(frames: list[rtc.AudioFrame]) -> AsyncIterable[rtc.AudioFrame]:
+            for frame in frames:
+                yield frame
+
+        planner = asyncio.create_task(plan())
+        pending: list[asyncio.Task] = []
+        try:
+            while (item := await planned.get()) is not None:
+                sentence, task = item
+                if task:
+                    pending.append(task)
 
                 pcm: list[np.ndarray] = []
                 rate = 0
-                async for frame in Agent.default.tts_node(self, one(), model_settings):
+                frames = replay(await task) if task else voice(sentence)
+                async for frame in frames:
                     began = began or time.perf_counter()
                     data = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
                     pcm.append(data.mean(axis=1) / 32768.0)
@@ -141,6 +194,13 @@ class AvatarAgent(Agent):
                 sends.append(asyncio.create_task(self._send(visemes.end_chunk(utt, seq, offset))))
         finally:
             feeder.cancel()
+            planner.cancel()
+            for task in pending:
+                task.cancel()
+            while not planned.empty():  # voiced ahead but never played (interrupted)
+                item = planned.get_nowait()
+                if item and item[1]:
+                    item[1].cancel()
             await sentences.aclose()
             if sends:
                 await asyncio.gather(*sends, return_exceptions=True)

@@ -23,9 +23,10 @@ import aiohttp
 logger = logging.getLogger("avatar-agent")
 
 DEFAULT_TTS = "cartesia/sonic-3"
-# Languages the live path can speak and hear today. Luganda and Swahili arrive with T1
-# (Sunbird); until then a persona in another language runs in English and says so in the log.
-LIVE_LANGUAGES = {"en"}
+# Languages the live path can speak and hear. Luganda and Swahili run on Sunbird (sunbird.py);
+# a persona in another language runs in English and says so in the log.
+LIVE_LANGUAGES = {"en", "lg", "sw"}
+LANGUAGE_NAMES = {"en": "English", "lg": "Luganda", "sw": "Swahili"}
 GENERIC_GREETING = "Hello, I'm an AI assistant. How can I help?"
 
 # Appended after every customer prompt, so no persona can drop them (FR-RTS-11: the avatar is
@@ -77,13 +78,19 @@ def persona_config(row: dict[str, Any]) -> PersonaConfig:
     prompt = (row.get("system_prompt") or "").strip()
     instructions = f"{prompt}\n\n{PLATFORM_RULES}" if prompt else PLATFORM_RULES
     voice = row.get("voices") or {}
-    tts = voice.get("provider_voice") if voice.get("provider") == "livekit-inference" else None
+    tts = voice_model(voice)
     if voice and not tts:
         logger.warning("voice provider %r is not live yet; using %s", voice.get("provider"), DEFAULT_TTS)
     language = row.get("language") or "en"
     if language not in LIVE_LANGUAGES:
         logger.warning("persona language %r is not live yet (T1); running in English", language)
         language = "en"
+    if language != "en":
+        # The model may otherwise answer in English. People mix English words into Luganda and
+        # Swahili, so the rule asks for the language without forbidding a borrowed word.
+        name = LANGUAGE_NAMES[language]
+        instructions += (f" Always reply in {name}, even when the person mixes in English words; "
+                         f"English names and terms may stay as they are.")
     return PersonaConfig(
         name=row.get("name") or "Assistant",
         instructions=instructions,
@@ -91,6 +98,19 @@ def persona_config(row: dict[str, Any]) -> PersonaConfig:
         tts_model=tts or DEFAULT_TTS,
         language=language,
     )
+
+
+def voice_model(voice: dict[str, Any]) -> str | None:
+    """The TTS a voice row names: a LiveKit Inference model, or `sunbird/<lang>/<speaker>`
+    (Sunbird speaker names are only unique within a language), else None."""
+    provider, name = voice.get("provider"), voice.get("provider_voice")
+    if not name:
+        return None
+    if provider == "livekit-inference":
+        return name
+    if provider == "sunbird" and voice.get("language"):
+        return f"sunbird/{voice['language']}/{name}"
+    return None
 
 
 class PersonaUnavailable(Exception):
@@ -115,7 +135,7 @@ class SessionStore:
     async def persona(self, job: Job) -> PersonaConfig:
         params = {
             "id": f"eq.{job.persona_id}",
-            "select": "name,language,system_prompt,greeting,status,org_id,voices(provider,provider_voice)",
+            "select": "name,language,system_prompt,greeting,status,org_id,voices(provider,provider_voice,language)",
         }
         try:
             async with aiohttp.ClientSession(timeout=TIMEOUT) as http:
