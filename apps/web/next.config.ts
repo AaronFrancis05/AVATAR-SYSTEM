@@ -18,6 +18,11 @@ const config: NextConfig = {
   // sign-in and consent screens); the microphone and camera only for this site (live talk, consent).
   async headers() {
     return [{
+      // The API reference's Scalar build (scripts/copy-scalar.mjs): the path holds the version, so
+      // browsers may keep it for a year.
+      source: "/vendor/scalar/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }, {
       source: "/:path*",
       headers: [
         { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },

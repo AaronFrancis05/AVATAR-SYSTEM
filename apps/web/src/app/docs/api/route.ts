@@ -1,8 +1,12 @@
-import { ApiReference } from "@scalar/nextjs-api-reference";
+import { renderApiReference } from "@scalar/client-side-rendering";
 
 // The REST v1 reference, read from /api/v1/openapi.json (FR-API-01). Scalar (MIT) renders it in the
-// browser; its bundle is pinned so the page does not change under us when Scalar releases.
-const CDN = "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.77.0";
+// browser. Its ESM build is served from our own domain (scripts/copy-scalar.mjs): from jsDelivr the
+// bundle took 15 s, then over 60 s, to reach Uganda (2026-11-24). The ESM build loads only the
+// chunks the page uses.
+// Must equal the @scalar/api-reference version in package.json; copy-scalar.mjs fails the build if not.
+const SCALAR_VERSION = "1.77.0";
+const BUNDLE = `/vendor/scalar/${SCALAR_VERSION}/standalone.esm.js`;
 
 // The site's light tinted look (globals.css, landing.module.css): no dark mode, Archivo headings,
 // Atkinson Hyperlegible text.
@@ -27,10 +31,11 @@ const CSS = `
 h1, h2, h3, .section-header { font-family: "Archivo", system-ui, sans-serif; letter-spacing: -0.01em; }
 `;
 
-export const GET = ApiReference(
-  {
+const HTML = renderApiReference({
+  pageTitle: "API reference · Remwa Avatars",
+  bundle: BUNDLE,
+  config: {
     url: "/api/v1/openapi.json",
-    pageTitle: "API reference · Remwa Avatars",
     favicon: "/icon.svg",
     theme: "none",
     customCss: CSS,
@@ -44,7 +49,11 @@ export const GET = ApiReference(
     documentDownloadType: "json",
     authentication: { preferredSecurityScheme: "apiKey" },
     defaultHttpClient: { targetKey: "shell", clientKey: "curl" },
-    cdn: CDN,
   },
-  { headers: { "Cache-Control": "public, max-age=300" } },
-);
+});
+
+export function GET(): Response {
+  return new Response(HTML, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
+  });
+}

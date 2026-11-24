@@ -27,3 +27,6 @@ next-env.d.ts
 
 # Outside assets for landing scenes: rebuilt by tools/design/fetch_outside_assets.py (licences in LICENSES.yaml)
 avatar-assets/assets/third_party/
+
+# Scalar browser build, copied by scripts/copy-scalar.mjs
+apps/web/public/vendor/
