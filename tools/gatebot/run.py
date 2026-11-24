@@ -6,6 +6,10 @@
 Reply time runs from the end of the recorded speech to the first agent audio heard here, so it
 includes end-of-turn waiting. The worker must be running. Needs 16-bit mono WAV files.
 
+`--persona ID` runs a stored persona (its language, voice and prompt) as the API does: it adds a
+session row for the persona's organisation and puts the session and persona in the dispatch.
+Luganda and Swahili replies take 10 s or more, so pass `--reply-timeout 60` for them.
+
 Viseme timing: each chunk on the `visemes` topic is due when the reply's audio, heard here, reaches
 its `start`. Lead is due time minus arrival: negative means the mouth shapes came late and the
 player moved the jaw from the audio level meanwhile. Audio heard here has passed WebRTC's jitter
@@ -29,7 +33,6 @@ RATE = 48000
 FRAME = RATE // 100  # 10 ms
 HEARD_RMS = 200  # above this, the agent is speaking
 QUIET_S = 1.5  # this much silence ends the agent's turn
-REPLY_TIMEOUT_S = 15
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -120,10 +123,37 @@ def percentile(values, share):
     return ordered[min(len(ordered) - 1, round(share * (len(ordered) - 1)))]
 
 
+def persona_session(persona_id, room_name):
+    """A session row for a stored persona, made with the service key as the API would; returns the
+    dispatch metadata the API puts in its client token."""
+    import urllib.request
+
+    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1"
+    key = os.environ["SUPABASE_SECRET_KEY"]
+    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+               "Prefer": "return=representation"}
+
+    def call(method, path, body=None):
+        request = urllib.request.Request(base + path, method=method, headers=headers,
+                                         data=json.dumps(body).encode() if body is not None else None)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read() or b"null")
+
+    rows = call("GET", f"/personas?id=eq.{persona_id}&select=org_id")
+    if not rows:
+        raise SystemExit(f"persona {persona_id} not found")
+    session_id = str(uuid.uuid4())
+    call("POST", "/sessions", {"id": session_id, "org_id": rows[0]["org_id"], "persona_id": persona_id,
+                               "mode": "3d", "room": room_name, "state": "waiting_for_client",
+                               "end_user_ref": "gatebot"})
+    return json.dumps({"session_id": session_id, "persona_id": persona_id})
+
+
 async def main(args):
     load_dotenv(ROOT / ".env.local")
     url = os.environ["LIVEKIT_URL"]
     room_name = f"gatebot-{uuid.uuid4().hex[:8]}"
+    metadata = persona_session(args.persona, room_name) if args.persona else ""
     token = (
         api.AccessToken()
         .with_identity("gatebot")
@@ -169,10 +199,11 @@ async def main(args):
 
     lk = api.LiveKitAPI()
     await lk.agent_dispatch.create_dispatch(
-        api.CreateAgentDispatchRequest(agent_name="avatar", room=room_name)
+        api.CreateAgentDispatchRequest(agent_name=os.environ.get("AGENT_NAME") or "avatar", room=room_name,
+                                       metadata=metadata)
     )
 
-    if not await heard.until_quiet(45):
+    if not await heard.until_quiet(45 + args.reply_timeout):
         await room.disconnect()
         await lk.aclose()
         raise SystemExit("no greeting: is the worker running?")
@@ -188,7 +219,7 @@ async def main(args):
         await queue.put((load_wav(clip), finished))
         speech_end = await finished
         heard.arm()  # ignore anything heard while the clip was playing
-        if not await heard.until_quiet(REPLY_TIMEOUT_S):
+        if not await heard.until_quiet(args.reply_timeout):
             failed += 1
             print(f"{clip.name}: NO REPLY")
             continue
@@ -226,4 +257,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--audio", required=True)
     parser.add_argument("--rounds", type=int, default=1)
+    parser.add_argument("--persona", help="a stored persona's ID: run it as an API session would")
+    parser.add_argument("--reply-timeout", type=float, default=15, help="seconds to wait for each reply")
     asyncio.run(main(parser.parse_args()))
