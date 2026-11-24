@@ -71,15 +71,31 @@ route({ method: "get", path: "/webhooks", tags: ["Webhooks"], summary: "List web
 route({ method: "delete", path: "/webhooks/{id}", tags: ["Webhooks"], summary: "Remove a webhook endpoint",
   request: { params: IdPath }, responses: { 204: { description: "Removed" } } });
 
+// The reference page's introduction (/docs/api). Markdown; no em-dashes in site copy.
+const INTRO = [
+  "Create talking avatars and run live conversations with them in Luganda, Swahili and English.",
+  "## Authentication",
+  "Every request needs an API key from **Dashboard > API keys**, sent as a bearer token:",
+  "```\nAuthorization: Bearer av_test_...\n```",
+  "`av_test_` keys work in test mode and charge nothing. Keep keys on your server; never put one in a browser or app.",
+  "## A live conversation in three calls",
+  "1. `GET /avatars` and `GET /voices` to pick an avatar and a voice.",
+  "2. `POST /personas` to give them a name, a language, a greeting and instructions.",
+  "3. `POST /sessions` with the persona. Pass the returned `room_url` and `client_token` to the browser, which joins the room and talks.",
+  "## Conventions",
+  "- Errors are `{ \"error\": { \"code\", \"message\", \"details\"? } }` with a matching HTTP status.",
+  "- Lists are newest first. For the next page, set `before` to the last item's `created_at`.",
+  "- Webhooks report `avatar.ready`, `video.completed`, `session.ended` and `consent.revoked`, signed with the endpoint's secret.",
+].join("\n\n");
+
 let doc: unknown;
 
 export function openApiDocument(): unknown {
   doc ??= new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",
-    info: { title: "Remwa Avatars API", version: "1.0.0",
-      description: "REST v1. Errors are `{ \"error\": { \"code\", \"message\", \"details\"? } }`. Lists are newest first; " +
-        "page with `before` set to the last item's created_at." },
+    info: { title: "Remwa Avatars API", version: "1.0.0", description: INTRO },
     servers: [{ url: "/api/v1" }],
+    security: [{ apiKey: [] }],
   });
   return doc;
 }

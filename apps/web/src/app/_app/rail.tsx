@@ -12,7 +12,7 @@ const ITEMS: { href: string; label: string; icon: IconName }[] = [
   { href: "/dashboard/setup", label: "New", icon: "plus" },
   { href: "/dashboard/keys", label: "API keys", icon: "key" },
   { href: "/dashboard/security", label: "Security", icon: "lock" },
-  { href: "/api/v1/openapi.json", label: "API docs", icon: "code" },
+  { href: "/docs/api", label: "API docs", icon: "code" },
 ];
 
 export function Rail() {

@@ -46,7 +46,7 @@ export default function Home() {
             <a href="#how">How it works</a>
             <a href="#consent">Safety</a>
             <a href="/pricing">Pricing</a>
-            <a href="/api/v1/openapi.json">Developers</a>
+            <a href="/docs/api">Developers</a>
           </nav>
           <div className={s.navActions}>
             <a className={`${s.btn} ${s.btnSm} ${s.ghost}`} href="/login">Sign in</a>
@@ -165,7 +165,7 @@ export default function Home() {
           </div>
           <nav className={s.footCols} aria-label="Footer">
             <ul><li>Product</li><li><a href="#audiences">Use cases</a></li><li><a href="#how">How it works</a></li><li><a href="/pricing">Pricing</a></li></ul>
-            <ul><li>Developers</li><li><a href="/api/v1/openapi.json">API reference</a></li><li><a href="/dashboard/keys">API keys</a></li></ul>
+            <ul><li>Developers</li><li><a href="/docs/api">API reference</a></li><li><a href="/dashboard/keys">API keys</a></li></ul>
             <ul><li>Trust</li><li><a href="/privacy#your-face-and-voice">Consent and revoking</a></li><li><a href="#consent">Sign language policy</a></li><li><a href="/privacy#where-it-is-processed">Where data lives</a></li></ul>
             <ul><li>Legal</li><li><a href="/privacy">Privacy policy</a></li><li><CookieSettingsLink className={s.linkButton} /></li></ul>
           </nav>
