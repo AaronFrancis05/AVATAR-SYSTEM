@@ -47,6 +47,17 @@ Project `avatar-system-web` (`prj_on96oVpCwS9zL0tiheOnCuAtQexb`) in team `taremw
 - **Session start time (FR-RTS-01):** `REMOTE_API_BASE=https://avatar-system-web-preview.vercel.app pnpm --filter @avatar/web exec vitest run --mode live test/remote.live.test.ts`. It reads `Server-Timing: app`, the handler's own time on Vercel.
 - **Stuck deliveries:** `select id, event, attempts, last_status, last_error, next_attempt_at from webhook_deliveries where status = 'pending' order by next_attempt_at;`
 
+## Production site
+
+`https://avatars.remwa.tech`, public since 2026-11-24 (Aaron's call). The same Vercel project's production deployment; `https://avatar-system-web.vercel.app` is its default address.
+
+- **Deploy:** from a clean worktree of HEAD (`git worktree add --detach <dir> HEAD`, copy `.vercel`, `git lfs pull`), `npx vercel deploy --prod --yes`. Production has its own environment variables: the Preview eight plus `SITE_URL=https://avatars.remwa.tech`. Add one with `npx vercel env add NAME production --yes --force < file` from Git Bash, the value in a file with no line ending.
+- **DNS:** `remwa.tech` is a Route 53 zone (`Z09833751SWG47A0ZTLQL`) in AWS account `355103369250` (profile `remwa`), not in the project account. The one record for this system is `avatars` CNAME `1d17af6059eca5ad.vercel-dns-017.com`, TTL 300, added with Aaron's approval as an exception to "never build in `remwa`". Leave the domain's name servers on AWS: the zone also holds the email records for `aft.remwa.tech`. name.com's DNS and URL forwarding have no effect while the name servers point to AWS.
+- **HTTPS:** Let's Encrypt, issued and renewed by Vercel.
+- **Sign-in:** Supabase Auth's Site URL is the production address, and its redirect list must hold `https://avatars.remwa.tech/**` as well as the preview alias.
+- **Open sign-up:** anyone can create an account and talk live, which draws on LiveKit's free 1,000 agent minutes a month. Check the minutes in LiveKit's dashboard weekly.
+- **Remove it:** delete the CNAME in the zone above, then `npx vercel domains rm avatars.remwa.tech`.
+
 ## LiveKit agent
 
 Agent `CA_JwDkKeMukjGj` (name `avatar`) on LiveKit Cloud agent hosting, `eu-central`, Build plan (free).
