@@ -66,6 +66,59 @@ def _status_error(e: aiohttp.ClientResponseError) -> APIStatusError:
     return APIStatusError(message=f"Sunbird answered {e.status}", status_code=e.status, request_id=None, body=None)
 
 
+# Greeting audio shared by every agent container: a private Supabase Storage bucket
+# (20261124120000_voice_cache_bucket.sql). A fresh container's first greeting otherwise waits on
+# Sunbird, which once took over 90 s on a just-started agent (2026-11-24). Greetings only: they are
+# persona settings, never what a caller said.
+SHARED_BUCKET = "voice-cache"
+SHARED_TIMEOUT = aiohttp.ClientTimeout(total=5)
+_pending: set[asyncio.Task] = set()
+
+
+def _shared_target(name: str) -> tuple[str, dict[str, str]] | None:
+    url, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SECRET_KEY", "")
+    if not url or not key:
+        return None
+    return f"{url}/storage/v1/object/{SHARED_BUCKET}/{name}", {"apikey": key, "authorization": f"Bearer {key}"}
+
+
+async def _shared_get(http: aiohttp.ClientSession, name: str) -> bytes | None:
+    target = _shared_target(name)
+    if not target:
+        return None
+    try:
+        async with http.get(target[0], headers=target[1], timeout=SHARED_TIMEOUT) as r:
+            return await r.read() if r.status == 200 else None
+    except (aiohttp.ClientError, TimeoutError) as e:
+        logger.warning("shared voice store read failed: %s", type(e).__name__)
+        return None
+
+
+async def _shared_put(http: aiohttp.ClientSession, name: str, audio: bytes) -> None:
+    target = _shared_target(name)
+    if not target:
+        return
+    headers = {**target[1], "content-type": "audio/wav", "x-upsert": "true"}
+    try:
+        async with http.post(target[0], data=audio, headers=headers, timeout=SHARED_TIMEOUT) as r:
+            if r.status >= 300:
+                logger.warning("shared voice store write answered %d", r.status)
+    except (aiohttp.ClientError, TimeoutError) as e:
+        logger.warning("shared voice store write failed: %s", type(e).__name__)
+
+
+def _background(job) -> None:
+    task = asyncio.create_task(job)
+    _pending.add(task)
+    task.add_done_callback(_pending.discard)
+
+
+def _write_whole(path: Path, audio: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.with_suffix(".part").write_bytes(audio)
+    path.with_suffix(".part").replace(path)  # whole file or none
+
+
 class _Http:
     def __init__(self) -> None:
         self._session: aiohttp.ClientSession | None = None
@@ -192,6 +245,13 @@ class ChunkedStream(tts.ChunkedStream):
             logger.info("sunbird speech cached: %d chars", len(self._input_text))
             self._emit(output_emitter, cached.read_bytes())
             return
+        if cached:
+            stored = await _shared_get(t._http.session(), cached.name)
+            if stored:
+                logger.info("sunbird speech from shared store: %d chars", len(self._input_text))
+                _write_whole(cached, stored)
+                self._emit(output_emitter, stored)
+                return
         body = {"text": self._input_text, "language": t._language, "voice": t._voice, "response_mode": "url"}
         timeout = aiohttp.ClientTimeout(total=SPEECH_TIMEOUT_S, sock_connect=self._conn_options.timeout)
         http = t._http.session()
@@ -226,9 +286,9 @@ class ChunkedStream(tts.ChunkedStream):
                 logger.info("sunbird speech %s: %d chars, queued %.1fs, took %.1fs", outcome, chars,
                             began - asked, time.perf_counter() - began)
         if cached:
-            cached.parent.mkdir(parents=True, exist_ok=True)
-            cached.with_suffix(".part").write_bytes(audio)
-            cached.with_suffix(".part").replace(cached)  # whole file or none
+            _write_whole(cached, audio)
+            # Other containers (a woken or new agent) fetch it from here instead of waiting on Sunbird.
+            _background(_shared_put(t._http.session(), cached.name, audio))
         self._emit(output_emitter, audio)
 
     @staticmethod
