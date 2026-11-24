@@ -70,7 +70,12 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
     t.onCaption = (c) => {
       if (talk.current === t) setCaptions((xs) => [...xs, { ...c, key: performance.now() }].slice(-CAPTION_LINES));
     };
+    // The agent's audio can arrive before start() returns (the microphone is enabled last), so
+    // remember it: otherwise the join timer below starts afterwards and ends a working call
+    // ("did not join" 45 s in, found on avatars.remwa.tech 2026-11-24).
+    let joined = false;
     t.onAgentAudio = () => {
+      joined = true;
       if (timer.current) clearTimeout(timer.current);
       setPhase("talking");
     };
@@ -81,8 +86,8 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
         session.current = r.sessionId;
         return { url: r.url, token: r.token, room: r.room };
       });
-      if (talk.current !== t) return;
-      setPhase((p) => (p === "talking" ? p : "waiting"));
+      if (talk.current !== t || joined) return;
+      setPhase("waiting");
       timer.current = setTimeout(() => {
         if (talk.current === t) {
           void stop("error", `${name} did not join. Try again in a minute; if it keeps happening, the pilot's monthly talk minutes may be used up.`);
