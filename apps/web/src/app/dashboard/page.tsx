@@ -105,16 +105,16 @@ export default async function Home() {
               No sessions yet. Sessions appear here once someone talks to one of your avatars, through the API or a shared link.
             </p>
           ) : (
-            <table className={s.table}>
+            <table className={`${s.table} ${s.sessions}`}>
               <thead><tr><th>When</th><th>Avatar</th><th>Mode</th><th>Talk time</th><th>Status</th></tr></thead>
               <tbody>
                 {sessions.map((r) => (
                   <tr key={r.id}>
-                    <td>{when(r.started_at ?? r.created_at)}</td>
-                    <td><strong>{personaName.get(r.persona_id) ?? "Avatar"}</strong></td>
-                    <td>{r.mode === "audio_to_video" ? "Video" : "Live"}</td>
-                    <td className={s.mono}>{mins(r.active_seconds)}</td>
-                    <td>{r.state.replaceAll("_", " ")}</td>
+                    <td className={s.cWhen}>{when(r.started_at ?? r.created_at)}</td>
+                    <td className={s.cName}><strong>{personaName.get(r.persona_id) ?? "Avatar"}</strong></td>
+                    <td className={s.cMode}>{r.mode === "audio_to_video" ? "Video" : "Live"}</td>
+                    <td className={`${s.mono} ${s.cTime}`}>{mins(r.active_seconds)}</td>
+                    <td className={s.cState}><span className={s.state} data-state={r.state}>{r.state.replaceAll("_", " ")}</span></td>
                   </tr>
                 ))}
               </tbody>

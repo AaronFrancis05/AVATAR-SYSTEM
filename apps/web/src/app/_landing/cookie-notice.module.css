@@ -15,3 +15,7 @@
 .option label { display: flex; flex-direction: column; gap: 0.125rem; font-weight: 400; }
 .option input { width: 1.25rem; height: 1.25rem; min-height: 0; margin-top: 0.125rem; accent-color: #1f4fd8; }
 @media (max-width: 48rem) { .box { right: 1rem; bottom: 1rem; } }
+/* In the workspace the bottom nav owns the bottom edge on phones, so sit above it. */
+@media (max-width: 640px) {
+  :global(body:has([data-bottom-nav])) .box { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+}

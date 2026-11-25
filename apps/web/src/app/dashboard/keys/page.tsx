@@ -49,13 +49,13 @@ export default async function KeysPage() {
                 <tbody>
                   {keys.map((k) => (
                     <tr key={k.id} className={k.revoked_at ? "revoked" : undefined}>
-                      <td><code>{k.prefix}…</code></td>
-                      <td>{k.name || "Unnamed"}</td>
-                      <td><span className={`mode mode-${k.mode}`}>{k.mode}</span></td>
-                      <td>{when(k.created_at)}</td>
-                      <td>{when(k.last_used_at)}</td>
-                      <td>{k.revoked_at ? `Revoked ${when(k.revoked_at)}` : "Active"}</td>
-                      <td>{!k.revoked_at && <KeyActions id={k.id} prefix={k.prefix} />}</td>
+                      <td data-label="Key"><code>{k.prefix}…</code></td>
+                      <td data-label="Name">{k.name || "Unnamed"}</td>
+                      <td data-label="Mode"><span className={`mode mode-${k.mode}`}>{k.mode}</span></td>
+                      <td data-label="Created">{when(k.created_at)}</td>
+                      <td data-label="Last used">{when(k.last_used_at)}</td>
+                      <td data-label="Status">{k.revoked_at ? `Revoked ${when(k.revoked_at)}` : "Active"}</td>
+                      <td className="cell-actions">{!k.revoked_at && <KeyActions id={k.id} prefix={k.prefix} />}</td>
                     </tr>
                   ))}
                 </tbody>

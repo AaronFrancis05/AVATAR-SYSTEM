@@ -60,7 +60,7 @@ export function WelcomeFlow({ avatars }: { avatars: Stock[] }) {
       <form ref={form} action={action} className={s.form} noValidate
         onSubmit={(e) => { const err = check(2); if (err) { e.preventDefault(); setProblem(err); setStep(2); } }}>
         <div className={s.formTop}>
-          <a className={s.brand} href="/"><LogoMark size={28} />Remwa Avatars</a>
+          <a className={s.brand} href="/" aria-label="Remwa Avatars home"><LogoMark size={28} /><span className={s.brandText}>Remwa Avatars</span></a>
           <button type="submit" form="signout" className={`${s.btn} ${s.sm} ${s.ghost}`}>Not you? Sign out</button>
         </div>
         <div className={s.progress}>

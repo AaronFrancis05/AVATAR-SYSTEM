@@ -35,7 +35,7 @@ export default function PricingPage() {
   return (
     <div className={s.root}>
       <header className={s.topbar}>
-        <a className={s.brand} href="/"><LogoMark size={28} />Remwa Avatars</a>
+        <a className={s.brand} href="/"><LogoMark size={28} /><span className={s.brandText}>Remwa Avatars</span></a>
         <div className={s.pills}>
           <a className={`${s.btn} ${s.sm} ${s.ghost}`} href="/login">Sign in</a>
           <a className={`${s.btn} ${s.sm} ${s.primary}`} href="/start">Join the pilot</a>

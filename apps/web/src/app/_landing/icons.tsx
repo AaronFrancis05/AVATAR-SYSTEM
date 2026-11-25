@@ -15,6 +15,8 @@ const PATHS = {
   check: ["M20 6 9 17l-5-5"],
   lock: ["M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z", "M7 11V7a5 5 0 0 1 10 0v4"],
   play: ["M6 3v18l15-9z"],
+  more: ["M5 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2z", "M12 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2z", "M19 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"],
+  card: ["M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "M2 10h20"],
 } as const;
 
 export type IconName = keyof typeof PATHS;

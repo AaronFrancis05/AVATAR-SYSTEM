@@ -36,7 +36,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
           {avatars.map((a) => {
             const src = portrait(a);
             return (
-              <a key={a.id} className={s.libCard} href={`/dashboard/avatars?id=${a.id}`} aria-current={a.id === picked?.id ? "true" : undefined}>
+              <a key={a.id} className={s.libCard} href={`/dashboard/avatars?id=${a.id}#detail`} aria-current={a.id === picked?.id ? "true" : undefined}>
                 <div className={s.libStage}>
                   <span className={`${s.libBg} ${tint(a.spec)}`} />
                   {src && <img className={s.libImg} src={src} alt="" width={320} height={370} />}
@@ -68,7 +68,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
         </div>
 
         {picked ? (
-          <aside className={s.detail} aria-label={`${picked.name} details`}>
+          <aside id="detail" className={s.detail} aria-label={`${picked.name} details`}>
             <div className={`${s.detailImg} ${tint(picked.spec)}`}>
               {portrait(picked) && <img src={portrait(picked)!} alt={picked.name} width={640} height={740} />}
             </div>
