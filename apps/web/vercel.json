@@ -2,6 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "regions": ["arn1"],
-  "installCommand": "pnpm install --frozen-lockfile --filter @avatar/web",
-  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ../../packages/protocol ../../avatar-assets/web/player ../../package.json ../../pnpm-lock.yaml ../../pnpm-workspace.yaml"
+  "installCommand": "pnpm install --frozen-lockfile --filter @avatar/web"
 }
