@@ -248,6 +248,11 @@ async def entrypoint(ctx: JobContext) -> None:
             await store.ended(job, "user_left")  # a no-op if the API already ended it
 
         ctx.add_shutdown_callback(on_shutdown)
+    elif os.environ.get("LOCAL_PERSONA"):
+        # A local test worker's stand-in persona, as a persona row in JSON (language, system_prompt,
+        # greeting, voices). Rooms without an API session only; never set on the hosted agent.
+        config = persona.persona_config(json.loads(os.environ["LOCAL_PERSONA"]))
+        logger.info("local persona %s (%s, %s)", config.name, config.language, config.tts_model)
 
     session = build_session(ctx.proc.userdata["vad"], config.tts_model if config else None,
                             config.language if config else "en")
@@ -263,6 +268,11 @@ async def entrypoint(ctx: JobContext) -> None:
         asyncio.create_task(
             ctx.room.local_participant.publish_data(json.dumps(report), topic=LATENCY_TOPIC)
         )
+
+    if isinstance(session.tts, sunbird.TTS) or isinstance(session.stt, sunbird.STT):
+        # Wake our own speech GPU now, so it is up a turn or two into the call; Sunbird's API
+        # answers until then (sunbird.gpu). A no-op without VOICE_URL.
+        sunbird.gpu.wake()
 
     instructions = config.instructions if config else INSTRUCTIONS
     greeting = config.greeting if config else GREETING

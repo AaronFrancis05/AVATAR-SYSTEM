@@ -10,7 +10,8 @@ set -euo pipefail
 
 REGION=eu-central
 HERE=infra/livekit-agent
-SECRET_KEYS="SUPABASE_URL SUPABASE_SECRET_KEY LLM_CHAIN GROQ_API_KEY GEMINI_API_KEY GEMINI_MODEL SUNBIRD_KEY"
+# VOICE_URL and VOICE_TOKEN: our own speech GPU for Luganda and Swahili (infra/modal/voice_app.py).
+SECRET_KEYS="SUPABASE_URL SUPABASE_SECRET_KEY LLM_CHAIN GROQ_API_KEY GEMINI_API_KEY GEMINI_MODEL SUNBIRD_KEY VOICE_URL VOICE_TOKEN"
 LK=${LK:-lk}
 
 # The CLI reads the project's URL and keys from these; set them here without echoing.

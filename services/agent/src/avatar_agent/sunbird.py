@@ -9,6 +9,10 @@ sent nothing within 120 s, so `url` mode is used (a JSON reply with a signed lin
 Transcription replies name a storage path on Sunbird's Google Cloud, so callers' audio is kept
 by Sunbird: NFR-PRV-03 legal review covers this vendor.
 Docs: https://docs.sunbird.ai/api-reference/speech/speech-to-text.md and text-to-speech.md
+
+Own GPU (ADR 0004): when VOICE_URL and VOICE_TOKEN are set, the same Sunbird models run on our
+Modal deployment instead (infra/modal/voice_app.py, EU, keeps nothing). Speech then streams, so
+a reply starts playing after its first ~50 ms of sound rather than after the whole sentence.
 """
 from __future__ import annotations
 
@@ -47,6 +51,114 @@ SPEECH_TIMEOUT_S = 45
 TRANSCRIBE_TIMEOUT_S = 15
 
 logger = logging.getLogger("avatar-agent")
+
+# Our own deployment's speakers, by Sunbird language code. Sunbird has not said which recorded
+# speaker is behind each API voice name, so every voice of a language uses one speaker until IDs
+# are picked by ear (ADR 0004 condition 4). Override with VOICE_SPEAKERS="lug=...,swa=...".
+OWN_SPEAKERS = {"lug": "salt_lug_0001", "swa": "waxal_swa_0006"}
+OWN_TIMEOUT_S = 30
+
+
+def own_gpu() -> tuple[str, str] | None:
+    """(base URL, token) of our own speech deployment, or None to use Sunbird's API."""
+    url = os.environ.get("VOICE_URL", "").strip().rstrip("/")
+    token = os.environ.get("VOICE_TOKEN", "").strip().strip('"').strip("'")
+    return (url, token) if url and token else None
+
+
+def own_speaker(language: str) -> str:
+    chosen = dict(OWN_SPEAKERS)
+    for pair in os.environ.get("VOICE_SPEAKERS", "").split(","):
+        lang, _, speaker = pair.partition("=")
+        if lang.strip() and speaker.strip():
+            chosen[lang.strip()] = speaker.strip()
+    return chosen.get(language, OWN_SPEAKERS["lug"])
+
+
+def _own_url(base: str, service: str) -> str:
+    """VOICE_URL is the deployment's base URL (infra/modal/voice_app.py): /ready, /speak, /hear."""
+    return f"{base}/{service}"
+
+
+class _Gpu:
+    """Whether our own GPU is up. It scales to zero between calls (wake on call, Aaron 2026-11-25):
+    a call wakes it, and Sunbird's API answers until it is ready, about 1 to 2 minutes from cold."""
+
+    CHECK_S = 1.5      # a ready container answers /ready in well under this
+    RECHECK_S = 3.0    # while it boots, ask at most this often
+    TRUST_S = 60.0     # a yes holds this long; the container stays up 5 minutes after the last call
+    WAKE_S = 300.0     # how long a wake request waits for a container to boot
+
+    def __init__(self) -> None:
+        self.ready_until = 0.0
+        self.checked = 0.0
+        self.waking: asyncio.Task | None = None
+
+    async def _ask(self, http: aiohttp.ClientSession, own: tuple[str, str], wait: float) -> bool:
+        try:
+            async with http.get(_own_url(own[0], "ready"), headers={"Authorization": f"Bearer {own[1]}"},
+                                timeout=aiohttp.ClientTimeout(total=wait)) as r:
+                ok = r.status == 200
+        except (aiohttp.ClientError, TimeoutError):
+            ok = False
+        if ok:
+            self.ready_until = time.monotonic() + self.TRUST_S
+        return ok
+
+    def wake(self) -> None:
+        """Start a container if none is up. Only a request makes Modal start one, so this request
+        waits for the boot in the background, on a session that outlives any one call."""
+        own = own_gpu()
+        if not own or self.ready_until > time.monotonic() or (self.waking and not self.waking.done()):
+            return
+
+        async def wait() -> None:
+            began = time.perf_counter()
+            ok = await self._ask(_wake_http.session(), own, self.WAKE_S)
+            logger.info("own-gpu wake %s after %.1fs", "ready" if ok else "failed", time.perf_counter() - began)
+
+        self.waking = asyncio.create_task(wait())
+        _pending.add(self.waking)
+        self.waking.add_done_callback(_pending.discard)
+
+    async def ready(self, http: aiohttp.ClientSession) -> tuple[str, str] | None:
+        """Our deployment if it is up now, else None (and make sure it is waking)."""
+        own = own_gpu()
+        if not own:
+            return None
+        now = time.monotonic()
+        if self.ready_until > now:
+            return own
+        if now - self.checked >= self.RECHECK_S:
+            self.checked = now
+            if await self._ask(http, own, self.CHECK_S):
+                return own
+        self.wake()
+        return None
+
+    def down(self) -> None:
+        """A call to it failed: use Sunbird's API until it answers /ready again."""
+        self.ready_until = 0.0
+
+
+gpu = _Gpu()
+
+
+class _OwnFailed(Exception):
+    """Our GPU failed before any audio was sent: the caller may still use Sunbird's API."""
+
+
+def _pcm_to_wav(pcm: bytes, rate: int = SAMPLE_RATE) -> bytes:
+    import io
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    return buf.getvalue()
 
 
 def sunbird_language(code: str) -> str:
@@ -136,6 +248,9 @@ class _Http:
             await self._session.close()
 
 
+_wake_http = _Http()
+
+
 class STT(stt.STT):
     """Whole-utterance transcription with Sunbird's Whisper fine-tune. The language must be
     given: Sunbird says its automatic detection is unreliable for African languages."""
@@ -161,6 +276,11 @@ class STT(stt.STT):
         conn_options: APIConnectOptions,
     ) -> stt.SpeechEvent:
         lang = sunbird_language(language) if isinstance(language, str) and language else self._language
+        if own := await gpu.ready(self._http.session()):
+            try:
+                return await self._recognize_own(buffer, lang, own)
+            except _OwnFailed:
+                gpu.down()  # this turn goes to Sunbird instead
         form = aiohttp.FormData()
         form.add_field("language", lang)
         form.add_field("audio", rtc.combine_audio_frames(buffer).to_wav_bytes(), filename="speech.wav",
@@ -183,6 +303,36 @@ class STT(stt.STT):
         return stt.SpeechEvent(
             type=stt.SpeechEventType.FINAL_TRANSCRIPT,
             alternatives=[stt.SpeechData(text=text, language=lang)],
+        )
+
+    async def _recognize_own(self, buffer: AudioBuffer, lang: str, own: tuple[str, str]) -> stt.SpeechEvent:
+        base, token = own
+        code = {v: k for k, v in LANGUAGES.items()}.get(lang, lang)  # our endpoint takes lg, sw, en
+        began = time.perf_counter()
+        outcome = "failed"
+        try:
+            async with self._http.session().post(
+                _own_url(base, "hear"), params={"language": code},
+                data=rtc.combine_audio_frames(buffer).to_wav_bytes(),
+                headers={"Authorization": f"Bearer {token}", "content-type": "audio/wav"},
+                timeout=aiohttp.ClientTimeout(total=OWN_TIMEOUT_S),
+            ) as r:
+                r.raise_for_status()
+                body = await r.json()
+            outcome = "ok"
+        except TimeoutError:
+            outcome = "timed out"
+            raise _OwnFailed() from None
+        except aiohttp.ClientResponseError as e:
+            outcome = f"HTTP {e.status}"
+            raise _OwnFailed() from None
+        except Exception as e:
+            raise _OwnFailed() from e
+        finally:
+            logger.info("own-gpu hearing %s: took %.2fs", outcome, time.perf_counter() - began)
+        return stt.SpeechEvent(
+            type=stt.SpeechEventType.FINAL_TRANSCRIPT,
+            alternatives=[stt.SpeechData(text=(body.get("text") or "").strip(), language=lang)],
         )
 
     async def aclose(self) -> None:
@@ -252,6 +402,12 @@ class ChunkedStream(tts.ChunkedStream):
                 _write_whole(cached, stored)
                 self._emit(output_emitter, stored)
                 return
+        if own := await gpu.ready(t._http.session()):
+            try:
+                await self._run_own(output_emitter, own, cached)
+                return
+            except _OwnFailed:
+                gpu.down()  # nothing was played yet: voice this sentence with Sunbird's API instead
         body = {"text": self._input_text, "language": t._language, "voice": t._voice, "response_mode": "url"}
         timeout = aiohttp.ClientTimeout(total=SPEECH_TIMEOUT_S, sock_connect=self._conn_options.timeout)
         http = t._http.session()
@@ -290,6 +446,65 @@ class ChunkedStream(tts.ChunkedStream):
             # Other containers (a woken or new agent) fetch it from here instead of waiting on Sunbird.
             _background(_shared_put(t._http.session(), cached.name, audio))
         self._emit(output_emitter, audio)
+
+    async def _run_own(self, output_emitter: tts.AudioEmitter, own: tuple[str, str], cached: Path | None) -> None:
+        """Stream raw PCM from our own GPU into the emitter as it arrives."""
+        t = self._tts
+        base, token = own
+        chars = len(self._input_text)
+        body = {"text": self._input_text, "speaker": own_speaker(t._language)}
+        began = time.perf_counter()
+        first: float | None = None
+        outcome = "failed"
+        pcm = bytearray()
+        try:
+            async with t._http.session().post(
+                _own_url(base, "speak"), json=body, headers={"Authorization": f"Bearer {token}"},
+                timeout=aiohttp.ClientTimeout(total=OWN_TIMEOUT_S, sock_read=OWN_TIMEOUT_S),
+            ) as r:
+                r.raise_for_status()
+                carry = b""  # keep whole 16-bit samples
+                async for chunk in r.content.iter_any():
+                    data = carry + chunk
+                    cut = len(data) - len(data) % 2
+                    data, carry = data[:cut], data[cut:]
+                    if not data:
+                        continue
+                    if first is None:
+                        first = time.perf_counter() - began
+                        output_emitter.initialize(request_id=utils.shortuuid(), sample_rate=SAMPLE_RATE,
+                                                  num_channels=1, mime_type="audio/pcm")
+                    output_emitter.push(data)
+                    if cached:
+                        pcm += data
+            if first is None:
+                raise _OwnFailed()  # an empty reply: let Sunbird's API voice it
+            output_emitter.flush()
+            outcome = "ok"
+        except _OwnFailed:
+            outcome = "empty"
+            raise
+        except asyncio.CancelledError:
+            outcome = "cancelled"
+            raise
+        except Exception as e:
+            outcome = "timed out" if isinstance(e, TimeoutError) else type(e).__name__
+            if first is None:
+                raise _OwnFailed() from e  # nothing played yet
+            # Part of the sentence already played: a retry would repeat it, so fail this sentence.
+            if isinstance(e, TimeoutError):
+                raise APITimeoutError() from None
+            if isinstance(e, aiohttp.ClientResponseError):
+                raise _status_error(e) from None
+            raise APIConnectionError() from e
+        finally:
+            # Lengths and times only: the text itself is the caller's conversation.
+            logger.info("own-gpu speech %s: %d chars, first audio %.2fs, took %.2fs", outcome, chars,
+                        first or 0, time.perf_counter() - began)
+        if cached and pcm:
+            audio = _pcm_to_wav(bytes(pcm))
+            _write_whole(cached, audio)
+            _background(_shared_put(t._http.session(), cached.name, audio))
 
     @staticmethod
     def _emit(output_emitter: tts.AudioEmitter, audio: bytes) -> None:

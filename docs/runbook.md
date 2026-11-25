@@ -81,6 +81,7 @@ Workspace `aarontaremwa8`, Starter plan, $30 credit a month.
 - After any run: `cd infra/modal && COLUMNS=200 uv run modal app list` and stop anything not `stopped` with `uv run modal app stop --yes <app id>`.
 - A container that fails at startup is restarted again and again, and each start bills. Watch the first start of a new image and stop the app if it fails.
 - `region="eu"` costs 1.15x; use it for personal data only. EU GPUs can be short (2026-11-24: no L40S within 16 minutes, no L4 within 8); waiting is not billed.
+- Own speech GPU (wake on call, 2026-11-25): `infra/modal/voice_app.py`, app `avatar-voice`, one L40S in the EU, scale to zero after 5 idle minutes. Deploy with `cd infra/modal && PYTHONUTF8=1 uv run modal deploy voice_app.py`; stop with `modal app stop avatar-voice --yes`. The agent uses it when `VOICE_URL` and `VOICE_TOKEN` are set (LiveKit Cloud secrets via `deploy.sh`), wakes it when a Luganda or Swahili call starts, and uses Sunbird's API until `/ready` answers (cold boot 1 to 6 minutes, mostly waiting for a GPU). To turn it off, remove `VOICE_URL` from the agent's secrets and redeploy; calls go back to Sunbird's API. Never deploy it with `AVATAR_MODAL_REGION=any` while real callers use it.
 - Speech trial: `infra/modal/speech_trial_app.py` (`::main` for speech, `::hearing --audio <dir>` for transcription). Serving these voices to callers is allowed under ADR 0004 (stop within 7 days if Sunbird asks); a GPU that runs all the time still needs Aaron's approval for the cost.
 
 ## Free plans
