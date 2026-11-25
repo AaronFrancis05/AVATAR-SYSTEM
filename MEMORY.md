@@ -34,15 +34,19 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 | 2026-11-15 | Avatar files carry no animation; clips ship in the motion set (the export puts the rig at rest and stops if a runtime shape key is not zero) |
 | 2026-11-17 | Gate P1 passed with conditions (Aaron took the recommended decision): median reply 1,314 ms, 3D cost about $0.020 to $0.021 a minute, phone fps on iPhone 12 only. Low-end Android fps, 50 separate sessions, the 3 worker errors and TTS cost carry into Prototype 2 |
 | 2026-11-17 | The VAD's end-of-speech silence is 0.35 s, not silero's 0.55 (`VAD_SILENCE_S`); LiveKit's turn-detector model still decides whether a sentence is finished |
+| 2026-11-24 | Exception to "do not use `remwa`": DNS records for `avatars.remwa.tech` may be written in the `remwa.tech` Route 53 zone (`Z09833751SWG47A0ZTLQL`, account `355103369250`), because the domain's nameservers are there. Records only, after Aaron approves each change; nothing else is built in that account |
+| 2026-11-25 | Web app moved to Vercel team `aaron-francis` after the old team hit its Hobby limit and was paused. Env vars (all "sensitive") re-entered from `.env.local`; `_vercel` TXT added and `avatars` CNAME changed in Route 53 (change `C0537346UZM3MGP6ZY6D`, approved by Aaron). `vercel link` fails on Windows (EPERM symlink in the CLI builder cache), so the project was created through `vercel api` |
+| 2026-11-24 | Resend domain `avatars.remwa.tech` is send-only (receiving off): an MX on `avatars` cannot sit beside the Vercel CNAME. Sending records (DKIM TXT, `send`/`rsend` CNAMEs) added to Route 53 that day |
 
 ## Accounts
 
 | Service | Detail |
 |---|---|
 | AWS | Profile `avatar-system`, account `760660184030`, `eu-north-1`, Free plan, $100 credits until 2027-05-06 |
-| AWS, do not use | Profiles `default` and `remwa` are account `355103369250` |
+| AWS, do not use | Profiles `default` and `remwa` are account `355103369250`. One exception: `avatars.remwa.tech` DNS records in its Route 53 zone (see Decisions, 2026-11-24) |
+| DNS | `remwa.tech` is registered at name.com but served by Route 53 in account `355103369250`; records added at name.com have no effect |
 | GitHub | `AaronFrancis05/AVATAR-SYSTEM`, private, `origin` |
-| Vercel | Team `taremwa-aaron-francis-projects` |
+| Vercel | Since 2026-11-25: team `aaron-francis` (CLI user `taremwaaaron-7403`, Hobby), project `avatar-system-web` (`prj_0lJ461cmO4ONW7KKikVDK4z5uMvw`), root `apps/web`, arn1, `avatars.remwa.tech` CNAME `2acaed511735eadb.vercel-dns-017.com`. Linked to GitHub `AaronFrancis05/AVATAR-SYSTEM` (2026-11-25): pushes to `main` deploy to production, other branches to previews. The Vercel GitHub app is installed on that repo only. Project settings: Git LFS on (the web app's .glb and apple-icon.png are LFS), "skip unaffected projects" on. Do not use a `git diff` ignoreCommand: the root `.vercelignore` strips `.git` before it runs, so it errors every build. Old team `taremwa-aaron-francis-projects` (paused at its Hobby limit) is not used; the Vercel connector is still signed in to it |
 | Supabase | Org "Land" (`szysbpmzmpcxchsrsqxf`), project `avatar-system`, ref `kcsdmfpeiavxagbfrhfn`, `eu-north-1`, Free plan, created 2026-11-17. DB password in `.env.local` as `SUPABASE_DB_PASSWORD`. CLI signed in on the laptop (`npx supabase login`). Aaron's other Supabase projects are paused and not this project |
 | Modal | Workspace `aarontaremwa8` (profile of the same name, active since 2026-11-15), Starter plan, $30 credits, app `avatar-blender`. Its `whisper_endpoint_small_v1` app is not this project |
 | Modal, do not use | Profile `voxsign3` is another project's workspace; the old `avatar-blender` app there is stopped and left alone |
@@ -78,7 +82,9 @@ Durable facts and standing rules for anyone working in this repo, human or agent
 - Blender's Copy Rotation reads the twist bone's roll through Euler angles: 38 degrees where the exact half-roll is 45.5. three-vrm uses the exact split, so the player's wrist is not the one the rig check measures.
 - A `::build --only rig` trial that passes the check can be copied over the master (back it up first); a rebuild on the same machine gives the same file.
 - Check `uv run modal profile current` says `aarontaremwa8` before any Modal run; `voxsign3` is still on this PC.
+- Run `modal` with `PYTHONIOENCODING=utf-8` on this PC: its progress tick (U+2713) crashes the cp1252 console before anything runs. On 2026-11-18 the hero render (`blender_app.py::hero`) failed twice more on the laptop's connection (DNS failure, then "Jwt is expired" / app stopped) while the client waited minutes for results; a long render needs a detached run that writes to a Modal Volume, fetched afterwards with `modal volume get`.
+- Figma `upload_assets`: POST the file to each submit URL with `curl -F "file=@x.jpg;type=image/jpeg"`. On 2026-11-18 `mcp.figma.com` reset for a few hours while the laptop's connection was dropping, then worked again; retry later rather than pasting base64 into `use_figma` (too large and error-prone for photos).
 - The master Body has 121 shape keys and two Mask modifiers (helper geometry, skin under the outfit). Blender applies no modifier to a mesh with shape keys, so only `export_web.py`'s in-memory preparation ships the right mesh: 10,793 Body vertices, 97 runtime keys, 42,286 triangles in all. Triangle counts taken from the `.blend` include the helpers.
-- The Android emulator (SDK in `%LOCALAPPDATA%\Android\Sdk`, AVD `lowend_a13`) cannot run the fps test on this 8 GB laptop: with a software GPU, System UI froze and Chrome closed (2026-11-17). Use a real phone. The test page posts each result to `renders/bench/results.jsonl`.
+- The Android emulator (SDK in `%LOCALAPPDATA%\Android\Sdk`, AVD `lowend_a13`) cannot run the fps test on this 8 GB laptop: with a software GPU, System UI froze and Chrome closed (2026-11-17). Use a real phone. The test page posts each result to `renders/bench/results.jsonl`. Aaron keeps the image (`system-images;android-33;google_apis;x86_64`, about 8.7 GB on C:) for a later try on a machine with more memory; don't delete it.
 - Only one agent worker may run per agent name: a laptop worker left running can take the CPU server's test calls. Stop it before a gate run.
 - An LOD0 export is 27.6 MB, of which 26.3 MB is eight PNG textures; geometry and all shape keys are about 1.3 MB. The `.vrm` is 57.8 MB because nothing compresses it.
