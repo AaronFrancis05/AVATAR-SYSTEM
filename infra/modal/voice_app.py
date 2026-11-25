@@ -93,7 +93,12 @@ def _authorised(request) -> bool:
     return hmac.compare_digest(given, f"Bearer {os.environ['VOICE_TOKEN']}")
 
 
-@app.cls(image=image, gpu="L40S", region=REGION, secrets=[secrets], volumes={"/cache": cache}, timeout=600,
+# L40S first; the others when the EU has none (2026-11-25: no EU L40S for 10+ minutes). All have the
+# memory bandwidth for Orpheus' ~86 tokens a second; an L4 or A10G does not.
+GPUS = ["L40S", "A100-40GB", "H100"]
+
+
+@app.cls(image=image, gpu=GPUS, region=REGION, secrets=[secrets], volumes={"/cache": cache}, timeout=600,
          scaledown_window=IDLE_S, max_containers=1, enable_memory_snapshot=SNAPSHOT,
          experimental_options={"enable_gpu_snapshot": True} if SNAPSHOT else None)
 @modal.concurrent(max_inputs=8)
@@ -121,8 +126,23 @@ class Voice:
         print(f"loaded in {time.perf_counter() - began:.1f}s (snapshot {'on' if SNAPSHOT else 'off'})", flush=True)
 
     @modal.enter(snap=False)
-    def started(self):
-        print("container ready", flush=True)
+    async def started(self):
+        # Warm both models before /ready answers: a fresh container's first transcription took
+        # 12.7 s and its first sentence 2.1 s to first audio, against 0.4 s and 0.65 s after (2026-11-25).
+        import numpy as np
+
+        began = time.perf_counter()
+        async for _ in self._stream("Oli otya?", "salt_lug_0001", 7):
+            pass
+        silence = np.zeros(16000, dtype=np.int16).tobytes()
+        import io
+        import wave
+
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(silence)
+        self._hear(buf.getvalue(), "lg")
+        print(f"container ready (warm-up {time.perf_counter() - began:.1f}s)", flush=True)
 
     # speech
 

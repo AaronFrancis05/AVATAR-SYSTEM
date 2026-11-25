@@ -84,7 +84,9 @@ class _Gpu:
     """Whether our own GPU is up. It scales to zero between calls (wake on call, Aaron 2026-11-25):
     a call wakes it, and Sunbird's API answers until it is ready, about 1 to 2 minutes from cold."""
 
-    CHECK_S = 1.5      # a ready container answers /ready in well under this
+    # A ready container answers in well under a second, but a new connection from Kampala through
+    # Modal's ingress took over 1.5 s, which sent a call's greeting to Sunbird (2026-11-25).
+    CHECK_S = 4.0
     RECHECK_S = 3.0    # while it boots, ask at most this often
     TRUST_S = 60.0     # a yes holds this long; the container stays up 5 minutes after the last call
     WAKE_S = 300.0     # how long a wake request waits for a container to boot
