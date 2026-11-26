@@ -91,6 +91,13 @@ describe("request schemas", () => {
     expect(VideoCreate.safeParse({ script: "Hi", avatar_id: id }).success).toBe(true);
   });
 
+  it("leaves the visible AI label off unless asked (FR-SAF-03 marks every video in C2PA)", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    expect(VideoCreate.parse({ script: "Hi", avatar_id: id }).ai_label).toBe(false);
+    expect(VideoCreate.parse({ script: "Hi", avatar_id: id, ai_label: true }).ai_label).toBe(true);
+    expect(VideoCreate.safeParse({ script: "Hi", avatar_id: id, ai_label: "yes" }).success).toBe(false);
+  });
+
   it("refuses an empty persona update and unknown webhook events, and dedupes events", () => {
     expect(PersonaUpdate.safeParse({}).success).toBe(false);
     expect(WebhookCreate.safeParse({ url: "https://x.example", events: ["user.created"] }).success).toBe(false);

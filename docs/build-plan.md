@@ -205,7 +205,7 @@ Each stays marked as open in `docs/requirements-trace.md`:
 - **Blocks real people's avatars:** FR-CNS-02 liveness and face/voice match, FT-09 red-team, lawyer review, PDPO registration, DPIA.
 - **Features:** FR-AVT-02 photo avatars, FR-AVT-03 video twins, FR-VOC-02 voice cloning, Pipecat plugin, four of the seven languages, card payments, invisible watermark.
 - **Proof that needs people or money:** FT-01 at 500 sessions across four cities, FT-06 native rating panels, FT-07 ASR test sets, FT-08 scale to 100 sessions, FT-10 user trials.
-- **Data transfer:** hosted LLM and Sunbird calls send transcripts outside the EU, so NFR-PRV-03 needs legal review. Each vendor in `LLM_CHAIN` counts separately.
+- **Data transfer:** hosted LLM and Sunbird calls send transcripts outside the EU, so NFR-PRV-03 needs legal review. Each vendor in `LLM_CHAIN` counts separately. Batch video scripts also go to Groq (`openai/gpt-oss-20b`) for content screening (FR-SAF-01).
 
 ## What I need from you
 

@@ -320,6 +320,14 @@ describe("video webhook", () => {
     expect(await rows("alice", `select status, error from video_jobs where id = $1`, [id]))
       .toEqual([{ status: "queued", error: null }]);
   });
+
+  it("starts unscreened with no visible label, and members cannot forge a screening verdict (FR-SAF-01)", async () => {
+    const [{ id }] = await rows("service", `insert into video_jobs (org_id, persona_id, script) values ($1, $2, 'Hello') returning id`,
+      [ID.orgA, ID.persona]);
+    await rows("alice", `update video_jobs set screening = '{"allowed": true}', ai_label = true`).catch(() => []);
+    expect(await rows("alice", `select ai_label, screening from video_jobs where id = $1`, [id]))
+      .toEqual([{ ai_label: false, screening: null }]);
+  });
 });
 
 describe("sign clip release", () => {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { authenticate } from "../auth";
 import { db, must, platformOrgId } from "../db";
 import { ApiError, handle, idParam, json, readBody, readQuery } from "../http";
@@ -5,10 +6,11 @@ import { page } from "../list";
 import { ListQuery, VideoCreate } from "../schemas";
 
 // Batch video jobs (FR-VID-01 to 03). This queues the job and reports its status; a database
-// trigger starts the renderer (infra/modal/video_app.py), which stores the MP4 and captions in the
-// private `videos` bucket and marks the job completed, firing video.completed.
+// trigger starts the renderer (infra/modal/video_app.py), which screens the script (FR-SAF-01),
+// stores the MP4 and captions in the private `videos` bucket and marks the job completed, firing
+// video.completed. A blocked script ends as failed, with the categories in `error`.
 
-const COLUMNS = "id, persona_id, avatar_id, script, status, output_ref, error, created_at";
+const COLUMNS = "id, persona_id, avatar_id, script, status, output_ref, error, ai_label, created_at";
 const LINK_SECONDS = 3600;
 
 /** Short-lived links to a completed video and its captions (output_ref is "videos/<path>.mp4"). */
@@ -36,7 +38,14 @@ export const createVideo = handle(async (req) => {
     if (avatar.status !== "ready") throw new ApiError(422, "rule_violated", "The avatar is not ready");
   }
   const row = must(await db().from("video_jobs").insert({ org_id: caller.orgId, script: body.script,
-    persona_id: body.persona_id ?? null, avatar_id: body.avatar_id ?? null }).select(COLUMNS).single());
+    persona_id: body.persona_id ?? null, avatar_id: body.avatar_id ?? null, ai_label: body.ai_label })
+    .select(COLUMNS).single());
+  // FR-SAF-04: who asked for which script; the renderer adds the screening verdict and output hash.
+  const audit = await db().from("audit_events").insert({ org_id: caller.orgId, actor: `api_key:${caller.keyId}`,
+    action: "video.requested", object_type: "video_job", object_id: row.id,
+    input_hash: createHash("sha256").update(body.script).digest("hex"),
+    details: { persona_id: row.persona_id, avatar_id: row.avatar_id, ai_label: row.ai_label, mode: caller.mode } });
+  if (audit.error) throw audit.error;
   return json(row, 201);
 });
 

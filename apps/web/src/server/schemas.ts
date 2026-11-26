@@ -97,14 +97,19 @@ export const VideoCreate = z.object({
   script: z.string().min(1).max(100_000),
   persona_id: Id.optional(),
   avatar_id: Id.optional(),
+  ai_label: z.boolean().default(false).openapi({
+    description: "Burn a visible \"AI-generated\" mark into the video. Every video is marked as AI-made in its C2PA manifest either way",
+  }),
 }).strict().refine((v) => Boolean(v.persona_id) !== Boolean(v.avatar_id), "Send exactly one of persona_id and avatar_id")
   .openapi("VideoCreate");
 
 export const Video = z.object({
   id: Id, persona_id: Id.nullable(), avatar_id: Id.nullable(), script: z.string(),
   status: z.enum(["queued", "rendering", "completed", "failed", "cancelled"]),
-  output_ref: z.string().nullable(), created_at: Timestamp,
-  error: z.string().nullable().openapi({ description: "Why the render failed, when status is failed" }),
+  output_ref: z.string().nullable(), created_at: Timestamp, ai_label: z.boolean(),
+  error: z.string().nullable().openapi({
+    description: "Why the render failed, when status is failed, including a script blocked by content screening",
+  }),
   download_url: z.string().url().optional()
     .openapi({ description: "MP4 with captions and C2PA, signed for 1 hour; GET /videos/{id} on a completed video only" }),
   captions_url: z.string().url().optional()
