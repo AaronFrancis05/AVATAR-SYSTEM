@@ -16,7 +16,7 @@ a GPU. Otherwise it starts `render` and returns. `render`:
    the shipped idle motion; never new motion);
 3. adds the captions as a subtitle track, burns in a visible "AI-generated" mark when the job asks
    (`ai_label`, off by default), and signs the MP4 with C2PA (AI-made, by Remwa Avatars), which
-   every video carries (FR-SAF-03);
+   every video carries (FR-SAF-02);
 4. stores the MP4 and WebVTT in the private `videos` bucket, records an audit event with the
    script and output hashes, and marks the row completed, which queues the video.completed
    webhook. Any failure marks it failed with a short reason.

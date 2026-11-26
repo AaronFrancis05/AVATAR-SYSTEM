@@ -1,4 +1,4 @@
--- Script screening and an optional visible label for batch video (FR-SAF-01, FR-SAF-03, FR-SAF-04).
+-- Script screening and an optional visible label for batch video (FR-SAF-01, FR-SAF-02, FR-SAF-04).
 --
 -- The renderer (infra/modal/video_app.py) screens each script on a CPU before any GPU starts and
 -- stores the verdict in `screening`; it renders only a job whose verdict allows it. Only the service

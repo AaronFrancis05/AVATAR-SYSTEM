@@ -21,11 +21,11 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | FR-AVT-04 | M | Reject poor training media with a reason | NOT MET by Day 5 |
 | FR-AVT-05 | M | Assets per render mode | Partial: stock avatars only |
 | FR-AVT-06 | S | Background, framing, resolution | Partial: scenes and camera presets |
-| FR-AVT-07 | M | Delete derived assets on revocation | Planned D5 |
+| FR-AVT-07 | M | Delete derived assets on revocation | Met for the pilot (2026-11-26): revocation withdraws every video made from the likeness and deletes its stored files and training media; live test deleted both files of a completed video. Cloned voices at a speech provider are deleted by hand from an emailed list (none exist yet) |
 | FR-CNS-01 | M | Live consent video with random phrase | Planned D3 |
 | FR-CNS-02 | M | Liveness and face/voice match | NOT MET: blocks real people's avatars |
 | FR-CNS-03 | S | Protected public-figure list | After Day 5 |
-| FR-CNS-04 | M | Revocation disables within 10 min | Planned D5 |
+| FR-CNS-04 | M | Revocation disables within 10 min | Met for the pilot (2026-11-26): `/revoke` with the subject's code; live test ended a running call 3 s after revoking and finished in 2 s with a deletion certificate; the every-minute sweep retries. Codes are issued by the consent capture flow (FR-CNS-02), not built yet |
 | FR-CNS-05 | M | Consent records with audit trail | Planned D3 |
 | FR-VOC-01 | M | Two stock voices per language | Partial: 3 languages; Sunbird's voice list decides |
 | FR-VOC-02 | M | Voice cloning | NOT MET by Day 5 |
@@ -46,11 +46,11 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | FR-RTS-08 | M | Live captions and final transcript | Planned D3 |
 | FR-RTS-09 | M | Recording with consent | Planned D5; first cut if short of time |
 | FR-RTS-10 | M | Max length and idle timeout | Planned D3 |
-| FR-RTS-11 | M | AI disclosure and persistent label | Planned D5 |
+| FR-RTS-11 | M | AI disclosure and persistent label | Met in the dashboard talk view (2026-11-26): greetings without "AI" open with a spoken disclosure that cannot be talked over (hosted call checked); "AI avatar, not a person" stays on screen and captions say "(AI)". The widget is not built; Luganda and Swahili lines need a native speaker |
 | FR-RTS-12 | C | Camera and screen input | After Day 5 |
-| FR-VID-01 | M | Render video from script or audio | Planned D4 |
-| FR-VID-02 | M | Job status and webhook | Partial: `/videos` queues jobs and reports status; the signed webhook sender works (session.ended tested live); the renderer and video.completed are D4 |
-| FR-VID-03 | M | Captions | Planned D4 |
+| FR-VID-01 | M | Render video from script or audio | Partial (2026-11-26): script to video live on Modal (English checked end to end, about 60 s for a 5 s video); uploaded audio not supported; Luganda and Swahili path untested |
+| FR-VID-02 | M | Job status and webhook | Met (2026-11-26): `/videos` reports queued, rendering, completed or failed with a reason; `video.completed` fires on completion or failure (seen live); `GET /videos/{id}` gives 1-hour download and caption links |
+| FR-VID-03 | M | Captions | Met (2026-11-26): every video has a subtitle track and a WebVTT file; captions burned into the picture are not offered |
 | FR-VID-04 | S | 30-minute videos without drift | After Day 5 |
 | FR-VID-05 | C | Studio editor | After Day 5 |
 | FR-TRL-01 | C | Dubbing | After Day 5 |
@@ -59,11 +59,11 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | FR-SGN-02 | C | Render sign motion | Preview pipeline D4 on sample data |
 | FR-SGN-03 | C | Deaf review gate | Enforced in code D5 (two approvals, score 4+) |
 | FR-SGN-04 | C | Store reviewer corrections | After Day 5 |
-| FR-SAF-01 | M | Screen six content categories | Planned D5 |
-| FR-SAF-02 | M | C2PA on every exported video | Planned D4 |
+| FR-SAF-01 | M | Screen six content categories | Met for the pilot (2026-11-26), Groq `gpt-oss-20b` on the free tier: video scripts are screened before any GPU starts (18/18 test cases; a live scam job blocked) and live replies are cut off when flagged (10/10 cases; a live call with a scam persona blocked both replies). Live replies go unscreened when Groq is rate-limited, about 3 to 4 calls at once |
+| FR-SAF-02 | M | C2PA on every exported video | Met with a test certificate (2026-11-26): every video is signed as AI-made and validates; verifiers call the signer untrusted until a trust-list certificate is bought |
 | FR-SAF-03 | S | Invisible watermark | After Day 5 |
-| FR-SAF-04 | M | Log hashes per session and render | Planned D5 |
-| FR-SAF-05 | M | Abuse report and 48 h takedown | Planned D5 |
+| FR-SAF-04 | M | Log hashes per session and render | Partial (2026-11-26): every render is audited with account, avatar, consent record, script and MP4 hashes; video requests, screening verdicts, blocked live replies, abuse decisions and revocations are audited. A per-session input and output hash is not written yet |
+| FR-SAF-05 | M | Abuse report and 48 h takedown | Met (2026-11-26): public `/report`, emailed alert and a 6-hour reminder, queue for platform admins; live test report taken down 3 minutes after it arrived |
 | FR-BIL-01 | M | Metering | Planned D5 |
 | FR-BIL-02 | M | Prepaid credits, warn 20%, stop at zero | Test mode only, D5; no card payments |
 | FR-BIL-03 | S | Mobile money | After Day 5 |
@@ -99,8 +99,8 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | NFR-PRV-01 | M | Delete raw media after 30 days | Planned D5 retention job |
 | NFR-PRV-02 | M | Access and deletion within 30 days | Manual via runbook |
 | NFR-PRV-03 | M | Cross-border transfer only with consent | Needs legal review: LLM and Sunbird calls leave the EU; each vendor in `LLM_CHAIN` counts separately |
-| NFR-CMP-01 | M | Machine-readable AI marking | C2PA D4; audio marking open |
-| NFR-CMP-02 | M | AI disclosure at session start | Planned D5 |
+| NFR-CMP-01 | M | Machine-readable AI marking | Video: C2PA on every video (2026-11-26); audio marking open |
+| NFR-CMP-02 | M | AI disclosure at session start | Met (2026-11-26): see FR-RTS-11 |
 | NFR-ACC-01 | M | WCAG 2.2 AA | Planned; audit after Day 5 |
 | NFR-ACC-02 | M | Live captions in every session | Planned D3 |
 | NFR-OBS-01 | M | Per-stage metrics per session | Planned: Postgres and CloudWatch |
@@ -118,9 +118,9 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | UC-06 Real-time conversation | Planned D1-D5 |
 | UC-07 AI tutoring lesson | v1, not in v1.0 |
 | UC-08 AI interview and scorecard | v1, not in v1.0 |
-| UC-09 Generate video from script | Planned D4 |
+| UC-09 Generate video from script | Met for English scripts (2026-11-26): API to signed, captioned MP4 and webhook |
 | UC-10 Reviewed sign video | Preview and review gate only |
-| UC-11 Revoke consent | Planned D5, with identity code and deletion certificate |
+| UC-11 Revoke consent | Met with a code and deletion certificate (2026-11-26); identity checks for a lost code go through the report form |
 | UC-12 Dub a video | v1, not in v1.0 |
 
 ## Feasibility tests
@@ -135,7 +135,7 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | FT-06 Voice and lip-sync quality | Not run: needs native panels |
 | FT-07 ASR accuracy | Not run: needs test sets |
 | FT-08 Scale and recovery | Not run |
-| FT-09 Consent and provenance | C2PA half only; red-team after Day 5 |
+| FT-09 Consent and provenance | C2PA and revocation timing checked live (2026-11-26); red-team after Day 5 |
 | FT-10 Turn-taking | Not run: needs user trials |
 | FT-11 Pronunciation scoring | v1 gate |
 | FT-12 Sign comprehension | v2 gate, needs Deaf partners |
