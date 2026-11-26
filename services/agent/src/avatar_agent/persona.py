@@ -59,6 +59,7 @@ class PersonaConfig:
     greeting: str
     tts_model: str
     language: str
+    org_id: str | None = None
 
 
 def parse_job(metadata: str | None) -> Job | None:
@@ -120,6 +121,7 @@ def persona_config(row: dict[str, Any], now: datetime | None = None) -> PersonaC
         greeting=(row.get("greeting") or "").strip() or GENERIC_GREETING,
         tts_model=tts or DEFAULT_TTS,
         language=language,
+        org_id=row.get("org_id"),
     )
 
 
@@ -204,6 +206,18 @@ class SessionStore:
 
     async def failed(self, job: Job, reason: str) -> None:
         await self._update(job, {"state": "failed", "ended_at": _now(), "end_reason": reason})
+
+    async def audit(self, job: Job, org_id: str | None, action: str, input_hash: str, details: dict[str, Any]) -> None:
+        """An append-only audit event about this session (FR-SAF-04). Never the spoken text itself."""
+        row = {"org_id": org_id, "actor": "system:live-agent", "action": action, "object_type": "session",
+               "object_id": job.session_id, "input_hash": input_hash, "details": details}
+        try:
+            async with aiohttp.ClientSession(timeout=TIMEOUT) as http:
+                async with http.post(f"{self.url}/rest/v1/audit_events", headers=self._headers(), json=row) as r:
+                    if r.status >= 300:
+                        logger.warning("session %s audit answered %d: %s", job.session_id, r.status, await r.text())
+        except (aiohttp.ClientError, TimeoutError) as e:
+            logger.warning("session %s audit failed: %s", job.session_id, e)
 
 
 def _now() -> str:

@@ -13,7 +13,7 @@ import logging
 import os
 import time
 import uuid
-from collections.abc import AsyncIterable
+from collections.abc import AsyncIterable, Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +36,7 @@ from livekit.agents import (
 from livekit.agents import tts as tts_base
 from livekit.plugins import silero
 
-from avatar_agent import persona, sunbird, visemes
+from avatar_agent import persona, screening, sunbird, visemes
 from avatar_agent.llm_provider import build_llm
 
 load_dotenv(Path(__file__).resolve().parents[4] / ".env.local")
@@ -109,17 +109,67 @@ def build_session(vad: silero.VAD, tts_model: str | None = None, language: str =
     )
 
 
-class AvatarAgent(Agent):
-    """Speaks sentence by sentence and sends each sentence's mouth shapes once it is voiced."""
+Blocked = Callable[[str, screening.Verdict], Awaitable[None]]
 
-    def __init__(self, room: rtc.Room, **kwargs: Any) -> None:
+
+class AvatarAgent(Agent):
+    """Speaks sentence by sentence and sends each sentence's mouth shapes once it is voiced.
+    Every reply it speaks is screened once the model has finished writing it (FR-SAF-01)."""
+
+    def __init__(self, room: rtc.Room, *, screen: screening.Screen | None = None, language: str = "en",
+                 on_blocked: Blocked | None = None, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self._room = room
         self._table = visemes.load_table()
+        self._screen = screen if screen and screen.configured else None
+        self._language = language
+        self._on_blocked = on_blocked
+        self._checks: set[asyncio.Task] = set()
+
+    def _screened(self, text: AsyncIterable[str]) -> AsyncIterable[str]:
+        """Passes the reply through untouched and starts its check when the model has finished it.
+        Only text about to be spoken reaches tts_node, so discarded drafts are never checked."""
+        async def through() -> AsyncIterable[str]:
+            parts: list[str] = []
+            async for piece in text:
+                parts.append(piece)
+                yield piece
+            reply = "".join(parts).strip()
+            if self._screen and screening.worth_checking(reply):
+                task = asyncio.create_task(self._check(reply))
+                self._checks.add(task)
+                task.add_done_callback(self._checks.discard)
+        return through()
+
+    async def _check(self, reply: str) -> None:
+        verdict = await self._screen.check(reply) if self._screen else None
+        if verdict is None or verdict.allowed:
+            return
+        logger.warning("reply blocked by screening: %s", ",".join(verdict.categories))
+        try:
+            await self.session.interrupt(force=True)  # cut it off if it is still playing
+        except RuntimeError:
+            pass  # nothing playing, or the session is closing
+        # Take the reply out of the conversation so the model does not continue from it. An
+        # interrupted reply is stored as the part that was spoken, a prefix of the full text.
+        ctx = self.chat_ctx.copy()
+        for item in reversed(ctx.items):
+            spoken = (getattr(item, "text_content", None) or "").strip()
+            if getattr(item, "role", None) == "assistant" and spoken and reply.startswith(spoken[:40]):
+                ctx.items = [i for i in ctx.items if i is not item]
+                await self.update_chat_ctx(ctx)
+                break
+        try:
+            self.session.say(screening.safe_line(self._language))
+        except RuntimeError:
+            pass
+        if self._on_blocked:
+            await self._on_blocked(reply, verdict)
 
     async def tts_node(
         self, text: AsyncIterable[str], model_settings: ModelSettings
     ) -> AsyncIterable[rtc.AudioFrame]:
+        text = self._screened(text)
         if os.environ.get("VISEMES", "on") == "off":  # one TTS stream per reply, no mouth shapes
             async for frame in Agent.default.tts_node(self, text, model_settings):
                 yield frame
@@ -283,7 +333,16 @@ async def entrypoint(ctx: JobContext) -> None:
         # Sunbird takes several seconds before a reply's audio starts; show the words as the model
         # writes them instead of holding them back until the audio plays (FR-RTS-08 captions).
         options["room_options"] = room_io.RoomOptions(text_output=room_io.TextOutputOptions(sync_transcription=False))
-    await session.start(agent=AvatarAgent(ctx.room, instructions=instructions), room=ctx.room, **options)
+    language = config.language if config else "en"
+
+    async def on_blocked(reply: str, verdict: screening.Verdict) -> None:
+        if job and store.configured:  # FR-SAF-04: the hash and categories, never the words
+            await store.audit(job, config.org_id if config else None, "session.reply_blocked", screening.digest(reply),
+                              {"categories": list(verdict.categories), "model": verdict.model, "language": language})
+
+    agent = AvatarAgent(ctx.room, instructions=instructions, screen=screening.Screen(), language=language,
+                        on_blocked=on_blocked)
+    await session.start(agent=agent, room=ctx.room, **options)
     if job:
         await store.started(job)
     await session.say(greeting)

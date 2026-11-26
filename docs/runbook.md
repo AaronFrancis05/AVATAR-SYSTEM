@@ -66,6 +66,7 @@ Agent `CA_JwDkKeMukjGj` (name `avatar`) on LiveKit Cloud agent hosting, `eu-cent
 - **Check:** `infra/livekit-agent/deploy.sh status`, `logs` or `secrets` (names only). `lk agent versions` (run in `infra/livekit-agent`) lists versions; `lk agent rollback` returns to one.
 - **Test without the web app:** `cd services/agent && PYTHONUTF8=1 uv run python ../../tools/gatebot/run.py --audio <dir of 16-bit mono WAVs>`. Add `--persona <id> --reply-timeout 60` to run a stored Luganda or Swahili persona as an API session would. A local worker started with `AGENT_NAME=<name>` takes only calls dispatched to that name.
 - It sleeps when idle; the first call wakes it in 10 to 20 s.
+- Reply screening (FR-SAF-01, 2026-11-26): the agent checks each spoken reply with Groq `openai/gpt-oss-20b` (`services/agent/src/avatar_agent/screening.py`) once the model has finished writing it. A flagged reply is cut off, removed from the conversation, replaced with a neutral line in the call's language, and logged as the audit event `session.reply_blocked` (hash and categories, never the words). If Groq is rate-limited or down the reply plays unscreened and the agent logs `reply not screened`; on the free tier that starts at about 3 to 4 calls at once. Turn it off with `SCREEN_REPLIES=off` in the agent's secrets; replies of under 3 words are not checked.
 
 ## Sunbird
 
