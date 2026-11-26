@@ -67,6 +67,7 @@ Agent `CA_JwDkKeMukjGj` (name `avatar`) on LiveKit Cloud agent hosting, `eu-cent
 - **Test without the web app:** `cd services/agent && PYTHONUTF8=1 uv run python ../../tools/gatebot/run.py --audio <dir of 16-bit mono WAVs>`. Add `--persona <id> --reply-timeout 60` to run a stored Luganda or Swahili persona as an API session would. A local worker started with `AGENT_NAME=<name>` takes only calls dispatched to that name.
 - It sleeps when idle; the first call wakes it in 10 to 20 s.
 - Reply screening (FR-SAF-01, 2026-11-26): the agent checks each spoken reply with Groq `openai/gpt-oss-20b` (`services/agent/src/avatar_agent/screening.py`) once the model has finished writing it. A flagged reply is cut off, removed from the conversation, replaced with a neutral line in the call's language, and logged as the audit event `session.reply_blocked` (hash and categories, never the words). If Groq is rate-limited or down the reply plays unscreened and the agent logs `reply not screened`; on the free tier that starts at about 3 to 4 calls at once. Turn it off with `SCREEN_REPLIES=off` in the agent's secrets; replies of under 3 words are not checked.
+- AI disclosure (FR-RTS-11, NFR-CMP-02, 2026-11-26): a persona greeting that does not mention AI is spoken after "You're speaking with an AI assistant." (or the Luganda or Swahili line in `persona.DISCLOSURES`, still to be checked by a native speaker), and the greeting cannot be talked over. The dashboard talk view keeps "AI avatar, not a person" on screen and names the avatar "(AI)" in captions.
 
 ## Sunbird
 

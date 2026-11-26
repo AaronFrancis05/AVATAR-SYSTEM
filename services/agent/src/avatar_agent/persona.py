@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
@@ -28,6 +29,21 @@ DEFAULT_TTS = "cartesia/sonic-3"
 LIVE_LANGUAGES = {"en", "lg", "sw"}
 LANGUAGE_NAMES = {"en": "English", "lg": "Luganda", "sw": "Swahili"}
 GENERIC_GREETING = "Hello, I'm an AI assistant. How can I help?"
+# Spoken before a greeting that does not already say it is an AI (FR-RTS-11, NFR-CMP-02: EU AI Act
+# Art. 50(1), disclose at the start). The Luganda and Swahili lines still need a native speaker's check.
+DISCLOSURES = {
+    "en": "You're speaking with an AI assistant.",
+    "lg": "Oyogera n'omuyambi wa AI.",
+    "sw": "Unazungumza na msaidizi wa AI.",
+}
+_SAYS_AI = re.compile(r"\bA\.?I\b|artificial intelligence", re.IGNORECASE)
+
+
+def with_disclosure(greeting: str, language: str) -> str:
+    """The greeting, opened with an AI disclosure unless it already makes one."""
+    if _SAYS_AI.search(greeting):
+        return greeting
+    return f"{DISCLOSURES.get(language, DISCLOSURES['en'])} {greeting}".strip()
 
 # Appended after every customer prompt, so no persona can drop them (FR-RTS-11: the avatar is
 # disclosed as AI; replies must suit speech).
@@ -118,7 +134,7 @@ def persona_config(row: dict[str, Any], now: datetime | None = None) -> PersonaC
     return PersonaConfig(
         name=row.get("name") or "Assistant",
         instructions=instructions,
-        greeting=(row.get("greeting") or "").strip() or GENERIC_GREETING,
+        greeting=with_disclosure((row.get("greeting") or "").strip() or GENERIC_GREETING, language),
         tts_model=tts or DEFAULT_TTS,
         language=language,
         org_id=row.get("org_id"),

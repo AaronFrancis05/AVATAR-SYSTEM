@@ -9,7 +9,9 @@ import { Icon } from "../../_landing/icons";
 import { endTalk, startTalk } from "./actions";
 
 // Live talk with a saved persona (FR-RTS-01): the 3D avatar on its idle loop, the agent's voice,
-// and mouth shapes from its viseme chunks (VisemeChunk in @avatar/protocol). Browser only.
+// and mouth shapes from its viseme chunks (VisemeChunk in @avatar/protocol). Browser only. The
+// agent says it is an AI at the start (services/agent persona.with_disclosure); this view keeps a
+// visible AI label up for the whole call (FR-RTS-11, NFR-CMP-02).
 
 const VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "aa", "E", "ih", "oh", "ou"];
 /** Avatars whose web export is in public/avatars/<spec> (LOD1, rig rules, idle motion). */
@@ -134,6 +136,11 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
             The 3D model for this avatar is not published yet.
           </p>
         )}
+        {/* FR-RTS-11: a persistent AI label, shown whether or not a call is running. */}
+        <span style={{ position: "absolute", right: "0.75rem", top: "0.75rem", padding: "0.25rem 0.5rem", borderRadius: 6,
+          background: "var(--surface)", border: "1px solid var(--line)", fontSize: "0.8125rem", fontWeight: 700, color: "var(--ink)" }}>
+          AI avatar, not a person
+        </span>
         {phase === "talking" && (
           <span className={s.pill} style={{ position: "absolute", left: "0.75rem", top: "0.75rem" }}>
             <span className={s.liveDot} aria-hidden="true" />Live
@@ -145,7 +152,7 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
         <ol aria-label="Captions" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.25rem", fontSize: "0.9375rem" }}>
           {captions.map((c) => (
             <li key={c.key} lang={language}>
-              <span className={s.muted} style={{ fontWeight: 700 }}>{c.from === "you" ? "You" : name || "Avatar"}: </span>{c.text}
+              <span className={s.muted} style={{ fontWeight: 700 }}>{c.from === "you" ? "You" : `${name || "Avatar"} (AI)`}: </span>{c.text}
             </li>
           ))}
         </ol>

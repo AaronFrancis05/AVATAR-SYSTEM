@@ -345,7 +345,8 @@ async def entrypoint(ctx: JobContext) -> None:
     await session.start(agent=agent, room=ctx.room, **options)
     if job:
         await store.started(job)
-    await session.say(greeting)
+    # The greeting carries the AI disclosure (persona.with_disclosure), so it plays in full.
+    await session.say(greeting, allow_interruptions=False)
 
 
 if __name__ == "__main__":

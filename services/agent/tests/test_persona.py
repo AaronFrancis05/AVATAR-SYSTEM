@@ -30,7 +30,7 @@ def test_customer_prompt_comes_first_and_platform_rules_always_follow():
     assert cfg.instructions.startswith("You teach fractions.")
     assert cfg.instructions.endswith(persona.PLATFORM_RULES + persona.today_line())  # then today's date
     assert "You are an AI" in cfg.instructions  # FR-RTS-11
-    assert (cfg.greeting, cfg.tts_model, cfg.language) == ("Hi!", "cartesia/sonic-3", "en")
+    assert (cfg.greeting, cfg.tts_model, cfg.language) == ("You're speaking with an AI assistant. Hi!", "cartesia/sonic-3", "en")
 
 
 def test_empty_persona_gets_rules_generic_greeting_and_default_voice():
@@ -122,7 +122,7 @@ def test_loads_the_persona_with_the_service_key():
     async def check(fake, store):
         seed(fake)
         cfg = await store.persona(persona.Job(SESSION, PERSONA))
-        assert cfg.greeting == "Hello pupil."
+        assert cfg.greeting == "You're speaking with an AI assistant. Hello pupil."
         assert fake.auth == ["sb_secret_test"]
     run_with_fake(check)
 
@@ -181,3 +181,21 @@ def test_the_model_is_told_today_in_east_africa_time():
 def test_facts_not_in_the_prompt_are_never_stated():
     rules = persona.persona_config({"system_prompt": "You greet visitors at a clinic."}).instructions
     assert "Never state a time, day, date, price, phone number, address or name" in rules
+
+
+def test_every_greeting_discloses_an_ai_at_the_start():
+    # FR-RTS-11, NFR-CMP-02: a greeting that does not say it is an AI gets the disclosure first.
+    assert persona.with_disclosure("Hello, this is the prize desk.", "en") == \
+        "You're speaking with an AI assistant. Hello, this is the prize desk."
+    assert persona.with_disclosure("Karibu kliniki yetu.", "sw").startswith(persona.DISCLOSURES["sw"])
+    assert persona.with_disclosure("Oli otya?", "lg").startswith(persona.DISCLOSURES["lg"])
+    # One that already says so is left alone, in any spelling.
+    for said in ("Hi, I'm Amara, an AI assistant.", "I am an A.I. tutor.", "Hello from an artificial intelligence."):
+        assert persona.with_disclosure(said, "en") == said
+    # "said" or "aid" are not a disclosure.
+    assert persona.with_disclosure("We said we would aid you.", "en").startswith(persona.DISCLOSURES["en"])
+
+
+def test_persona_greetings_carry_the_disclosure():
+    assert persona.persona_config({"greeting": "Welcome to Kampala Fresh Bakery."}).greeting.startswith("You're speaking")
+    assert persona.persona_config({}).greeting == persona.GENERIC_GREETING
