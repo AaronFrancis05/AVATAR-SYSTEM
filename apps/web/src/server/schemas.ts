@@ -104,6 +104,11 @@ export const Video = z.object({
   id: Id, persona_id: Id.nullable(), avatar_id: Id.nullable(), script: z.string(),
   status: z.enum(["queued", "rendering", "completed", "failed", "cancelled"]),
   output_ref: z.string().nullable(), created_at: Timestamp,
+  error: z.string().nullable().openapi({ description: "Why the render failed, when status is failed" }),
+  download_url: z.string().url().optional()
+    .openapi({ description: "MP4 with captions and C2PA, signed for 1 hour; GET /videos/{id} on a completed video only" }),
+  captions_url: z.string().url().optional()
+    .openapi({ description: "WebVTT captions, signed for 1 hour; GET /videos/{id} on a completed video only" }),
 }).openapi("Video");
 
 // ---------------------------------------------------------------- webhooks

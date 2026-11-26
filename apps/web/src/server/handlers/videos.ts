@@ -4,10 +4,23 @@ import { ApiError, handle, idParam, json, readBody, readQuery } from "../http";
 import { page } from "../list";
 import { ListQuery, VideoCreate } from "../schemas";
 
-// Batch video jobs (FR-VID-01, 02). This queues the job and reports its status; the renderer
-// that picks jobs up is the Day 4 step, and it fires video.completed when one finishes.
+// Batch video jobs (FR-VID-01 to 03). This queues the job and reports its status; a database
+// trigger starts the renderer (infra/modal/video_app.py), which stores the MP4 and captions in the
+// private `videos` bucket and marks the job completed, firing video.completed.
 
-const COLUMNS = "id, persona_id, avatar_id, script, status, output_ref, created_at";
+const COLUMNS = "id, persona_id, avatar_id, script, status, output_ref, error, created_at";
+const LINK_SECONDS = 3600;
+
+/** Short-lived links to a completed video and its captions (output_ref is "videos/<path>.mp4"). */
+async function links(outputRef: string): Promise<{ download_url?: string; captions_url?: string }> {
+  const path = outputRef.replace(/^videos\//, "");
+  const bucket = db().storage.from("videos");
+  const [video, captions] = await Promise.all([
+    bucket.createSignedUrl(path, LINK_SECONDS),
+    bucket.createSignedUrl(path.replace(/\.mp4$/, ".vtt"), LINK_SECONDS),
+  ]);
+  return { download_url: video.data?.signedUrl, captions_url: captions.data?.signedUrl };
+}
 
 export const createVideo = handle(async (req) => {
   const caller = await authenticate(req);
@@ -36,6 +49,7 @@ export const listVideos = handle(async (req) => {
 export const getVideo = handle<{ id: string }>(async (req, ctx) => {
   const caller = await authenticate(req);
   const id = await idParam(ctx, "Video");
-  return json(must(await db().from("video_jobs").select(COLUMNS).eq("id", id).eq("org_id", caller.orgId).maybeSingle(),
-    "Video"));
+  const row = must(await db().from("video_jobs").select(COLUMNS).eq("id", id).eq("org_id", caller.orgId).maybeSingle(),
+    "Video");
+  return json(row.status === "completed" && row.output_ref ? { ...row, ...(await links(row.output_ref)) } : row);
 });

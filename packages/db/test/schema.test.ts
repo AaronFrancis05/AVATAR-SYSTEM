@@ -299,6 +299,29 @@ describe("session webhook", () => {
   });
 });
 
+describe("video webhook", () => {
+  it("queues video.completed once when a job completes or fails", async () => {
+    await db.exec(`insert into webhook_endpoints (org_id, url, events) values ('${ID.orgA}', 'https://example.org/h', '{video.completed}')`);
+    const [{ id }] = await rows("service", `insert into video_jobs (org_id, persona_id, script) values ($1, $2, 'Hello') returning id`,
+      [ID.orgA, ID.persona]);
+    await rows("service", `update video_jobs set status = 'rendering' where id = $1`, [id]);
+    expect(await rows("service", `select 1 from webhook_deliveries`)).toHaveLength(0);
+    await rows("service", `update video_jobs set status = 'completed', output_ref = 'videos/x.mp4' where id = $1`, [id]);
+    await rows("service", `update video_jobs set output_ref = 'videos/y.mp4' where id = $1`, [id]);
+    const sent = await rows("service", `select event, payload from webhook_deliveries`);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ event: "video.completed", payload: { video_id: id, status: "completed" } });
+  });
+
+  it("lets dashboard users read a job but not change its status or failure reason", async () => {
+    const [{ id }] = await rows("service", `insert into video_jobs (org_id, persona_id, script) values ($1, $2, 'Hello') returning id`,
+      [ID.orgA, ID.persona]);
+    await rows("alice", `update video_jobs set status = 'completed', error = 'x'`).catch(() => []);
+    expect(await rows("alice", `select status, error from video_jobs where id = $1`, [id]))
+      .toEqual([{ status: "queued", error: null }]);
+  });
+});
+
 describe("sign clip release", () => {
   const clip = "80000000-0000-0000-0000-000000000001";
   beforeEach(async () => {
