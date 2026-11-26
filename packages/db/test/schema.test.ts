@@ -412,3 +412,51 @@ describe("abuse reports (FR-SAF-05)", () => {
     expect(await rows("service", `select abuse_deadline_sweep() as n`)).toEqual([{ n: 0 }]);
   });
 });
+
+describe("revocation that finishes (FR-CNS-04, FR-AVT-07)", () => {
+  const HASH = "a".repeat(64);
+
+  it("revokes by code, ends calls, withdraws videos, returns what to close and delete, and certifies it", async () => {
+    await rows("service", `update avatar_subjects set revocation_token_hash = $1 where id = $2`, [HASH, ID.amaraSubject]);
+    const [{ id: session }] = await rows("service", `insert into sessions (org_id, persona_id, mode, state, room, started_at)
+      values ($1, $2, '3d', 'active', 'session-r', now()) returning id`, [ID.orgA, ID.persona]);
+    await rows("service", `insert into video_jobs (org_id, persona_id, script, status, output_ref)
+      values ($1, $2, 'a', 'completed', 'videos/orgA/a.mp4')`, [ID.orgA, ID.persona]);
+    await rows("service", `insert into training_media (org_id, avatar_id, files) values ($1, $2, '["training/orgA/raw.mp4"]')`,
+      [ID.orgA, ID.twinAvatar]);
+
+    expect(await rows("service", `select revoke_subject($1) as r`, ["b".repeat(64)])).toEqual([{ r: null }]);
+    const [{ r }] = await rows("service", `select revoke_subject($1) as r`, [HASH]);
+    expect(r).toEqual({ subject_id: ID.amaraSubject, consents: [ID.amaraConsent] });
+    // The cascade has already disabled the likeness; the call is only marked ending.
+    expect(await rows("service", `select status from avatars where id = $1`, [ID.twinAvatar])).toEqual([{ status: "disabled" }]);
+
+    const [{ work }] = await rows("service", `select revocation_complete($1) as work`, [ID.amaraConsent]);
+    expect(work).toEqual({ rooms: ["session-r"], files: expect.arrayContaining(["videos/orgA/a.mp4", "training/orgA/raw.mp4"]),
+      provider_voices: [{ provider: "cartesia", voice: "v1" }] });
+    expect((await rows("service", `select state, end_reason from sessions where id = $1`, [session]))[0])
+      .toEqual({ state: "ended", end_reason: "consent_revoked" });
+    // Run again (a retry after a crash): the same rooms and files come back.
+    const [{ again }] = await rows("service", `select revocation_complete($1) as again`, [ID.amaraConsent]);
+    expect(again.rooms).toEqual(["session-r"]);
+
+    const [{ cert }] = await rows("service", `select revocation_confirm($1, 1, 3) as cert`, [ID.amaraConsent]);
+    expect(cert).toMatchObject({ consent_id: ID.amaraConsent, avatars_disabled: 1, voices_disabled: 1, personas_disabled: 1,
+      live_calls_ended: 1, files_deleted: 3, videos_withdrawn: 1 });
+    expect(await rows("service", `select output_ref from video_jobs`)).toEqual([{ output_ref: null }]);
+    expect(await rows("service", `select 1 from training_media`)).toHaveLength(0);
+    expect(await rows("service", `select 1 from audit_events where action = 'revocation.completed'`)).toHaveLength(1);
+    // Confirming twice keeps the first certificate and audits once.
+    const [{ same }] = await rows("service", `select revocation_confirm($1, 9, 9) as same`, [ID.amaraConsent]);
+    expect(same).toEqual(cert);
+    expect(await rows("service", `select 1 from audit_events where action = 'revocation.completed'`)).toHaveLength(1);
+    // A second revoke with the same code shows the same consent, already revoked.
+    expect((await rows("service", `select revoke_subject($1) as r`, [HASH]))[0].r.consents).toEqual([ID.amaraConsent]);
+  });
+
+  it("is for the service only and refuses consents that are not revoked", async () => {
+    await expect(rows("alice", `select revoke_subject($1)`, [HASH])).rejects.toThrow(/permission denied/);
+    await expect(rows("anon", `select revocation_complete($1)`, [ID.amaraConsent])).rejects.toThrow(/permission denied/);
+    await expect(rows("service", `select revocation_complete($1)`, [ID.amaraConsent])).rejects.toThrow(/not revoked/);
+  });
+});

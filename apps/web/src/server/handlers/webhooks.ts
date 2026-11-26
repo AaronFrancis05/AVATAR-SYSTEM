@@ -5,6 +5,7 @@ import { env } from "../env";
 import { ApiError, handle, idParam, json, readBody, readQuery } from "../http";
 import { page } from "../list";
 import { assertPublicHttpsUrl } from "../public-url";
+import { finishPendingRevocations } from "../revocation";
 import { ListQuery, WebhookCreate } from "../schemas";
 import { dispatchDue } from "../webhooks";
 
@@ -47,5 +48,8 @@ export const dispatchWebhooks = handle(async (req) => {
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
     throw new ApiError(401, "unauthorized", "Not allowed");
   }
-  return json(await dispatchDue({ limit: 50 }));
+  // Unfinished consent revocations first (FR-CNS-04: done within 10 minutes); they also queue the
+  // consent.revoked webhook that the dispatch below sends.
+  const revocations = await finishPendingRevocations();
+  return json({ ...(await dispatchDue({ limit: 50 })), revocations });
 });
