@@ -42,7 +42,7 @@ a { color: var(--blue); }
 code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
 
 label { font-weight: 700; font-size: 0.875rem; }
-input, select {
+input, select, textarea {
   font: inherit;
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--rule);
@@ -51,7 +51,7 @@ input, select {
   color: var(--ink);
   min-height: 2.5rem;
 }
-input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }

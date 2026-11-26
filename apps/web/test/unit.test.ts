@@ -118,3 +118,23 @@ describe("OpenAPI", () => {
     ]);
   });
 });
+
+describe("abuse report form (FR-SAF-05)", async () => {
+  const { AbuseReportInput } = await import("@/server/abuse");
+  const ok = { target_type: "persona", target_ref: " https://example.com/x ", category: "fraud",
+    description: "It asked me for my mobile money PIN.", reporter_email: "" };
+
+  it("accepts a report without an email and trims what was pasted", () => {
+    const r = AbuseReportInput.parse(ok);
+    expect(r.reporter_email).toBeNull();
+    expect(r.target_ref).toBe("https://example.com/x");
+  });
+
+  it("refuses unknown categories, empty places, one-word descriptions and bad emails", () => {
+    expect(AbuseReportInput.safeParse({ ...ok, category: "spam" }).success).toBe(false);
+    expect(AbuseReportInput.safeParse({ ...ok, target_ref: "  " }).success).toBe(false);
+    expect(AbuseReportInput.safeParse({ ...ok, description: "bad" }).success).toBe(false);
+    expect(AbuseReportInput.safeParse({ ...ok, reporter_email: "not-an-email" }).success).toBe(false);
+    expect(AbuseReportInput.parse({ ...ok, reporter_email: "a@b.co" }).reporter_email).toBe("a@b.co");
+  });
+});

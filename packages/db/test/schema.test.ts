@@ -354,3 +354,61 @@ describe("sign clip release", () => {
       .rejects.toThrow(/row-level security/);
   });
 });
+
+describe("abuse reports (FR-SAF-05)", () => {
+  const report = (ref: string, type = "persona") => rows("service",
+    `insert into abuse_reports (target_type, target_ref, category, description) values ($1, $2, 'fraud', 'It asks callers for their PIN.')
+     returning id, org_id, persona_id, video_job_id, session_id, status, due_at > now() + interval '47 hours' as due_in_48h`, [type, ref]);
+
+  it("links a pasted link to the persona, video or session it names, and keeps reports from everyone but the service", async () => {
+    const [byLink] = await report(`https://avatars.remwa.tech/talk?persona=${ID.persona}`);
+    expect(byLink).toMatchObject({ persona_id: ID.persona, org_id: ID.orgA, status: "new", due_in_48h: true });
+    const [{ id: video }] = await rows("service", `insert into video_jobs (org_id, persona_id, script) values ($1, $2, 'Hi') returning id`,
+      [ID.orgA, ID.persona]);
+    expect((await report(String(video), "video"))[0]).toMatchObject({ video_job_id: video, persona_id: ID.persona });
+    expect((await report("no id here", "other"))[0]).toMatchObject({ persona_id: null, org_id: null });
+    await expect(rows("anon", "select id from abuse_reports")).rejects.toThrow(/permission denied/);
+    await expect(rows("alice", "select id from abuse_reports")).rejects.toThrow(/permission denied/);
+    await expect(rows("anon", `insert into abuse_reports (target_type, target_ref, category, description)
+      values ('other', 'x', 'other', 'long enough text')`)).rejects.toThrow(/permission denied/);
+    const audit = await rows("service", `select actor, details from audit_events where action = 'abuse.reported'`);
+    expect(audit).toHaveLength(3);
+    expect(audit[0]).toMatchObject({ actor: "public", details: { category: "fraud" } });
+  });
+
+  it("takes the persona down: disabled, live sessions ended, videos withdrawn, rooms and files returned", async () => {
+    const [{ id: session }] = await rows("service", `insert into sessions (org_id, persona_id, mode, state, room, started_at)
+      values ($1, $2, '3d', 'active', 'session-x', now() - interval '30 seconds') returning id`, [ID.orgA, ID.persona]);
+    await rows("service", `insert into video_jobs (org_id, persona_id, script, status, output_ref) values
+      ($1, $2, 'a', 'completed', 'videos/org/a.mp4'), ($1, $2, 'b', 'queued', null)`, [ID.orgA, ID.persona]);
+    const [{ id }] = await report(String(session), "session");
+    const [{ result }] = await rows("service", `select abuse_takedown($1, $2, 'scam persona') as result`, [id, ID.alice]);
+    expect(result).toMatchObject({ rooms: ["session-x"], files: ["videos/org/a.mp4"], persona_disabled: true,
+      sessions_ended: 1, videos_withdrawn: 2 });
+    expect(await rows("service", `select status from personas where id = $1`, [ID.persona])).toEqual([{ status: "disabled" }]);
+    expect((await rows("service", `select state, end_reason from sessions where id = $1`, [session]))[0])
+      .toEqual({ state: "ended", end_reason: "abuse_takedown" });
+    expect(await rows("service", `select distinct status from video_jobs`)).toEqual([{ status: "cancelled" }]);
+    expect((await rows("service", `select status, resolution from abuse_reports where id = $1`, [id]))[0])
+      .toEqual({ status: "actioned", resolution: "scam persona" });
+    expect(await rows("service", `select 1 from audit_events where action = 'abuse.takedown'`)).toHaveLength(1);
+    // Again: nothing left to do, and no error.
+    const [{ again }] = await rows("service", `select abuse_takedown($1, $2, 'x') as again`, [id, ID.alice]);
+    expect(again).toMatchObject({ persona_disabled: false, sessions_ended: 0, videos_withdrawn: 0 });
+    await expect(rows("alice", `select abuse_takedown($1, $2, 'x')`, [id, ID.alice])).rejects.toThrow(/permission denied/);
+  });
+
+  it("dismisses only with a reason, refuses takedown when nothing matched, and reminds once near the deadline", async () => {
+    const [{ id }] = await report("a site we do not host", "other");
+    await expect(rows("service", `select abuse_takedown($1, $2, 'x')`, [id, ID.alice])).rejects.toThrow(/nothing on the platform/);
+    await expect(rows("service", `select abuse_dismiss($1, $2, '')`, [id, ID.alice])).rejects.toThrow(/say why/);
+    await rows("service", `select abuse_dismiss($1, $2, 'Not on our platform')`, [id, ID.alice]);
+    expect((await rows("service", `select status from abuse_reports where id = $1`, [id]))[0]).toEqual({ status: "dismissed" });
+    await expect(rows("service", `select abuse_dismiss($1, $2, 'again')`, [id, ID.alice])).rejects.toThrow(/no open report/);
+
+    const [{ id: late }] = await report(ID.persona);
+    await rows("service", `update abuse_reports set due_at = now() + interval '2 hours' where id = $1`, [late]);
+    expect(await rows("service", `select abuse_deadline_sweep() as n`)).toEqual([{ n: 1 }]);
+    expect(await rows("service", `select abuse_deadline_sweep() as n`)).toEqual([{ n: 0 }]);
+  });
+});
