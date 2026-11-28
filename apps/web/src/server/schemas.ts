@@ -73,7 +73,12 @@ export const SessionState = z.enum(["requested", "provisioning", "waiting_for_cl
 
 export const SessionCreate = z.object({
   persona_id: Id,
-  mode: z.enum(["3d", "2d"]).default("3d").openapi({ description: "Render mode. Only 3d is live in v1.0" }),
+  mode: z.enum(["3d", "2d", "audio_to_video"]).default("3d").openapi({ description:
+    "3d: our hosted agent talks; the response has the room and a client token. audio_to_video: your own LiveKit "
+    + "agent talks and drives the avatar through the LiveKit plugin (FR-DEV-02); the session is active from now, is "
+    + "metered until you end it, and no room or token is issued. 2d is not live in v1.0" }),
+  room: z.string().min(1).max(200).optional()
+    .openapi({ description: "audio_to_video only: the name of the room your agent is in, for your records" }),
   end_user_ref: z.string().min(1).max(200).optional()
     .openapi({ description: "Your own reference for the end user; never shown to them" }),
 }).strict().openapi("SessionCreate");
@@ -86,9 +91,9 @@ export const Session = z.object({
 }).openapi("Session");
 
 export const SessionStarted = Session.extend({
-  room_url: z.string().openapi({ description: "LiveKit server URL for the client SDK" }),
-  client_token: z.string().openapi({ description: "Join token for this one room. Give it to the browser; never give it an API key" }),
-  client_token_expires_at: Timestamp,
+  room_url: z.string().nullable().openapi({ description: "LiveKit server URL for the client SDK; null for audio_to_video" }),
+  client_token: z.string().nullable().openapi({ description: "Join token for this one room. Give it to the browser; never give it an API key. Null for audio_to_video" }),
+  client_token_expires_at: Timestamp.nullable(),
 }).openapi("SessionStarted");
 
 // ---------------------------------------------------------------- videos (FR-VID-01, 02)

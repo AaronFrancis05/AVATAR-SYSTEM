@@ -21,6 +21,18 @@ export const createSession = handle(async (req) => {
   if (body.mode === "2d") {
     throw new ApiError(422, "mode_unavailable", "2d mode is not live yet; use 3d");
   }
+  if (body.room && body.mode !== "audio_to_video") {
+    throw new ApiError(422, "invalid_request", "room is only for audio_to_video sessions; 3d sessions get their own");
+  }
+  if (body.mode === "audio_to_video") {
+    // The customer's own LiveKit agent talks (LiveKit plugin, FR-DEV-02): nothing to dispatch and
+    // no token to sign. The session is active from now so ending it meters the call; the database
+    // still checks the persona, its consent and the month's allowance (402) on insert.
+    const row = must(await db().from("sessions").insert({ org_id: caller.orgId, persona_id: body.persona_id,
+      mode: body.mode, end_user_ref: body.end_user_ref ?? null, room: body.room ?? null, state: "active",
+      started_at: new Date().toISOString() }).select(COLUMNS).single());
+    return json({ ...row, room_url: null, client_token: null, client_token_expires_at: null }, 201);
+  }
   // One round trip after the key check: the ID is made here so the row goes in complete, and the
   // token is signed locally. The database refuses a persona that is missing, disabled, revoked or
   // another organisation's with one message for all four (check_session_persona: 422).
@@ -54,7 +66,8 @@ export const endSession = handle<{ id: string }>(async (req, ctx) => {
   const current = must(await db().from("sessions").select(COLUMNS).eq("id", id).eq("org_id", caller.orgId)
     .maybeSingle(), "Session");
   if (FINAL.has(current.state as string)) return json(current);
-  if (current.room) await closeRoom(current.room as string);
+  // An audio_to_video room is on the customer's own LiveKit project, not ours.
+  if (current.room && current.mode !== "audio_to_video") await closeRoom(current.room as string);
   // The agent writes active_seconds only when it ends a session itself, and leaves one already
   // ended alone, so count the time here: from when the agent marked it active to now (metering).
   const now = new Date();
