@@ -14,6 +14,7 @@ const ITEMS: { href: string; label: string; icon: IconName; more?: true }[] = [
   { href: "/dashboard/avatars", label: "Avatars", icon: "persona" },
   { href: "/dashboard/setup", label: "New", icon: "plus" },
   { href: "/dashboard/keys", label: "API keys", icon: "key" },
+  { href: "/dashboard/usage", label: "Usage", icon: "card", more: true },
   { href: "/dashboard/security", label: "Security", icon: "lock", more: true },
   { href: "/docs/api", label: "API docs", icon: "code", more: true },
 ];

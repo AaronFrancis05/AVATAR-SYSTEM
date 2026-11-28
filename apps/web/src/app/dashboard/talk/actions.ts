@@ -38,6 +38,8 @@ export async function startTalk(personaId: string): Promise<TalkStart> {
   if (error) {
     // check_session_persona: the persona is disabled, or its consent was revoked.
     if (error.code === "23514") return { ok: false, error: "This avatar is turned off, so it cannot talk." };
+    // The month's free live minutes are used up (metering, FR-BIL-02).
+    if (error.code === "PT402") return { ok: false, error: `${error.message}. Usage resets on the 1st; see Usage.` };
     return { ok: false, error: "Live talk could not start. Try again." };
   }
   return { ok: true, sessionId: id, url: env.livekitUrl, token: token.token, room };

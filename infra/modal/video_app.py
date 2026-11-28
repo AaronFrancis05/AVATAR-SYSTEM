@@ -423,6 +423,10 @@ def render(job_id: str) -> dict:
 
         name = f"{job['org_id']}/{job_id}"
         video = (work / "final.mp4").read_bytes()
+        # The delivered file's length, which the database meters on completion (FR-BIL-01).
+        probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                str(work / "final.mp4")], capture_output=True, text=True, check=True)
+        duration_s = round(float(probe.stdout.strip()), 3)
         _upload(f"{name}.mp4", video, "video/mp4")
         _upload(f"{name}.vtt", (work / "captions.vtt").read_bytes(), "text/vtt")
         step("upload_s")
@@ -430,10 +434,11 @@ def render(job_id: str) -> dict:
                                        "persona_id": job["persona_id"], "language": language, "ai_label": label,
                                        "c2pa": provenance["label"]}, output_hash=_sha256(video))
         _finish(job_id, {"status": "completed", "output_ref": f"videos/{name}.mp4", "c2pa_manifest": provenance,
+                         "duration_s": duration_s,
                          "delete_after": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=KEEP_DAYS)).isoformat(),
                          "error": None})
         result = {"job": job_id, "status": "completed", "language": language, "avatar": spec,
-                  "audio_s": audio_s, "frames": report["frames"],
+                  "audio_s": audio_s, "duration_s": duration_s, "frames": report["frames"],
                   "seconds_per_frame": report["seconds_per_frame"], **steps,
                   "total_s": round(time.perf_counter() - began, 1), "c2pa": provenance["validation_state"]}
         print(json.dumps(result), flush=True)

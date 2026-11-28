@@ -36,6 +36,13 @@ DISCLOSURES = {
     "lg": "Oyogera n'omuyambi wa AI.",
     "sw": "Unazungumza na msaidizi wa AI.",
 }
+# Said when the organisation's free live minutes run out mid-call (FR-BIL-02). The Luganda and
+# Swahili lines still need a native speaker's check.
+ALLOWANCE_ENDED = {
+    "en": "This account has used its free minutes for this month, so the call ends here. Goodbye.",
+    "lg": "Akawunti eno ekozesezza eddakiika zaayo ez'obwereere ez'omwezi guno, n'olwekyo essimu ekoma wano. Weeraba.",
+    "sw": "Akaunti hii imetumia dakika zake za bure za mwezi huu, kwa hivyo simu inaishia hapa. Kwaheri.",
+}
 _SAYS_AI = re.compile(r"\bA\.?I\b|artificial intelligence", re.IGNORECASE)
 
 
@@ -222,6 +229,38 @@ class SessionStore:
 
     async def failed(self, job: Job, reason: str) -> None:
         await self._update(job, {"state": "failed", "ended_at": _now(), "end_reason": reason})
+
+    async def live_seconds_left(self, org_id: str) -> float | None:
+        """This month's live seconds left for the organisation (20261128090000_metering.sql); None
+        when there is no limit or the allowance cannot be read (the call then runs without a cap,
+        and the database still refuses the next session once usage is recorded)."""
+        try:
+            async with aiohttp.ClientSession(timeout=TIMEOUT) as http:
+                async with http.post(f"{self.url}/rest/v1/rpc/org_allowance", headers=self._headers(),
+                                     json={"org": org_id}) as r:
+                    if r.status != 200:
+                        logger.warning("allowance lookup answered %d", r.status)
+                        return None
+                    data = await r.json()
+        except (aiohttp.ClientError, TimeoutError) as e:
+            logger.warning("allowance lookup failed: %s", e)
+            return None
+        left = (data or {}).get("live_left_s")
+        return None if left is None else float(left)
+
+    async def record_tokens(self, job: Job, org_id: str | None, tokens_in: int, tokens_out: int) -> None:
+        """LLM tokens for the session (FR-BIL-01). Live seconds are recorded by the database."""
+        rows = [{"org_id": org_id, "session_id": job.session_id, "kind": kind, "quantity": n}
+                for kind, n in (("llm_tokens_in", tokens_in), ("llm_tokens_out", tokens_out)) if n > 0]
+        if not org_id or not rows:
+            return
+        try:
+            async with aiohttp.ClientSession(timeout=TIMEOUT) as http:
+                async with http.post(f"{self.url}/rest/v1/usage_events", headers=self._headers(), json=rows) as r:
+                    if r.status >= 300:
+                        logger.warning("session %s token usage answered %d: %s", job.session_id, r.status, await r.text())
+        except (aiohttp.ClientError, TimeoutError) as e:
+            logger.warning("session %s token usage failed: %s", job.session_id, e)
 
     async def audit(self, job: Job, org_id: str | None, action: str, input_hash: str, details: dict[str, Any]) -> None:
         """An append-only audit event about this session (FR-SAF-04). Never the spoken text itself."""

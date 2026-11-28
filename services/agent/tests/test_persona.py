@@ -69,13 +69,25 @@ class FakeSupabase:
         self.personas: dict[str, dict[str, Any]] = {}
         self.sessions: dict[str, dict[str, Any]] = {}
         self.auth: list[str] = []
+        self.allowance: dict[str, Any] | None = {"live_left_s": 42.5}
+        self.usage: list[dict[str, Any]] = []
 
     def app(self) -> web.Application:
         app = web.Application()
         app.router.add_get("/rest/v1/personas", self.get_personas)
         app.router.add_get("/rest/v1/sessions", self.get_sessions)
         app.router.add_patch("/rest/v1/sessions", self.patch_sessions)
+        app.router.add_post("/rest/v1/rpc/org_allowance", self.org_allowance)
+        app.router.add_post("/rest/v1/usage_events", self.post_usage)
         return app
+
+    async def org_allowance(self, req: web.Request) -> web.Response:
+        assert (await req.json()) == {"org": "org-1"}
+        return web.json_response(self.allowance)
+
+    async def post_usage(self, req: web.Request) -> web.Response:
+        self.usage += await req.json()
+        return web.Response(status=201)
 
     async def get_personas(self, req: web.Request) -> web.Response:
         self.auth.append(req.headers.get("apikey", ""))
@@ -199,3 +211,47 @@ def test_every_greeting_discloses_an_ai_at_the_start():
 def test_persona_greetings_carry_the_disclosure():
     assert persona.persona_config({"greeting": "Welcome to Kampala Fresh Bakery."}).greeting.startswith("You're speaking")
     assert persona.persona_config({}).greeting == persona.GENERIC_GREETING
+
+
+def test_live_allowance_and_token_usage_go_through_the_store():
+    # FR-BIL-01, FR-BIL-02: the agent reads what is left and records tokens; no limit reads as None.
+    async def check(fake, store):
+        assert await store.live_seconds_left("org-1") == 42.5
+        fake.allowance = {"live_left_s": None}
+        assert await store.live_seconds_left("org-1") is None
+        job = persona.Job(session_id="s-1", persona_id="p-1")
+        await store.record_tokens(job, "org-1", 120, 30)
+        await store.record_tokens(job, "org-1", 0, 0)  # nothing to record: no call
+        assert fake.usage == [
+            {"org_id": "org-1", "session_id": "s-1", "kind": "llm_tokens_in", "quantity": 120},
+            {"org_id": "org-1", "session_id": "s-1", "kind": "llm_tokens_out", "quantity": 30},
+        ]
+
+    run_with_fake(check)
+    # An unreachable database never stops a call: no cap rather than an error.
+    assert asyncio.run(persona.SessionStore("http://127.0.0.1:9", "k").live_seconds_left("org-1")) is None
+
+
+def test_the_call_ends_with_a_spoken_reason_when_the_allowance_runs_out():
+    from avatar_agent import worker
+
+    said, ended = [], []
+
+    class Session:
+        async def interrupt(self):
+            said.append("(interrupted)")
+
+        def say(self, text, allow_interruptions=True):
+            said.append(text)
+
+            async def done():
+                return None
+            return done()
+
+    class Ctx:
+        def shutdown(self, reason=""):
+            ended.append(reason)
+
+    asyncio.run(worker.end_when_used(Ctx(), Session(), 0.01, "sw"))
+    assert said == ["(interrupted)", persona.ALLOWANCE_ENDED["sw"]]
+    assert ended == ["allowance_used"]

@@ -29,6 +29,8 @@ export function dbError(error: PostgrestError): ApiError {
       return new ApiError(400, "invalid_request", "Malformed identifier");
     case "42501":
       return new ApiError(403, "forbidden", error.message);
+    case "PT402": // the month's allowance is used up (20261128090000_metering.sql)
+      return new ApiError(402, "allowance_used", error.message);
     default:
       return new ApiError(500, "internal", "Database error", { code: error.code, message: error.message });
   }

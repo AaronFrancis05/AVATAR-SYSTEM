@@ -262,6 +262,22 @@ class AvatarAgent(Agent):
         )
 
 
+async def end_when_used(ctx: JobContext, session: AgentSession, left_s: float, language: str) -> None:
+    """Ends the call when the organisation's free live minutes run out (FR-BIL-02: stop at zero):
+    the current reply finishes, the avatar says why, then the room closes."""
+    await asyncio.sleep(max(0.0, left_s))
+    logger.info("live allowance used up; ending the call")
+    try:
+        await session.interrupt()
+    except RuntimeError:
+        pass
+    try:
+        await session.say(persona.ALLOWANCE_ENDED.get(language, persona.ALLOWANCE_ENDED["en"]), allow_interruptions=False)
+    except RuntimeError:
+        pass
+    ctx.shutdown(reason="allowance_used")
+
+
 server = AgentServer()
 
 
@@ -278,6 +294,7 @@ async def entrypoint(ctx: JobContext) -> None:
     # demo page's rooms do not, and keep the built-in Amara persona.
     job = persona.parse_job(ctx.job.metadata)
     store = persona.SessionStore()
+    tokens = {"in": 0, "out": 0}  # LLM tokens this session, recorded at the end (FR-BIL-01)
     config: persona.PersonaConfig | None = None
     if job:
         try:
@@ -295,7 +312,9 @@ async def entrypoint(ctx: JobContext) -> None:
 
         async def on_shutdown(reason: str) -> None:
             logger.info("session %s ended: %s", job.session_id, reason)
-            await store.ended(job, "user_left")  # a no-op if the API already ended it
+            # a no-op if the API already ended it
+            await store.ended(job, "allowance_used" if reason == "allowance_used" else "user_left")
+            await store.record_tokens(job, config.org_id if config else None, tokens["in"], tokens["out"])
 
         ctx.add_shutdown_callback(on_shutdown)
     elif os.environ.get("LOCAL_PERSONA"):
@@ -318,6 +337,12 @@ async def entrypoint(ctx: JobContext) -> None:
         asyncio.create_task(
             ctx.room.local_participant.publish_data(json.dumps(report), topic=LATENCY_TOPIC)
         )
+
+    @session.on("metrics_collected")
+    def on_metrics(event: Any) -> None:
+        m = getattr(event, "metrics", None)
+        tokens["in"] += int(getattr(m, "prompt_tokens", 0) or 0)
+        tokens["out"] += int(getattr(m, "completion_tokens", 0) or 0)
 
     if isinstance(session.tts, sunbird.TTS) or isinstance(session.stt, sunbird.STT):
         # Wake our own speech GPU now, so it is up a turn or two into the call; Sunbird's API
@@ -345,6 +370,15 @@ async def entrypoint(ctx: JobContext) -> None:
     await session.start(agent=agent, room=ctx.room, **options)
     if job:
         await store.started(job)
+        if config and config.org_id:
+            left = await store.live_seconds_left(config.org_id)
+            if left is not None:
+                cap = asyncio.create_task(end_when_used(ctx, session, left, language), name="allowance")
+
+                async def stop_cap(_reason: str) -> None:
+                    cap.cancel()
+
+                ctx.add_shutdown_callback(stop_cap)
     # The greeting carries the AI disclosure (persona.with_disclosure), so it plays in full.
     await session.say(greeting, allow_interruptions=False)
 

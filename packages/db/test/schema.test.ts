@@ -282,7 +282,7 @@ describe("audit log", () => {
       select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
       order by 1`);
-    expect(callable.map((r) => r.proname)).toEqual(["admin_roles", "is_member", "is_platform_org", "writer_roles"]);
+    expect(callable.map((r) => r.proname)).toEqual(["admin_roles", "is_member", "is_platform_org", "org_allowance", "writer_roles"]);
   });
 });
 
@@ -458,5 +458,47 @@ describe("revocation that finishes (FR-CNS-04, FR-AVT-07)", () => {
     await expect(rows("alice", `select revoke_subject($1)`, [HASH])).rejects.toThrow(/permission denied/);
     await expect(rows("anon", `select revocation_complete($1)`, [ID.amaraConsent])).rejects.toThrow(/permission denied/);
     await expect(rows("service", `select revocation_complete($1)`, [ID.amaraConsent])).rejects.toThrow(/not revoked/);
+  });
+});
+
+describe("metering and monthly allowances (FR-BIL-01, FR-BIL-02)", () => {
+  const allowance = async (who: Who = "service", org = ID.orgA) =>
+    (await rows(who, `select org_allowance($1) as a`, [org]))[0].a as Record<string, unknown>;
+
+  it("records live seconds once when a session ends and video seconds when a render completes", async () => {
+    const [{ id: s }] = await rows("service", `insert into sessions (org_id, persona_id, mode, state) values ($1, $2, '3d', 'active') returning id`,
+      [ID.orgA, ID.persona]);
+    await rows("service", `update sessions set state = 'ended', ended_at = now(), active_seconds = 90 where id = $1`, [s]);
+    await rows("service", `update sessions set end_reason = 'x' where id = $1`, [s]); // a later edit: no second charge
+    const [{ id: v }] = await rows("service", `insert into video_jobs (org_id, persona_id, script) values ($1, $2, 'Hello there') returning id`,
+      [ID.orgA, ID.persona]);
+    await rows("service", `update video_jobs set status = 'rendering' where id = $1`, [v]);
+    await rows("service", `update video_jobs set status = 'completed', duration_s = 4.5 where id = $1`, [v]);
+    expect(await rows("service", `select kind, quantity::float as q from usage_events order by id`))
+      .toEqual([{ kind: "live_seconds_3d", q: 90 }, { kind: "video_seconds", q: 4.5 }]);
+    expect(await allowance()).toMatchObject({ plan: "free", live_used_s: 90, live_left_s: 3510, video_used_s: 4.5,
+      video_left_s: 595.5, warn: false });
+  });
+
+  it("refuses new sessions and videos at zero with HTTP 402, warns under 20%, and never limits the platform", async () => {
+    await rows("service", `insert into usage_events (org_id, kind, quantity) values ($1, 'live_seconds_3d', 3000), ($1, 'video_seconds', 590)`, [ID.orgA]);
+    expect(await allowance()).toMatchObject({ live_left_s: 600, video_left_s: 10, warn: true });
+    // 10 s of video left: a short script fits, a long one does not.
+    await rows("service", `insert into video_jobs (org_id, persona_id, script) values ($1, $2, 'Short one.')`, [ID.orgA, ID.persona]);
+    await expect(rows("service", `insert into video_jobs (org_id, persona_id, script) values ($1, $2, $3)`,
+      [ID.orgA, ID.persona, "word ".repeat(100)])).rejects.toMatchObject({ code: "PT402" });
+    await rows("service", `insert into usage_events (org_id, kind, quantity) values ($1, 'live_seconds_3d', 600)`, [ID.orgA]);
+    await expect(rows("service", `insert into sessions (org_id, persona_id, mode) values ($1, $2, '3d')`, [ID.orgA, ID.persona]))
+      .rejects.toThrow(/used its 60 free live minutes/);
+    // Last month's usage does not count.
+    await rows("service", `update usage_events set at = usage_month_start() - interval '1 day'`);
+    await rows("service", `insert into sessions (org_id, persona_id, mode) values ($1, $2, '3d')`, [ID.orgA, ID.persona]);
+    expect((await allowance("service", ID.platform)).live_left_s).toBeNull();
+  });
+
+  it("lets members read only their own organisation's allowance", async () => {
+    expect((await allowance("alice")).plan).toBe("free");
+    await expect(allowance("carol")).rejects.toThrow(/not a member/);
+    await expect(allowance("anon")).rejects.toThrow(/permission denied/);
   });
 });
