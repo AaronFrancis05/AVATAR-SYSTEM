@@ -232,6 +232,34 @@ def test_live_allowance_and_token_usage_go_through_the_store():
     assert asyncio.run(persona.SessionStore("http://127.0.0.1:9", "k").live_seconds_left("org-1")) is None
 
 
+def test_the_call_ends_when_the_last_caller_leaves_not_when_the_room_closes():
+    # FR-BIL-01: an empty room stays open about a minute, which must not be metered.
+    from avatar_agent import worker
+
+    handlers, ended = {}, []
+
+    class Room:
+        remote_participants = {"caller": object(), "observer": object()}
+
+        def on(self, event, fn):
+            handlers[event] = fn
+
+    class Ctx:
+        room = Room()
+
+        def shutdown(self, reason=""):
+            ended.append(reason)
+
+    ctx = Ctx()
+    worker.end_when_caller_leaves(ctx)
+    ctx.room.remote_participants = {"observer": object()}
+    handlers["participant_disconnected"](object())
+    assert ended == []  # someone is still in the call
+    ctx.room.remote_participants = {}
+    handlers["participant_disconnected"](object())
+    assert ended == ["user_left"]
+
+
 def test_the_call_ends_with_a_spoken_reason_when_the_allowance_runs_out():
     from avatar_agent import worker
 

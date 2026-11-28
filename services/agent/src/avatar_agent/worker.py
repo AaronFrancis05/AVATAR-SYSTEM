@@ -278,6 +278,19 @@ async def end_when_used(ctx: JobContext, session: AgentSession, left_s: float, l
     ctx.shutdown(reason="allowance_used")
 
 
+def end_when_caller_leaves(ctx: JobContext) -> None:
+    """Ends the job as soon as the last caller leaves (FR-BIL-01). Without this the session ends
+    only when LiveKit closes the empty room, about a minute later, and that minute is metered as
+    live time: a 40 s test call was recorded as 86.8 s (2026-11-28)."""
+
+    def on_left(_participant: Any) -> None:
+        if not ctx.room.remote_participants:
+            logger.info("last caller left; ending the call")
+            ctx.shutdown(reason="user_left")
+
+    ctx.room.on("participant_disconnected", on_left)
+
+
 server = AgentServer()
 
 
@@ -317,6 +330,7 @@ async def entrypoint(ctx: JobContext) -> None:
             await store.record_tokens(job, config.org_id if config else None, tokens["in"], tokens["out"])
 
         ctx.add_shutdown_callback(on_shutdown)
+        end_when_caller_leaves(ctx)
     elif os.environ.get("LOCAL_PERSONA"):
         # A local test worker's stand-in persona, as a persona row in JSON (language, system_prompt,
         # greeting, voices). Rooms without an API session only; never set on the hosted agent.
