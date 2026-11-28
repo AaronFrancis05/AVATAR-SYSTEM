@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Widget test page</title>
+  <style>body { font: 16px/1.5 Georgia, serif; max-width: 40rem; margin: 2rem auto; padding: 0 16px; color: #222; }
+  /* host styles that must not reach into the widget */
+  button { background: hotpink !important; font-size: 30px !important; } * { letter-spacing: 2px; }</style>
+</head>
+<body>
+  <h1>Example customer page</h1>
+  <p>This stands in for a customer's site. The avatar widget is added with one script tag at the end.
+    The page's own styles make every button pink and large; the widget must not change.</p>
+  <p><button type="button">A page button</button></p>
+  <script src="/widget/v1.js" async data-session-url="/session" data-name="Language Tutor" data-avatar="AV-01"></script>
+</body>
+</html>

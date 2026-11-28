@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node scripts/copy-scalar.mjs",
-    "prebuild": "node scripts/copy-scalar.mjs",
+    "predev": "node scripts/copy-scalar.mjs && pnpm run embed",
+    "prebuild": "node scripts/copy-scalar.mjs && pnpm run embed",
+    "embed": "pnpm --filter @avatar/web-sdk --filter @avatar/widget run build",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

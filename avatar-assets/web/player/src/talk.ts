@@ -43,6 +43,8 @@ export class Talk {
   onAgentState: ((state: AgentState) => void) | null = null;
   /** Called with each finished line, the caller's and the agent's. */
   onCaption: ((caption: Caption) => void) | null = null;
+  /** Called when the room closes under the call (the agent ended it, or the link dropped). */
+  onDisconnected: (() => void) | null = null;
 
   async start(status: (text: string) => void, join: () => Promise<Join> = devJoin): Promise<void> {
     status("getting a token");
@@ -77,11 +79,26 @@ export class Talk {
     });
     // The agent sends both sides' transcripts, one text stream per line; the caller's lines carry
     // the caller's identity.
+    // The caller's interim transcripts come as streams of their own marked lk.transcription_final
+    // "false"; only the final one is a caption (the widget showed "Hello." three times, 2026-11-28).
+    // The agent's lines are one stream each, opened before the text exists and so also marked
+    // "false" (livekit-agents room_io/_output.py); they are complete when the stream closes. A
+    // stream cut by the call ending rejects; that line is simply dropped.
     room.registerTextStreamHandler("lk.transcription", async (reader, sender) => {
-      const text = (await reader.readAll()).trim();
-      if (text) this.onCaption?.({ from: sender.identity === room.localParticipant.identity ? "you" : "agent", text });
+      const you = sender.identity === room.localParticipant.identity;
+      if (you && reader.info.attributes?.["lk.transcription_final"] === "false") return;
+      let text: string;
+      try {
+        text = (await reader.readAll()).trim();
+      } catch {
+        return;
+      }
+      if (text) this.onCaption?.({ from: you ? "you" : "agent", text });
     });
-    room.on(RoomEvent.Disconnected, () => status("disconnected"));
+    room.on(RoomEvent.Disconnected, () => {
+      status("disconnected");
+      if (this.room === room) this.onDisconnected?.();
+    });
     // From this laptop the first signal attempt through the project URL sometimes hangs (30 s with
     // no answer, headless Chrome, 2026-11-17), then the SDK's retry on another region's address
     // joins in 1.4 s. A short signal limit reaches that retry sooner; try the whole join twice.
@@ -113,10 +130,17 @@ export class Talk {
     return this.context?.outputLatency ? Math.round(this.context.outputLatency * 1000) : null;
   }
 
+  /** Turns the microphone on or off mid-call; the call stays up either way. */
+  async setMicrophone(on: boolean): Promise<void> {
+    await this.room?.localParticipant.setMicrophoneEnabled(on);
+  }
+
   async stop(): Promise<void> {
-    await this.room?.disconnect();
+    const room = this.room;
+    this.room = null; // a stop we asked for is not a dropped call
+    await room?.disconnect();
     this.element?.remove();
     await this.context?.close();
-    this.room = this.context = this.analyser = this.element = null;
+    this.context = this.analyser = this.element = null;
   }
 }

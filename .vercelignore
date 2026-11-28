@@ -9,6 +9,13 @@
 !/apps
 /apps/*
 !/apps/web
+# The embed widget and web SDK are built into apps/web/public before next build (FR-DEV-01).
+!/apps/widget
+/apps/widget/*
+!/apps/widget/package.json
+!/apps/widget/tsconfig.json
+!/apps/widget/vite.config.ts
+!/apps/widget/src
 
 !/packages
 /packages/*
@@ -19,6 +26,12 @@
 /packages/protocol/*
 !/packages/protocol/package.json
 !/packages/protocol/src
+!/packages/web-sdk
+/packages/web-sdk/*
+!/packages/web-sdk/package.json
+!/packages/web-sdk/tsconfig.json
+!/packages/web-sdk/vite.config.ts
+!/packages/web-sdk/src
 
 !/avatar-assets
 /avatar-assets/*

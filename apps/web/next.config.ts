@@ -17,7 +17,21 @@ const config: NextConfig = {
   // Security headers on every response (NFR-SEC-01). Not framed by other sites (clickjacking on the
   // sign-in and consent screens); the microphone and camera only for this site (live talk, consent).
   async headers() {
+    // The embed widget, web SDK and avatar files are loaded by customers' pages (FR-DEV-01): any
+    // site may fetch them (no cookies are sent or read). v1 keeps its name across releases, so
+    // browsers check back within 5 minutes.
+    const embed = (maxAge: number) => [
+      { key: "Access-Control-Allow-Origin", value: "*" },
+      { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
+      { key: "Cache-Control", value: `public, max-age=${maxAge}` },
+    ];
     return [{
+      source: "/widget/:path*", headers: embed(300),
+    }, {
+      source: "/sdk/:path*", headers: embed(300),
+    }, {
+      source: "/avatars/:path*", headers: embed(3600),
+    }, {
       // The API reference's Scalar build (scripts/copy-scalar.mjs): the path holds the version, so
       // browsers may keep it for a year.
       source: "/vendor/scalar/:path*",

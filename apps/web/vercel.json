@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "regions": ["arn1"],
-  "installCommand": "pnpm install --frozen-lockfile --filter @avatar/web"
+  "installCommand": "pnpm install --frozen-lockfile --filter @avatar/web --filter @avatar/widget --filter @avatar/web-sdk"
 }

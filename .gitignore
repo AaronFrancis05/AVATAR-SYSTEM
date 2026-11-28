@@ -30,5 +30,8 @@ avatar-assets/assets/third_party/
 
 # Scalar browser build, copied by scripts/copy-scalar.mjs
 apps/web/public/vendor/
+# Built from apps/widget and packages/web-sdk by apps/web's prebuild
+apps/web/public/widget/
+apps/web/public/sdk/
 # Sign motion converted from non-commercial datasets (tools/sign/); internal previews only
 avatar-assets/assets/motion/sign/*.npz
