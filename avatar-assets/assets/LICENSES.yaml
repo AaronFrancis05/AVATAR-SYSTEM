@@ -58,3 +58,19 @@ POLYHAVEN-HDRI:
   files: [third_party/3dicons/]
   fetch: tools/design/fetch_outside_assets.py (white backdrop keyed to transparency)
   note: 21 icons used as floating 3D props on the landing page and onboarding
+SIGN-SIGNAVATARS:
+  source: SignAvatars (ECCV 2024) SMPL-X fits of recorded signers, subsets How2Sign (ASL), WLASL (ASL), HamNoSys dictionary; copied from Aaron's Landmark_Extraction- project
+  licence: non-commercial research only (SignAvatars; How2Sign CC BY-NC 4.0; WLASL C-UDA); internal review previews, never shipped
+  author: SignAvatars authors and the source datasets' signers
+  date: 2026-11-28
+  files: [motion/sign/SIGN-SA-how2sign---7E2sU6zP4_10-5-rgb_front.npz, motion/sign/SIGN-SA-wlasl-00663.npz, motion/sign/SIGN-SA-hamnosys-12022.npz]
+  fetch: tools/sign/signavatars_to_npz.py (files git-ignored)
+  note: recorded signing, not generated; pose values as fitted, SMPL-X mean hand added back; 24 fps as in Landmark_Extraction-; no Uganda Sign Language yet
+SMPLX-TEMPLATE:
+  source: SMPL-X neutral model (SMPLX_NEUTRAL.npz, smplx_lockedhead_20230207), Aaron's registration
+  licence: SMPL-X model licence, non-commercial research only
+  author: Max Planck Institute for Intelligent Systems
+  date: 2026-11-28
+  files: [avatars/SMPLX_template/SMPLX_template.blend]
+  fetch: scripts/blender/avatars/build_smplx_template.py (file git-ignored)
+  note: rig for internal sign previews (M6) only; never exported or shown publicly
