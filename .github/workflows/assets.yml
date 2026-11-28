@@ -1,0 +1,162 @@
+# Asset QA in CI (prompt B2): on a pull request, rebuild only the avatars and scenes whose scripts or
+# specs changed, from their specs, with headless Blender and MPFB; export them for the web; check the
+# .blend and every exported LOD with check_asset.py; and fail on any QA failure. QA reports, export
+# manifests and render frames are uploaded as the run's artifacts. Nothing here is published.
+#
+# Blender is 5.1.2, the version every asset script is pinned to (tools/blender/addons.lock.json and
+# infra/modal), not 5.2 LTS as the prompt says. Add-ons and CC0 packs come from that lock file,
+# checked by SHA-256, and are unpacked with MPFB's own extractor (tools/blender/install_addons.py).
+name: assets
+
+on:
+  pull_request:
+    paths:
+      - "avatar-assets/scripts/**"
+      - "avatar-assets/specs/**"
+      - "tools/blender/**"
+      - ".github/workflows/assets.yml"
+  workflow_dispatch:
+    inputs:
+      avatars:
+        description: 'Avatar IDs as JSON, e.g. ["AV-01"]'
+        default: '["AV-01"]'
+      scenes:
+        description: 'Scene IDs as JSON, e.g. ["SC-04"]'
+        default: "[]"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assets-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BLENDER_VERSION: "5.1.2"
+
+defaults:
+  run:
+    shell: bash  # bash -eo pipefail: a Blender failure behind "| tee" still fails the step
+
+jobs:
+  changed:
+    runs-on: ubuntu-24.04
+    outputs:
+      avatars: ${{ steps.pick.outputs.avatars }}
+      scenes: ${{ steps.pick.outputs.scenes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo 'avatars=${{ inputs.avatars }}' >> "$GITHUB_OUTPUT"
+            echo 'scenes=${{ inputs.scenes }}' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          out=$(python3 avatar-assets/scripts/ci/changed_assets.py "origin/${{ github.base_ref }}" HEAD)
+          echo "$out"
+          echo "avatars=$(echo "$out" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["avatars"]))')" >> "$GITHUB_OUTPUT"
+          echo "scenes=$(echo "$out" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["scenes"]))')" >> "$GITHUB_OUTPUT"
+
+  qa:
+    needs: changed
+    if: needs.changed.outputs.avatars != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        avatar: ${{ fromJSON(needs.changed.outputs.avatars) }}
+    env:
+      ID: ${{ matrix.avatar }}
+      SCENES: ${{ needs.changed.outputs.scenes }}
+      OUT: ${{ github.workspace }}/ci-out
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: System libraries for headless Blender (Mesa for software rendering)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri libglvnd0 libgles2 libvulkan1 mesa-vulkan-drivers \
+            libwayland-client0 libwayland-egl1 libdecor-0-0 libtbb12
+
+      - name: Cache Blender, add-ons and packs
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-downloads
+          key: blender-${{ env.BLENDER_VERSION }}-${{ hashFiles('tools/blender/addons.lock.json') }}
+
+      - name: Install Blender ${{ env.BLENDER_VERSION }}
+        run: |
+          mkdir -p ~/blender-downloads /opt/blender
+          tarball=~/blender-downloads/blender-$BLENDER_VERSION-linux-x64.tar.xz
+          [ -f "$tarball" ] || curl -fsSL --retry 5 -o "$tarball" \
+            "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-$BLENDER_VERSION-linux-x64.tar.xz"
+          tar -xJf "$tarball" -C /opt/blender --strip-components=1
+          sudo ln -sf /opt/blender/blender /usr/local/bin/blender
+          blender --version | head -1
+
+      - name: Install add-ons and CC0 packs (pinned, SHA-256 checked)
+        run: python3 tools/blender/install_addons.py --dest ~/blender-downloads --blender blender --packs
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: glTF tools (gltf-transform, Khronos validator)
+        run: pnpm install --frozen-lockfile --filter avatar-system
+
+      - name: Build ${{ env.ID }} from its spec
+        run: |
+          mkdir -p "$OUT"
+          blender --background --python-exit-code 1 \
+            --python avatar-assets/scripts/blender/avatars/build_avatar.py -- --id "$ID" 2>&1 | tee "$OUT/$ID-build.log"
+          blend=$(find avatar-assets/assets/avatars -maxdepth 2 -name "${ID}_*.blend" ! -name "*--*.blend" | head -1)
+          [ -n "$blend" ] || { echo "no .blend for $ID"; exit 1; }
+          echo "BLEND=$blend" >> "$GITHUB_ENV"
+
+      - name: QA on the .blend
+        run: |
+          blender "$BLEND" --background --python-exit-code 1 \
+            --python avatar-assets/scripts/blender/qa/check_asset.py -- --id "$ID" --report-dir "$OUT/qa" 2>&1 | tee "$OUT/$ID-qa-blend.log"
+
+      - name: Export for the web
+        run: |
+          blender "$BLEND" --background --python-exit-code 1 \
+            --python avatar-assets/scripts/blender/export/export_web.py -- --id "$ID" --out "$OUT/export" 2>&1 | tee "$OUT/$ID-export.log"
+
+      - name: QA on every exported LOD
+        run: |
+          status=0
+          for glb in "$OUT"/export/*.glb; do
+            echo "== $glb"
+            blender --background --python-exit-code 1 \
+              --python avatar-assets/scripts/blender/qa/check_asset.py -- --id "$ID" --glb "$glb" \
+              --report-dir "$OUT/qa/$(basename "$glb" .glb)" || status=1
+          done
+          exit $status
+
+      - name: SC-04 signing-space check
+        if: env.ID == 'AV-01' && contains(env.SCENES, 'SC-04')
+        run: |
+          blender "$BLEND" --background --python-exit-code 1 \
+            --python avatar-assets/scripts/blender/scenes/build_scene_SC04.py -- --id "$ID" --out "$OUT/SC-04" \
+            --poses open_hand,crossed_arms,hand_at_face --samples 8 2>&1 | tee "$OUT/SC-04.log"
+
+      - name: Upload QA reports and thumbnails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asset-qa-${{ env.ID }}
+          path: |
+            ci-out/**/*.json
+            ci-out/**/*.log
+            ci-out/**/*.png
+          if-no-files-found: warn
+          retention-days: 14

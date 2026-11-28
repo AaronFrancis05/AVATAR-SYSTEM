@@ -292,6 +292,8 @@ def main():
     report["total_s"] = round(time.time() - started, 1)
     (out / "sc04.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("SC04", json.dumps({k: report[k] for k in ("pass", "failed", "cameras", "total_s")}), flush=True)
+    if not report["pass"]:
+        sys.exit(1)  # a hand left the frame: C5 STOP IF, and asset QA in CI fails on it (B2)
 
 
 if __name__ == "__main__":

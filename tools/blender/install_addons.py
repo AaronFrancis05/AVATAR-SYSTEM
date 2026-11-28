@@ -1,6 +1,10 @@
 """Download the pinned Blender add-ons and CC0 asset packs, verify them, install the add-ons.
 
-    python tools/blender/install_addons.py --dest <empty folder> [--blender <blender.exe>]
+    python tools/blender/install_addons.py --dest <empty folder> [--blender <blender.exe>] [--packs]
+
+--packs also unpacks the CC0 packs into MPFB's user data folder with MPFB's own extractor (what its
+"Load pack" button does), enables both add-ons and saves Blender's preferences: a fresh machine,
+such as the CI runner (prompt B2), can then build avatars headless.
 
 Every file is pinned by SHA-256 in tools/blender/addons.lock.json. A file with no pin is
 downloaded and its hash printed, so the first run records what was reviewed; after that a
@@ -19,7 +23,24 @@ import zipfile
 from pathlib import Path
 
 LOCK = Path(__file__).with_name("addons.lock.json")
-DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.1\blender.exe"
+DEFAULT_BLENDER = (r"C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" if sys.platform == "win32"
+                   else "blender")
+ADDONS = ("bl_ext.user_default.vrm", "bl_ext.user_default.mpfb")
+# Run inside Blender: unpack each pack zip given after "--" with MPFB's extractor, then enable the
+# add-ons and save preferences (both add-ons fail to load without their saved preferences).
+UNPACK_PY = """
+import sys, bpy
+for m in %r:
+    bpy.ops.preferences.addon_enable(module=m)
+from bl_ext.user_default.mpfb.services import AssetService, LocationService
+target = LocationService.get_user_data()
+for z in sys.argv[sys.argv.index("--") + 1:]:
+    problem = AssetService.fix_and_extract_asset_pack_zip(z, target)
+    if problem:
+        sys.exit("pack " + z + ": " + problem)
+    print("UNPACKED", z, "->", target)
+bpy.ops.wm.save_userpref()
+""" % (ADDONS,)
 AGENT = {"User-Agent": "avatar-system-build"}
 
 
@@ -78,6 +99,7 @@ def main():
     parser.add_argument("--dest", required=True, type=Path)
     parser.add_argument("--blender", default=DEFAULT_BLENDER)
     parser.add_argument("--download-only", action="store_true")
+    parser.add_argument("--packs", action="store_true", help="also unpack the packs into MPFB and enable the add-ons")
     args = parser.parse_args()
 
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
@@ -103,6 +125,12 @@ def main():
         subprocess.run(
             [args.blender, "--command", "extension", "install-file", "-r", "user_default", "-e",
              str(args.dest / entry["file"])],
+            check=True,
+        )
+    if args.packs:
+        subprocess.run(
+            [args.blender, "--background", "--python-exit-code", "1", "--python-expr", UNPACK_PY,
+             "--", *[str(args.dest / entry["file"]) for entry in lock["packs"]]],
             check=True,
         )
 
