@@ -1,8 +1,14 @@
+import { pageMeta } from "@/server/seo";
 import s from "../_app/app.module.css";
 import { AccountActions } from "../_landing/account";
 import { Icon, LogoMark } from "../_landing/icons";
 
-export const metadata = { title: "Pricing" };
+export const metadata = pageMeta({
+  title: "Pricing",
+  path: "/pricing",
+  description:
+    "Join the Remwa Avatars pilot free: 30 minutes of live talk and 5 minutes of video every month, with stock avatars speaking Luganda, Swahili and English.",
+});
 
 // Pricing (Figma "v4 · Pricing", node 113:53). v1.0 is a free pilot (docs/build-plan.md): free
 // tier of 30 live and 5 video minutes a month; paid plans wait for the items under "Not met by

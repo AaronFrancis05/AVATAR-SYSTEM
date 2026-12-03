@@ -1,12 +1,18 @@
 import { redirect } from "next/navigation";
 import { enabledProviders } from "@/server/auth-policy";
+import { pageMeta } from "@/server/seo";
 import { userClient } from "@/server/session";
 import s from "../_app/app.module.css";
 import { ProviderButtons, SignUpForm } from "../_auth/auth-forms";
 import { AuthLegal, AuthShell } from "../_auth/auth-shell";
 import a from "../_auth/auth.module.css";
 
-export const metadata = { title: "Create account" };
+export const metadata = pageMeta({
+  title: "Create account",
+  path: "/signup",
+  description:
+    "Create a Remwa Avatars account, then set up your workspace and first talking avatar in about five minutes.",
+});
 export const dynamic = "force-dynamic";
 
 // Sign-up (FR-AUTH-01, UC-01): email and password, or Google or GitHub. The address is confirmed

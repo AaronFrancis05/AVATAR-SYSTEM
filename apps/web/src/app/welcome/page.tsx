@@ -3,12 +3,13 @@ import { accountTag } from "@/server/auth-policy";
 import { membership } from "@/server/dashboard";
 import { platformOrgId } from "@/server/db";
 import { env } from "@/server/env";
+import { NOINDEX } from "@/server/seo";
 import { requireUser } from "@/server/session";
 import { catalog, portrait } from "@/server/workspace";
 import { SessionGuard } from "../_auth/session-sync";
 import { WelcomeFlow } from "./welcome-flow";
 
-export const metadata = { title: "Welcome" };
+export const metadata = { title: "Welcome", robots: NOINDEX };
 export const dynamic = "force-dynamic";
 
 // Sign-up welcome flow (onboarding B, Figma "Welcome 1 of 4" to "4 of 4"), after the first sign-in.

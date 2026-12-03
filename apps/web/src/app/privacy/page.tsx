@@ -1,8 +1,14 @@
+import { pageMeta } from "@/server/seo";
 import { CookieSettingsLink } from "../_landing/cookie-notice";
 
 // Text from Figma "Public / Privacy policy" (node 40:532). A pilot draft: it needs a lawyer's review
 // and the legal entity details before anyone outside the team uses the platform (PLAN.md).
-export const metadata = { title: "Privacy policy" };
+export const metadata = pageMeta({
+  title: "Privacy policy",
+  path: "/privacy",
+  description:
+    "What Remwa Avatars collects, how long we keep it, where it is processed, and how anyone can withdraw consent for an avatar of their face or voice.",
+});
 
 const SECTIONS: [string, string, string][] = [
   ["who-we-are", "Who we are", "[Legal entity name, address and registration number to be added before launch.] Contact: privacy@[domain to be confirmed]."],

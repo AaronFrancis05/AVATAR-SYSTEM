@@ -3,11 +3,15 @@ import { accountTag } from "@/server/auth-policy";
 import { membership } from "@/server/dashboard";
 import { env } from "@/server/env";
 import { requireUser } from "@/server/session";
+import { NOINDEX } from "@/server/seo";
 import { liveMinutesThisMonth } from "@/server/workspace";
 import s from "../_app/app.module.css";
 import { SessionGuard } from "../_auth/session-sync";
 import { Rail } from "../_app/rail";
 import { Icon, LogoMark } from "../_landing/icons";
+
+// Signed-in workspace: never in search results (robots.ts also keeps crawlers out).
+export const metadata = { robots: NOINDEX };
 
 // Workspace shell (Figma "v4 · App workspace", node 111:37): icon rail, top bar with the
 // organisation and this month's pilot allowance. Pilot plan: 30 live and 5 video minutes.

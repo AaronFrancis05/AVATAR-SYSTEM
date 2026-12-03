@@ -1,9 +1,15 @@
 import { ABUSE_CATEGORIES, TARGET_TYPES } from "@/server/abuse";
+import { pageMeta } from "@/server/seo";
 import { ReportForm } from "./form";
 
 // Public abuse report (FR-SAF-05). Anyone who meets one of our avatars, in a call, a video or on a
 // customer's site, can report it here without an account; we act within 48 hours.
-export const metadata = { title: "Report an avatar" };
+export const metadata = pageMeta({
+  title: "Report an avatar",
+  path: "/report",
+  description:
+    "Tell us if an avatar said something harmful, pretended to be a real person, or uses your face or voice without consent. We review every report within 48 hours.",
+});
 
 export default function Report() {
   return (

@@ -1,9 +1,10 @@
+import { NOINDEX } from "@/server/seo";
 import s from "../_app/app.module.css";
 import { ForgotForm } from "../_auth/auth-forms";
 import { AuthShell } from "../_auth/auth-shell";
 import a from "../_auth/auth.module.css";
 
-export const metadata = { title: "Reset your password" };
+export const metadata = { title: "Reset your password", robots: NOINDEX };
 
 export default async function ForgotPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;

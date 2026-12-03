@@ -1,12 +1,18 @@
 import { redirect } from "next/navigation";
 import { enabledProviders, safeNext } from "@/server/auth-policy";
+import { pageMeta } from "@/server/seo";
 import { mfaState, userClient } from "@/server/session";
 import s from "../_app/app.module.css";
 import { ProviderButtons, SignInForm } from "../_auth/auth-forms";
 import { AuthLegal, AuthShell } from "../_auth/auth-shell";
 import a from "../_auth/auth.module.css";
 
-export const metadata = { title: "Sign in" };
+export const metadata = pageMeta({
+  title: "Sign in",
+  path: "/login",
+  description:
+    "Sign in to Remwa Avatars with your email, an emailed link, or your Google or GitHub account.",
+});
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {

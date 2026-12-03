@@ -1,3 +1,4 @@
+import { jsonLdHtml, pageMeta, productJsonLd, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/server/seo";
 import { AccountActions, StartLink } from "./_landing/account";
 import { CookieSettingsLink } from "./_landing/cookie-notice";
 import { LogoMark } from "./_landing/icons";
@@ -16,11 +17,12 @@ import ScrollStack, { ScrollStackItem } from "./_landing/reactbits/ScrollStack";
 // Media copied in by tools/design/publish_landing_v5.py. Facts only from PRODUCT.md: no customers,
 // logos or prices beyond the free pilot are claimed.
 
-export const metadata = {
-  title: { absolute: "Remwa Avatars · Talking avatars in Luganda, Swahili and English" },
-  description:
-    "AI avatars that teach, inform, present and serve customers out loud, with captions, in Luganda, Swahili and English.",
-};
+export const metadata = pageMeta({
+  title: `${SITE_NAME} · ${SITE_TAGLINE}`,
+  absoluteTitle: true,
+  description: SITE_DESCRIPTION,
+  path: "/",
+});
 
 const STEPS = [
   { n: "01", prop: "computer", tint: "sky", title: "Pick an avatar",
@@ -38,6 +40,7 @@ function Prop({ name, className = "" }: { name: string; className?: string }) {
 export default function Home() {
   return (
     <div className={s.page}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(productJsonLd()) }} />
       <SmoothScroll />
       <header className={s.navWrap}>
         <div className={s.nav}>

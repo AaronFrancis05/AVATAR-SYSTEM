@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
+import { NOINDEX } from "@/server/seo";
 import { mfaState, userClient } from "@/server/session";
 import s from "../_app/app.module.css";
 import { NewPasswordForm } from "../_auth/auth-forms";
 import { AuthShell } from "../_auth/auth-shell";
 import a from "../_auth/auth.module.css";
 
-export const metadata = { title: "Choose a new password" };
+export const metadata = { title: "Choose a new password", robots: NOINDEX };
 export const dynamic = "force-dynamic";
 
 // Reached from the reset email through /auth/callback, which leaves a short recovery session.

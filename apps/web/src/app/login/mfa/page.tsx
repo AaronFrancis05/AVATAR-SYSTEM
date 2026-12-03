@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { safeNext } from "@/server/auth-policy";
+import { NOINDEX } from "@/server/seo";
 import { mfaState, userClient } from "@/server/session";
 import s from "../../_app/app.module.css";
 import { MfaForm } from "../../_auth/auth-forms";
 import { AuthShell } from "../../_auth/auth-shell";
 import a from "../../_auth/auth.module.css";
 
-export const metadata = { title: "Two-step check" };
+export const metadata = { title: "Two-step check", robots: NOINDEX };
 export const dynamic = "force-dynamic";
 
 // Second factor after the password, email link or provider sign-in (session is aal1 until then).

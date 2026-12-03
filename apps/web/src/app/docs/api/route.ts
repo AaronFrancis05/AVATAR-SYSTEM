@@ -1,4 +1,5 @@
 import { renderApiReference } from "@scalar/client-side-rendering";
+import { indexable, SITE_NAME, siteUrl } from "@/server/seo";
 
 // The REST v1 reference, read from /api/v1/openapi.json (FR-API-01). Scalar (MIT) renders it in the
 // browser. Its ESM build is served from our own domain (scripts/copy-scalar.mjs): from jsDelivr the
@@ -54,8 +55,30 @@ const HTML = renderApiReference({
   },
 });
 
+// Scalar writes only a title, so search tags go in after it (src/server/seo.ts). Built per request
+// because the canonical origin comes from the environment.
+const DESCRIPTION =
+  "Remwa Avatars REST API v1: create live avatar sessions and videos, manage personas and webhooks, with API keys for your own app.";
+
+function withSearchTags(html: string): string {
+  const url = `${siteUrl()}/docs/api`;
+  const tags = [
+    `<meta name="description" content="${DESCRIPTION}">`,
+    `<link rel="canonical" href="${url}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="${SITE_NAME}">`,
+    `<meta property="og:title" content="API reference · ${SITE_NAME}">`,
+    `<meta property="og:description" content="${DESCRIPTION}">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:image" content="${siteUrl()}/opengraph-image">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    indexable() ? "" : `<meta name="robots" content="noindex, nofollow">`,
+  ].join("");
+  return html.replace("</title>", `</title>${tags}`);
+}
+
 export function GET(): Response {
-  return new Response(HTML, {
+  return new Response(withSearchTags(HTML), {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
   });
 }
