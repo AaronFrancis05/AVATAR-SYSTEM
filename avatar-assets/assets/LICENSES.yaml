@@ -18,6 +18,13 @@ MO-IDLE:
   date: 2026-11-16
   files: [motion/master/idle.blend]
   note: keyframed by script on AV-01's rig, no outside motion data; actions MO-IDLE-01 to 04
+MO-GES:
+  source: scripts/blender/motion/make_gestures.py
+  licence: project-owned
+  author: AaronFrancis05
+  date: 2026-12-03
+  files: [motion/master/gestures.blend, avatars/AV-01_Amara/export/gestures.motion.glb]
+  note: keyframed by script on AV-01's rig, no outside motion data; placeholder actions MO-GES-01 to 05 until motion capture
 POLYHAVEN-PROPS:
   source: https://polyhaven.com (models, glTF 1k)
   licence: CC0
