@@ -40,7 +40,7 @@ Priorities were read from a multi-column PDF table whose text extraction is jumb
 | FR-RTS-02 | M | Stream ASR, LLM, TTS, rendering | Planned D1 |
 | FR-RTS-03 | M | Stop within 300 ms on barge-in | Planned D1-D2 |
 | FR-RTS-04 | M | End of turn by a model | Partial: English only; Luganda and Swahili use VAD (FT-10 fallback) |
-| FR-RTS-05 | S | Idle and listening motion | Planned D2-D3 |
+| FR-RTS-05 | S | Idle and listening motion | Built 2026-12-03 (idle loops M1; live listening, thinking and speaking motion in `ConversationMotion`); not yet checked in a live call |
 | FR-RTS-06 | M | 2D and 3D render modes | Planned D2 |
 | FR-RTS-07 | S | Fall back 2D to 3D after 5 s | Planned D5 |
 | FR-RTS-08 | M | Live captions and final transcript | Planned D3 |
