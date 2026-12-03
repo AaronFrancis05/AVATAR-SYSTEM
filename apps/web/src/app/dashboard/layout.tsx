@@ -7,6 +7,7 @@ import { NOINDEX } from "@/server/seo";
 import { liveMinutesThisMonth } from "@/server/workspace";
 import s from "../_app/app.module.css";
 import { SessionGuard } from "../_auth/session-sync";
+import { ProfileMenu } from "../_app/profile-menu";
 import { Rail } from "../_app/rail";
 import { Icon, LogoMark } from "../_landing/icons";
 
@@ -17,7 +18,7 @@ export const metadata = { robots: NOINDEX };
 // organisation and this month's pilot allowance. Pilot plan: 30 live and 5 video minutes.
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   // The shell only; each page and action calls requireUser() itself, which enforces MFA for owners.
-  const { user, who } = await requireUser({ mfaSetup: true });
+  const { user, who, mfa } = await requireUser({ mfaSetup: true });
   const m = await membership(user, who.id);
   const used = m ? await liveMinutesThisMonth(user, m.orgId) : 0;
   return (
@@ -33,7 +34,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           <div className={s.pills} data-tour="usage">
             <span className={s.pill} title="Live minutes used this month"><Icon name="mic" size={16} /><span className={s.wideOnly}>Live&nbsp;</span>{used} / 30 min</span>
             <a className={`${s.btn} ${s.sm} ${s.secondary} ${s.wideOnly}`} href="/pricing">See plans</a>
-            <span className={`${s.muted} ${s.wideOnly}`} style={{ fontSize: "0.875rem" }}>{who.email}</span>
+            <ProfileMenu email={who.email ?? ""} orgName={m?.orgName ?? null} role={m?.role ?? null}
+              used={used} allowance={30} mfaOn={mfa.hasFactor} />
           </div>
         </header>
         {children}
