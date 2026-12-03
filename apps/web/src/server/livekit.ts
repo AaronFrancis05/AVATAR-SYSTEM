@@ -1,4 +1,4 @@
-import { AccessToken, RoomAgentDispatch, RoomConfiguration, RoomServiceClient } from "livekit-server-sdk";
+import { AccessToken, AgentDispatchClient, RoomAgentDispatch, RoomConfiguration, RoomServiceClient } from "livekit-server-sdk";
 import { env } from "./env";
 
 /** How long a client token can be used to join (FR-AUTH-04). LiveKit renews it once joined. */
@@ -6,6 +6,9 @@ export const CLIENT_TOKEN_TTL_S = 600;
 /** The worker's agent name (services/agent). */
 // AGENT_NAME lets a local worker take a test call without the hosted one picking it up.
 export const AGENT_NAME = process.env.AGENT_NAME || "avatar";
+
+/** The browser's identity in the room; anyone else in it is the agent. */
+const END_USER = "end-user";
 
 export function roomName(sessionId: string): string {
   return `session-${sessionId}`;
@@ -16,7 +19,7 @@ export function roomName(sessionId: string): string {
  * the session and persona it serves. The browser never sees an API key or the LiveKit secret.
  */
 export async function clientToken(o: { sessionId: string; personaId: string; room: string }): Promise<{ token: string; expiresAt: string }> {
-  const at = new AccessToken(env.livekitApiKey, env.livekitApiSecret, { identity: "end-user", ttl: CLIENT_TOKEN_TTL_S });
+  const at = new AccessToken(env.livekitApiKey, env.livekitApiSecret, { identity: END_USER, ttl: CLIENT_TOKEN_TTL_S });
   at.addGrant({ room: o.room, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true });
   at.roomConfig = new RoomConfiguration({
     agents: [new RoomAgentDispatch({ agentName: AGENT_NAME,
@@ -24,6 +27,27 @@ export async function clientToken(o: { sessionId: string; personaId: string; roo
   });
   const token = await at.toJwt();
   return { token, expiresAt: new Date(Date.now() + CLIENT_TOKEN_TTL_S * 1000).toISOString() };
+}
+
+/**
+ * Asks for the agent again in a room it has not joined. On 2026-12-03 the hosted agent had slept
+ * 5 days and the token's dispatch never woke it, while a later dispatch did. If the agent is
+ * already in the room this does nothing, so a slow first dispatch cannot bring a second agent;
+ * otherwise the pending dispatch is dropped and a new one with the same session and persona made.
+ */
+export async function redispatchAgent(o: { sessionId: string; personaId: string; room: string }): Promise<"present" | "dispatched"> {
+  const host = env.livekitUrl.replace(/^ws/, "http");
+  const rooms = new RoomServiceClient(host, env.livekitApiKey, env.livekitApiSecret);
+  const people = await rooms.listParticipants(o.room);
+  if (people.some((p) => p.identity !== END_USER)) return "present";
+  const agents = new AgentDispatchClient(host, env.livekitApiKey, env.livekitApiSecret);
+  for (const d of await agents.listDispatch(o.room)) {
+    if (d.agentName === AGENT_NAME) await agents.deleteDispatch(d.id, o.room);
+  }
+  await agents.createDispatch(o.room, AGENT_NAME, {
+    metadata: JSON.stringify({ session_id: o.sessionId, persona_id: o.personaId }),
+  });
+  return "dispatched";
 }
 
 const CLOSE_TIMEOUT_MS = 5000;

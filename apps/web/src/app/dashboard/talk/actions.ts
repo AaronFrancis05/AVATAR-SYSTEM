@@ -4,7 +4,7 @@ import { z } from "zod";
 import { membership } from "@/server/dashboard";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
-import { clientToken, closeRoom, roomName } from "@/server/livekit";
+import { clientToken, closeRoom, redispatchAgent, roomName } from "@/server/livekit";
 import { requireUser } from "@/server/session";
 
 // Live talk from the dashboard (FR-RTS-01, UC-06): the signed-in member starts a session on one of
@@ -43,6 +43,29 @@ export async function startTalk(personaId: string): Promise<TalkStart> {
     return { ok: false, error: "Live talk could not start. Try again." };
   }
   return { ok: true, sessionId: id, url: env.livekitUrl, token: token.token, room };
+}
+
+/**
+ * The agent has not joined a dashboard session in time: ask for it once more in the same room,
+ * so the call, the session and its metering stay as they are. False when the session is not the
+ * member's, is over, or LiveKit could not be reached; the page then waits out its own timer.
+ */
+export async function retryAgent(sessionId: string): Promise<boolean> {
+  const { user, who } = await requireUser();
+  const m = await membership(user, who.id);
+  const id = Id.safeParse(sessionId);
+  if (!m || !id.success) return false;
+  const { data } = await db().from("sessions").select("room, state, persona_id").eq("id", id.data).eq("org_id", m.orgId)
+    .eq("end_user_ref", `dashboard:${who.id}`).maybeSingle();
+  if (!data?.room || !data.persona_id || FINAL.includes(data.state as string)) return false;
+  try {
+    const r = await redispatchAgent({ sessionId: id.data, personaId: data.persona_id as string, room: data.room as string });
+    console.info("agent retry", id.data, r);
+    return true;
+  } catch (e) {
+    console.warn("agent retry failed", id.data, e instanceof Error ? e.message : e);
+    return false;
+  }
 }
 
 /** Ends a dashboard session (the member pressed End or left the page). Safe to call twice. */

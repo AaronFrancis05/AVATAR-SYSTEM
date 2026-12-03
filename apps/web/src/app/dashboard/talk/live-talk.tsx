@@ -6,7 +6,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState } from "react";
 import s from "../../_app/app.module.css";
 import { Icon } from "../../_landing/icons";
-import { endTalk, startTalk } from "./actions";
+import { endTalk, retryAgent, startTalk } from "./actions";
 
 // Live talk with a saved persona (FR-RTS-01): the 3D avatar on its idle loop, the agent's voice,
 // and mouth shapes from its viseme chunks (VisemeChunk in @avatar/protocol). Browser only. The
@@ -18,11 +18,14 @@ const VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "a
 const MODELS = new Set(["AV-01"]);
 /**
  * The agent runs on LiveKit Cloud (infra/livekit-agent). On the free plan it sleeps when idle and
- * takes 10 to 20 s to wake, on top of the join; after this long, say it did not come.
+ * takes 10 to 20 s to wake, on top of the join. If it has not come after AGENT_RETRY_MS, ask for it
+ * once more in the same room (a sleeping agent ignored the first dispatch on 2026-12-03 and woke
+ * on a later one); after AGENT_WAIT_MS, say it did not come.
  */
-const AGENT_WAIT_MS = 45_000;
+const AGENT_RETRY_MS = 25_000;
+const AGENT_WAIT_MS = 60_000;
 
-type Phase = "idle" | "connecting" | "waiting" | "talking" | "error";
+type Phase = "idle" | "connecting" | "waiting" | "retrying" | "talking" | "error";
 
 // Luganda and Swahili run on Sunbird, which neither streams nor answers fast: about 11 to 14 s a
 // turn, measured 2026-11-22 (services/agent sunbird.py). Say so while it works.
@@ -47,10 +50,12 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
   const talk = useRef<Talk | null>(null);
   const session = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
   const model = spec && MODELS.has(spec) ? `/avatars/${spec}` : null;
 
   const stop = useCallback(async (next: Phase = "idle", text = "") => {
     if (timer.current) clearTimeout(timer.current);
+    if (retry.current) clearTimeout(retry.current);
     const t = talk.current, id = session.current;
     talk.current = session.current = null;
     setPhase(next);
@@ -79,6 +84,7 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
     t.onAgentAudio = () => {
       joined = true;
       if (timer.current) clearTimeout(timer.current);
+      if (retry.current) clearTimeout(retry.current);
       setPhase("talking");
     };
     try {
@@ -90,6 +96,12 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
       });
       if (talk.current !== t || joined) return;
       setPhase("waiting");
+      retry.current = setTimeout(() => {
+        const id = session.current;
+        if (talk.current !== t || !id) return;
+        setPhase("retrying");
+        void retryAgent(id).catch(() => false);
+      }, AGENT_RETRY_MS);
       timer.current = setTimeout(() => {
         if (talk.current === t) {
           void stop("error", `${name} did not join. Try again in a minute; if it keeps happening, the pilot's monthly talk minutes may be used up.`);
@@ -107,11 +119,12 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
     for (const v of VISEMES) avatar.rig.setKey(v, w[v] ?? 0);
   }, []);
 
-  const busy = phase === "connecting" || phase === "waiting";
+  const busy = phase === "connecting" || phase === "waiting" || phase === "retrying";
   const status = {
     idle: "Press start, then speak. It answers out loud.",
     connecting: "Connecting…",
     waiting: `Waiting for ${name} to join. The first call after a quiet spell can take up to half a minute.`,
+    retrying: `${name} is slow to join, so we asked again. Give it another half minute.`,
     talking: agent === "thinking"
       ? (SLOW[language] ? `Thinking. Replies in ${SLOW[language]} take about 10 seconds for now.` : "Thinking…")
       : agent === "speaking" ? `${name || "It"} is speaking.` : "Live. Speak when you are ready.",
