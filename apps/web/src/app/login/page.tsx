@@ -20,6 +20,12 @@ const ERRORS: Record<string, string> = {
   provider: "Signing in with that provider did not finish. Try again, or use your email.",
 };
 
+// `elsewhere` comes from SessionGuard: an open page found its session ended by another tab or
+// device (sign out, sign out on all devices, a password reset).
+const SIGNED_OUT: Record<string, string> = {
+  elsewhere: "You were signed out in another tab or on another device. Sign in again to carry on.",
+};
+
 export default async function LoginPage({ searchParams }: {
   searchParams: Promise<{ error?: string; next?: string; signed_out?: string }>;
 }) {
@@ -36,7 +42,7 @@ export default async function LoginPage({ searchParams }: {
       <h1 className={`${s.head} ${a.title}`}>Sign in</h1>
       <p className={a.sub}>Welcome back to Remwa Avatars.</p>
       {error && ERRORS[error] && <p className={s.notice} role="alert">{ERRORS[error]}</p>}
-      {signed_out && <p className={s.notice} role="status">You are signed out.</p>}
+      {signed_out && <p className={s.notice} role="status">{Object.hasOwn(SIGNED_OUT, signed_out) ? SIGNED_OUT[signed_out] : "You are signed out."}</p>}
       <ProviderButtons providers={enabledProviders()} next={back} verb="Continue" />
       <SignInForm next={back} />
       <p className={a.switch}>New here? <a className={a.link} href="/signup">Create an account</a></p>

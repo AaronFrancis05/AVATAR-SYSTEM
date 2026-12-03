@@ -84,9 +84,11 @@ export function SessionSync() {
 }
 
 /**
- * On pages rendered for one account (dashboard, welcome). If that account is signed out, or another
- * account signs in, in any tab or browser, the page reloads, and the server's own checks send it
- * to sign-in, MFA or the right workspace. Nothing stays on screen for an account that left.
+ * On pages rendered for one account (dashboard, welcome). Nothing stays on screen for an account
+ * that left. Signed out in another tab or browser: the page goes to sign-in, which says why and
+ * brings the visitor back here afterwards; `replace` keeps the stale page out of Back. Another
+ * account signed in: the page reloads, and the server's own checks send it to MFA or the right
+ * workspace.
  */
 export function SessionGuard({ acct }: { acct: string }) {
   const v = useSessionView();
@@ -95,7 +97,13 @@ export function SessionGuard({ acct }: { acct: string }) {
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
-    if (v.state !== "unknown" && (!("acct" in v) || v.acct !== acct)) window.location.reload();
+    if (v.state === "unknown") return;
+    if (v.state === "signed_out") {
+      const here = window.location.pathname + window.location.search;
+      window.location.replace(`/login?signed_out=elsewhere&next=${encodeURIComponent(here)}`);
+    } else if ("acct" in v && v.acct !== acct) {
+      window.location.reload();
+    }
   }, [v, acct]);
   return null;
 }
