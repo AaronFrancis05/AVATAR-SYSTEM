@@ -7,6 +7,7 @@
  * closes the floating panel and focus goes back to its button, and the avatar holds still for
  * people who ask for reduced motion.
  */
+import { ConversationMotion } from "@avatar/player/conversation";
 import { AvatarPlayer, type AvatarHandle } from "@avatar/player/player";
 import { type AgentState, AvatarSession, type Caption, type Phase } from "@avatar/web-sdk";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -17,8 +18,11 @@ import { CSS } from "./styles";
 
 const VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "aa", "E", "ih", "oh", "ou"];
 const CAPTION_LINES = 3;
-/** The hosted agent sleeps when idle and takes 10 to 20 s to wake (infra/livekit-agent). */
-const AGENT_WAIT_MS = 45_000;
+/**
+ * The hosted agent sleeps when idle and takes 10 to 20 s to wake (infra/livekit-agent). The SDK
+ * asks for it again after 25 s (AGENT_RETRY_MS); after this long, say it did not come.
+ */
+const AGENT_WAIT_MS = 60_000;
 
 function Framing() {
   useFrame(({ camera }) => {
@@ -62,7 +66,7 @@ export function Widget({ config }: { config: WidgetConfig }) {
     setError("");
     setCaptions([]);
     setMuted(false);
-    const s = new AvatarSession({ sessionUrl: config.sessionUrl, fetchInit: { credentials: "same-origin" } });
+    const s = new AvatarSession({ sessionUrl: config.sessionUrl, fetchInit: { credentials: "same-origin" }, apiBase: config.api });
     session.current = s;
     s.on("phase", (p) => {
       if (session.current !== s && p !== "ended") return;
@@ -83,7 +87,7 @@ export function Widget({ config }: { config: WidgetConfig }) {
       await s.start();
       if (session.current === s && s.phase === "waiting") {
         timer.current = setTimeout(() => {
-          if (session.current === s && s.phase === "waiting") {
+          if (session.current === s && (s.phase === "waiting" || s.phase === "retrying")) {
             void end().then(() => setError(`${config.name} did not join. Try again in a minute.`));
           }
         }, AGENT_WAIT_MS);
@@ -110,16 +114,20 @@ export function Widget({ config }: { config: WidgetConfig }) {
     if (open && floating) firstControl.current?.focus();
   }, [open, floating]);
 
-  const onFrame = useCallback((avatar: AvatarHandle) => {
+  // Head and chest motion with the conversation; none for people who asked for reduced motion.
+  const motion = useRef(new ConversationMotion());
+  const onFrame = useCallback((avatar: AvatarHandle, seconds: number) => {
     const w = session.current?.weights() ?? {};
     for (const v of VISEMES) avatar.rig.setKey(v, w[v] ?? 0);
-  }, []);
+    if (!still) motion.current.drive(avatar, session.current?.motion() ?? { state: null, level: 0, youSpeaking: false }, seconds);
+  }, [still]);
 
-  const calling = phase === "connecting" || phase === "waiting" || phase === "live";
+  const calling = phase === "connecting" || phase === "waiting" || phase === "retrying" || phase === "live";
   const status = error || {
     idle: `Press Start, then speak to ${config.name}. It answers out loud.`,
     connecting: "Connecting.",
     waiting: `Waiting for ${config.name} to join. This can take up to half a minute.`,
+    retrying: `${config.name} is slow to join, so we asked again. Give it another half minute.`,
     live: agent === "thinking" ? "Thinking." : agent === "speaking" ? `${config.name} is speaking.`
       : muted ? "Your microphone is off." : "Live. Speak when you are ready.",
     ended: "The call ended.",

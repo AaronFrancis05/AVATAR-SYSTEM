@@ -22,7 +22,7 @@ class FakeTalk {
 }
 vi.mock("@avatar/player/talk", () => ({ Talk: FakeTalk }));
 
-const { AvatarSession, fetchSessionGrant } = await import("../src/index");
+const { AGENT_RETRY_MS, AvatarSession, fetchSessionGrant, requestAgentAgain } = await import("../src/index");
 
 const grant = { id: "s-1", room_url: "wss://lk.example", client_token: "tok", room: "r-1", persona_id: "p" };
 const reply = (status: number, body: unknown) =>
@@ -114,5 +114,62 @@ describe("AvatarSession", () => {
     await s.end();
     old.onCaption!({ from: "agent", text: "late" });
     expect(captions).toEqual([]);
+  });
+});
+
+describe("asking for a slow avatar again (FR-RTS-01)", () => {
+  const api = "https://api.example";
+
+  it("asks once, with the client token, when the avatar has not joined in time", async () => {
+    vi.useFakeTimers();
+    const f = reply(200, { agent: "dispatched" });
+    vi.stubGlobal("fetch", f);
+    try {
+      const s = new AvatarSession({ getSession: async () => grant, apiBase: api });
+      const phases: string[] = [];
+      s.on("phase", (p) => phases.push(p));
+      await s.start();
+      await vi.advanceTimersByTimeAsync(AGENT_RETRY_MS - 1);
+      expect(f).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(phases).toEqual(["connecting", "waiting", "retrying"]);
+      expect(f).toHaveBeenCalledTimes(1);
+      expect(f).toHaveBeenCalledWith(`${api}/api/v1/sessions/retry-agent`,
+        { method: "POST", headers: { authorization: "Bearer tok" }, credentials: "omit" });
+      talks[0].onAgentAudio!();
+      expect(phases.at(-1)).toBe("live");
+      await vi.advanceTimersByTimeAsync(AGENT_RETRY_MS * 3);
+      expect(f).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not ask when the avatar joins first, or once the call is over", async () => {
+    vi.useFakeTimers();
+    const f = reply(200, {});
+    vi.stubGlobal("fetch", f);
+    try {
+      const a = new AvatarSession({ getSession: async () => grant, apiBase: api });
+      await a.start();
+      talks[0].onAgentAudio!();
+      const b = new AvatarSession({ getSession: async () => grant, apiBase: api });
+      await b.start();
+      await b.end();
+      await vi.advanceTimersByTimeAsync(AGENT_RETRY_MS * 2);
+      expect(f).not.toHaveBeenCalled();
+      expect(a.phase).toBe("live");
+      expect(b.phase).toBe("ended");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("never throws, whatever the platform answers", async () => {
+    await expect(requestAgentAgain(api, "tok", reply(409, { error: {} }))).resolves.toBe(false);
+    await expect(requestAgentAgain(api, "tok", vi.fn(async () => { throw new TypeError("offline"); }))).resolves.toBe(false);
+    await expect(requestAgentAgain(api, "tok", reply(200, {}))).resolves.toBe(true);
   });
 });

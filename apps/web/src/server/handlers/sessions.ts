@@ -3,7 +3,7 @@ import { db, dbError, must } from "../db";
 import { env } from "../env";
 import { ApiError, defer, handle, idParam, json, readBody, readQuery } from "../http";
 import { page } from "../list";
-import { clientToken, closeRoom, roomName } from "../livekit";
+import { clientToken, closeRoom, readClientToken, redispatchAgent, roomName } from "../livekit";
 import { ListQuery, SessionCreate } from "../schemas";
 import { dispatchDue } from "../webhooks";
 
@@ -82,3 +82,40 @@ export const endSession = handle<{ id: string }>(async (req, ctx) => {
   // Someone else ended it between the read and the update: return what it is now.
   return json(data ?? must(await db().from("sessions").select(COLUMNS).eq("id", id).single(), "Session"));
 });
+
+/** How long after a session starts a browser may ask for its agent again. */
+export const RETRY_WINDOW_S = 120;
+const CORS = { "access-control-allow-origin": "*" };
+
+/**
+ * The web SDK's agent retry (FR-RTS-01): a browser whose agent has not joined asks for it again,
+ * proving the room is its own with the client token it joined with, as its bearer. No API key
+ * reaches the browser. Only for an open 3d session in its first two minutes, so a leaked token
+ * cannot keep agents coming; the dispatch is replaced, never doubled (redispatchAgent).
+ */
+export const retryAgentByToken = handle(async (req) => {
+  const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+  const grant = bearer ? await readClientToken(bearer) : null;
+  if (!grant) throw new ApiError(401, "unauthorized", "Send the session's client_token as a bearer token");
+  const row = must(await db().from("sessions").select("state, room, mode, created_at").eq("id", grant.sessionId)
+    .eq("room", grant.room).maybeSingle(), "Session");
+  if (FINAL.has(row.state as string) || row.mode !== "3d") throw new ApiError(409, "session_over", "The session is over");
+  if (Date.now() - new Date(row.created_at as string).getTime() > RETRY_WINDOW_S * 1000) {
+    throw new ApiError(409, "too_late", "The agent can only be asked for again in a session's first two minutes");
+  }
+  const result = await redispatchAgent(grant);
+  return json({ agent: result });
+});
+
+/** retryAgentByToken with the CORS header on every answer, errors included. */
+export async function retryAgentCors(req: Request): Promise<Response> {
+  const res = await retryAgentByToken(req, { params: Promise.resolve({}) });
+  for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
+  return res;
+}
+
+/** The CORS preflight for retryAgentByToken: any site may call it, with no cookies. */
+export function retryAgentPreflight(): Response {
+  return new Response(null, { status: 204, headers: { ...CORS, "access-control-allow-methods": "POST",
+    "access-control-allow-headers": "authorization", "access-control-max-age": "600" } });
+}

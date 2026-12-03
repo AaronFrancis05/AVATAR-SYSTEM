@@ -35,12 +35,49 @@ export interface AvatarSessionOptions {
   getSession?: () => Promise<SessionGrant>;
   /** Extra fetch options for sessionUrl (headers, credentials, a JSON body). */
   fetchInit?: RequestInit;
+  /**
+   * Where the platform's API is, for asking for a slow avatar again: by default the site this
+   * SDK was loaded from, else https://avatars.remwa.tech.
+   */
+  apiBase?: string;
 }
 
-export type Phase = "idle" | "connecting" | "waiting" | "live" | "ended";
+export type Phase = "idle" | "connecting" | "waiting" | "retrying" | "live" | "ended";
+
+/**
+ * The hosted avatar sleeps when idle and takes 10 to 20 s to wake. If it has not joined this long
+ * after the call connects, the SDK asks for it once more (a sleeping agent ignored the first
+ * request on 2026-12-03 and woke on a later one).
+ */
+export const AGENT_RETRY_MS = 25_000;
+const DEFAULT_API = "https://avatars.remwa.tech";
+
+function defaultApiBase(): string {
+  try {
+    const here = new URL(import.meta.url);
+    if (here.protocol === "https:" || here.protocol === "http:") return here.origin;
+  } catch { /* not loaded as a module from a URL */ }
+  return DEFAULT_API;
+}
+
+/**
+ * Asks the platform for the avatar again in this call's room, proving the room with the client
+ * token. True when the platform took the request. Never throws: the caller's own timer decides
+ * when to give up.
+ */
+export async function requestAgentAgain(apiBase: string, clientToken: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const r = await fetcher(new URL("/api/v1/sessions/retry-agent", apiBase).href, {
+      method: "POST", headers: { authorization: `Bearer ${clientToken}` }, credentials: "omit",
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
 
 export interface AvatarSessionEvents {
-  /** The call moved on: connecting, waiting for the avatar, live, ended. */
+  /** The call moved on: connecting, waiting for the avatar, retrying (asked for it again), live, ended. */
   phase: Phase;
   /** The avatar is listening, thinking or speaking. */
   state: AgentState;
@@ -89,6 +126,7 @@ export class AvatarSession {
   /** The session's ID once started, when the server passed it on. */
   id: string | null = null;
   private talk: Talk | null = null;
+  private retry: ReturnType<typeof setTimeout> | null = null;
   private handlers = new Map<keyof AvatarSessionEvents, Set<Handler<never>>>();
   private readonly options: AvatarSessionOptions;
 
@@ -136,17 +174,26 @@ export class AvatarSession {
     talk.onCaption = (caption) => { if (this.talk === talk) this.emit("caption", caption); };
     talk.onAgentAudio = () => { if (this.talk === talk) this.setPhase("live"); };
     talk.onDisconnected = () => { if (this.talk === talk) void this.finish("disconnected"); };
+    let token = "";
     const join = async (): Promise<Join> => {
       const grant = this.options.getSession
         ? await this.options.getSession()
         : await fetchSessionGrant(this.options.sessionUrl!, this.options.fetchInit);
       this.id = grant.id ?? null;
+      token = grant.client_token;
       return { url: grant.room_url, token: grant.client_token, room: grant.room ?? "" };
     };
     try {
       await talk.start(() => undefined, join);
       // The agent's audio may already have arrived (phase live) while the microphone was starting.
-      if (this.talk === talk && (this.phase as Phase) === "connecting") this.setPhase("waiting");
+      if (this.talk === talk && (this.phase as Phase) === "connecting") {
+        this.setPhase("waiting");
+        this.retry = setTimeout(() => {
+          if (this.talk !== talk || this.phase !== "waiting") return;
+          this.setPhase("retrying");
+          void requestAgentAgain(this.options.apiBase ?? defaultApiBase(), token);
+        }, AGENT_RETRY_MS);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await this.finish("error", /permission|notallowed|denied/i.test(message)
@@ -166,6 +213,14 @@ export class AvatarSession {
     return this.talk?.weights() ?? {};
   }
 
+  /**
+   * What the avatar's body motion reads each frame (@avatar/player/conversation): the agent's
+   * state, its audio level and whether the caller is speaking. Call after weights().
+   */
+  motion(): { state: AgentState | null; level: number; youSpeaking: boolean } {
+    return { state: this.state, level: this.talk?.level ?? 0, youSpeaking: this.talk?.youSpeaking ?? false };
+  }
+
   /** Ends the call. Safe to call twice. */
   async end(): Promise<void> {
     await this.finish("user");
@@ -175,6 +230,8 @@ export class AvatarSession {
     const talk = this.talk;
     if (!talk) return;
     this.talk = null;
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
     this.state = null;
     await talk.stop().catch(() => undefined);
     this.setPhase("ended");

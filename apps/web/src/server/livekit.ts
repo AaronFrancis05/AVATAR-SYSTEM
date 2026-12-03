@@ -1,4 +1,4 @@
-import { AccessToken, AgentDispatchClient, RoomAgentDispatch, RoomConfiguration, RoomServiceClient } from "livekit-server-sdk";
+import { AccessToken, AgentDispatchClient, RoomAgentDispatch, RoomConfiguration, RoomServiceClient, TokenVerifier } from "livekit-server-sdk";
 import { env } from "./env";
 
 /** How long a client token can be used to join (FR-AUTH-04). LiveKit renews it once joined. */
@@ -27,6 +27,25 @@ export async function clientToken(o: { sessionId: string; personaId: string; roo
   });
   const token = await at.toJwt();
   return { token, expiresAt: new Date(Date.now() + CLIENT_TOKEN_TTL_S * 1000).toISOString() };
+}
+
+/**
+ * Reads a client token this server signed (clientToken): its room, and the session and persona in
+ * its agent dispatch. Null when the signature, expiry or contents are wrong, so a browser can
+ * prove which room is its own without an API key.
+ */
+export async function readClientToken(token: string): Promise<{ room: string; sessionId: string; personaId: string } | null> {
+  try {
+    const claims = await new TokenVerifier(env.livekitApiKey, env.livekitApiSecret).verify(token);
+    const room = claims.video?.room;
+    const agents = (claims.roomConfig as { agents?: { agentName?: string; metadata?: string }[] } | undefined)?.agents ?? [];
+    const meta = JSON.parse(agents.find((a) => a.agentName === AGENT_NAME)?.metadata ?? "null") as
+      { session_id?: unknown; persona_id?: unknown } | null;
+    if (!room || typeof meta?.session_id !== "string" || typeof meta.persona_id !== "string") return null;
+    return { room, sessionId: meta.session_id, personaId: meta.persona_id };
+  } catch {
+    return null;
+  }
 }
 
 /**

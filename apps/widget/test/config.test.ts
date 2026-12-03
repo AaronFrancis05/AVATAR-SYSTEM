@@ -8,7 +8,7 @@ describe("widget script-tag settings (FR-DEV-01)", () => {
   it("needs only data-session-url, resolved against the page; avatar files come from the widget's site", () => {
     expect(readConfig({ sessionUrl: "/api/avatar-session" }, SRC, PAGE)).toEqual({
       sessionUrl: "https://shop.example/api/avatar-session", name: "the assistant", avatar: "AV-01", mode: "floating",
-      target: null, language: "en", assets: "https://avatars.remwa.tech/avatars/",
+      target: null, language: "en", assets: "https://avatars.remwa.tech/avatars/", api: "https://avatars.remwa.tech",
     });
   });
 

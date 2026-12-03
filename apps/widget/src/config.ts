@@ -18,6 +18,8 @@ export interface WidgetConfig {
   language: string;
   /** Where the avatar's files are: /avatars/ on the widget's own site, unless data-assets says otherwise. */
   assets: string;
+  /** The platform's API, for asking for a slow avatar again: the site the widget was loaded from. */
+  api: string;
 }
 
 const AVATAR_ID = /^AV-\d{2}$/;
@@ -40,5 +42,6 @@ export function readConfig(data: Record<string, string | undefined>, scriptSrc: 
     sessionUrl: new URL(sessionUrl, page).href,
     name, avatar, mode, target, language,
     assets: assets.endsWith("/") ? assets : `${assets}/`,
+    api: new URL(scriptSrc || page).origin,
   };
 }
