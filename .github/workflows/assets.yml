@@ -101,7 +101,16 @@ jobs:
           sudo ln -sf /opt/blender/blender /usr/local/bin/blender
           blender --version | head -1
 
+      # The CC0 packs are mirrored on this repo's ci-packs-v1 release: the MakeHuman servers send
+      # under 250 kB/s, and the 281 MB system-assets pack hung the first run. The installer checks
+      # every file against its SHA-256 pin, so the mirror cannot change what is built.
+      - name: CC0 packs from the repo's mirror
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download ci-packs-v1 --repo "$GITHUB_REPOSITORY" --dir ~/blender-downloads --skip-existing
+
       - name: Install add-ons and CC0 packs (pinned, SHA-256 checked)
+        timeout-minutes: 15
         run: python3 tools/blender/install_addons.py --dest ~/blender-downloads --blender blender --packs
 
       - uses: pnpm/action-setup@v4
