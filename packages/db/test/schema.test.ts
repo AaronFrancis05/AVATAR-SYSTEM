@@ -496,6 +496,17 @@ describe("metering and monthly allowances (FR-BIL-01, FR-BIL-02)", () => {
     expect((await allowance("service", ID.platform)).live_left_s).toBeNull();
   });
 
+  it("meters LiveKit plugin sessions (audio_to_video) as 3D live time and limits them the same (FR-DEV-02)", async () => {
+    const [{ id: s }] = await rows("service", `insert into sessions (org_id, persona_id, mode, state, started_at)
+      values ($1, $2, 'audio_to_video', 'active', now()) returning id`, [ID.orgA, ID.persona]);
+    await rows("service", `update sessions set state = 'ended', ended_at = now(), active_seconds = 30 where id = $1`, [s]);
+    expect(await rows("service", `select kind, quantity::float as q from usage_events where session_id = $1`, [s]))
+      .toEqual([{ kind: "live_seconds_3d", q: 30 }]);
+    await rows("service", `insert into usage_events (org_id, kind, quantity) values ($1, 'live_seconds_3d', 3600)`, [ID.orgA]);
+    await expect(rows("service", `insert into sessions (org_id, persona_id, mode, state) values ($1, $2, 'audio_to_video', 'active')`,
+      [ID.orgA, ID.persona])).rejects.toMatchObject({ code: "PT402" });
+  });
+
   it("lets members read only their own organisation's allowance", async () => {
     expect((await allowance("alice")).plan).toBe("free");
     await expect(allowance("carol")).rejects.toThrow(/not a member/);
