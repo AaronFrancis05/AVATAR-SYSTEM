@@ -7,6 +7,7 @@
  * closes the floating panel and focus goes back to its button, and the avatar holds still for
  * people who ask for reduced motion.
  */
+import { ConversationMotion } from "@avatar/player/conversation";
 import { AvatarPlayer, type AvatarHandle } from "@avatar/player/player";
 import { type AgentState, AvatarSession, type Caption, type Phase } from "@avatar/web-sdk";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -113,10 +114,13 @@ export function Widget({ config }: { config: WidgetConfig }) {
     if (open && floating) firstControl.current?.focus();
   }, [open, floating]);
 
-  const onFrame = useCallback((avatar: AvatarHandle) => {
+  // Head and chest motion with the conversation; none for people who asked for reduced motion.
+  const motion = useRef(new ConversationMotion());
+  const onFrame = useCallback((avatar: AvatarHandle, seconds: number) => {
     const w = session.current?.weights() ?? {};
     for (const v of VISEMES) avatar.rig.setKey(v, w[v] ?? 0);
-  }, []);
+    if (!still) motion.current.drive(avatar, session.current?.motion() ?? { state: null, level: 0, youSpeaking: false }, seconds);
+  }, [still]);
 
   const calling = phase === "connecting" || phase === "waiting" || phase === "retrying" || phase === "live";
   const status = error || {

@@ -30,6 +30,7 @@
   },
   "exports": {
     "./player": "./src/AvatarPlayer.tsx",
-    "./talk": "./src/talk.ts"
+    "./talk": "./src/talk.ts",
+    "./conversation": "./src/conversation.ts"
   }
 }

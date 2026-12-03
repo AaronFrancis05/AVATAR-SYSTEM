@@ -36,6 +36,10 @@ export class Talk {
   private element: HTMLMediaElement | null = null;
   /** Chunks that failed parseVisemeChunk. */
   rejected = 0;
+  /** The agent's state, as last reported; null before it says. */
+  agentState: AgentState | null = null;
+  /** RMS level of the agent's audio at the last weights() call. */
+  level = 0;
 
   /** Called once the agent's audio track arrives. */
   onAgentAudio: (() => void) | null = null;
@@ -75,7 +79,10 @@ export class Talk {
     });
     room.on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
       const state = changed["lk.agent.state"];
-      if (state && participant !== room.localParticipant) this.onAgentState?.(state as AgentState);
+      if (state && participant !== room.localParticipant) {
+        this.agentState = state as AgentState;
+        this.onAgentState?.(this.agentState);
+      }
     });
     // The agent sends both sides' transcripts, one text stream per line; the caller's lines carry
     // the caller's identity.
@@ -120,9 +127,15 @@ export class Talk {
     const now = performance.now() / 1000;
     if (this.analyser) {
       this.analyser.getFloatTimeDomainData(this.buffer);
-      this.visemes.audio(rms(this.buffer), now);
+      this.level = rms(this.buffer);
+      this.visemes.audio(this.level, now);
     }
     return this.visemes.weights(now);
+  }
+
+  /** Whether the caller is speaking now (LiveKit's voice activity on the local microphone). */
+  get youSpeaking(): boolean {
+    return this.room?.localParticipant.isSpeaking ?? false;
   }
 
   /** Output latency of this browser's audio, in ms, when it reports one. */
@@ -142,5 +155,7 @@ export class Talk {
     this.element?.remove();
     await this.context?.close();
     this.context = this.analyser = this.element = null;
+    this.agentState = null;
+    this.level = 0;
   }
 }

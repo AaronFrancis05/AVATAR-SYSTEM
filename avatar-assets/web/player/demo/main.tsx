@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Quaternion, Vector3 } from "three";
 import { AvatarPlayer, type AvatarHandle } from "../src/AvatarPlayer";
+import { ConversationMotion, type ConversationInput } from "../src/conversation";
 import { BENCH, BENCH_ORDER, FrameRecorder, useBenchStep, type Sample } from "./bench";
 import { Talk } from "./talk";
 
@@ -17,6 +18,19 @@ const Y = new Vector3(0, 1, 0);
 const VIEWS = { body: [0, 1.1, 2.6, 1.05], arm: [0.45, 1.15, 0.9, 1.1], face: [0, 1.56, 0.55, 1.56] } as const;
 
 const IDLES = ["MO-IDLE-01", "MO-IDLE-02", "MO-IDLE-03", "MO-IDLE-04"];
+/** Conversation motion without the agent: a made-up voice level, a caller who talks then pauses. */
+const TALK_STATES = ["listening", "thinking", "speaking"] as const;
+type TalkState = "" | (typeof TALK_STATES)[number];
+const QUERY = new URLSearchParams(location.search);
+
+function fakeInput(state: TalkState, seconds: number): ConversationInput {
+  if (!state) return { state: null, level: 0, youSpeaking: false };
+  // Syllables at 4.5 a second, uneven loudness, a breath every 2.5 s (as test/conversation.test.ts).
+  const syllable = Math.floor(seconds * 4.5);
+  const loud = 0.04 + 0.12 * ((Math.sin(syllable * 12.9898) * 43758.5453) % 1 + 1) % 1;
+  const level = seconds % 2.5 > 2.1 ? 0 : loud * Math.sin(Math.PI * ((seconds * 4.5) % 1)) ** 2;
+  return { state, level: state === "speaking" ? level : 0, youSpeaking: state === "listening" && seconds % 5 < 3 };
+}
 
 interface Controls {
   roll: number;
@@ -26,6 +40,7 @@ interface Controls {
   rules: boolean;
   idle: string;
   blink: boolean;
+  talk: TalkState;
 }
 
 function Fps({ report }: { report: (fps: number) => void }) {
@@ -58,11 +73,13 @@ function App() {
   const [info, setInfo] = useState("loading");
   const [controls, setControls] = useState<Controls>({
     roll: 0, elbow: 0, curl: 0, visemes: BENCH, rules: true, idle: IDLES[0], blink: true,
+    talk: (QUERY.get("talk") ?? "") as TalkState,
   });
   const live = useRef(controls);
   live.current = controls;
   const rest = useRef(new Map<string, Quaternion>());
   const talk = useRef<Talk | null>(null);
+  const motion = useRef(new ConversationMotion());
   const [talkStatus, setTalkStatus] = useState("");
   const [talking, setTalking] = useState(false);
   const [leads, setLeads] = useState("");
@@ -130,6 +147,8 @@ function App() {
 
   const onFrame = (avatar: AvatarHandle, seconds: number) => {
     const c = live.current;
+    const t = talk.current;
+    motion.current.drive(avatar, t ? { state: t.agentState, level: t.level, youSpeaking: t.youSpeaking } : fakeInput(c.talk, seconds), seconds);
     // On top of the idle clip when one plays (the mixer sets the pose each frame); from rest otherwise.
     const turn = (name: string, axis: Vector3, degrees: number) => {
       const bone = avatar.bone(name);
@@ -192,6 +211,13 @@ function App() {
         </label>
         <label style={{ display: "block" }}>
           <input type="checkbox" checked={controls.visemes} onChange={(e) => setControls({ ...controls, visemes: e.target.checked })} /> Cycle the 15 visemes
+        </label>
+        <label style={{ display: "block", margin: "8px 0" }}>
+          Conversation{" "}
+          <select value={controls.talk} onChange={(e) => setControls({ ...controls, talk: e.target.value as TalkState })}>
+            <option value="">off</option>
+            {TALK_STATES.map((name) => <option key={name} value={name}>{name}{name === "speaking" ? " (made-up voice)" : name === "listening" ? " (caller pauses every 5 s)" : ""}</option>)}
+          </select>
         </label>
         <label style={{ display: "block" }}>
           <input type="checkbox" checked={controls.blink} onChange={(e) => setControls({ ...controls, blink: e.target.checked })} /> Blink

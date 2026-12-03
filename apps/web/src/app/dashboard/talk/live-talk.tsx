@@ -1,5 +1,6 @@
 "use client";
 
+import { ConversationMotion } from "@avatar/player/conversation";
 import { AvatarPlayer, type AvatarHandle } from "@avatar/player/player";
 import { type AgentState, type Caption, Talk } from "@avatar/player/talk";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -11,7 +12,9 @@ import { endTalk, retryAgent, startTalk } from "./actions";
 // Live talk with a saved persona (FR-RTS-01): the 3D avatar on its idle loop, the agent's voice,
 // and mouth shapes from its viseme chunks (VisemeChunk in @avatar/protocol). Browser only. The
 // agent says it is an AI at the start (services/agent persona.with_disclosure); this view keeps a
-// visible AI label up for the whole call (FR-RTS-11, NFR-CMP-02).
+// visible AI label up for the whole call (FR-RTS-11, NFR-CMP-02). The head and chest move with the
+// conversation (ConversationMotion: beats while speaking, nods while listening, a glance while
+// thinking; FR-RTS-05).
 
 const VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "aa", "E", "ih", "oh", "ou"];
 /** Avatars whose web export is in public/avatars/<spec> (LOD1, rig rules, idle motion). */
@@ -114,9 +117,12 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
     }
   }
 
-  const onFrame = useCallback((avatar: AvatarHandle) => {
-    const w = talk.current?.weights() ?? {};
+  const motion = useRef(new ConversationMotion());
+  const onFrame = useCallback((avatar: AvatarHandle, seconds: number) => {
+    const t = talk.current;
+    const w = t?.weights() ?? {};
     for (const v of VISEMES) avatar.rig.setKey(v, w[v] ?? 0);
+    motion.current.drive(avatar, { state: t?.agentState ?? null, level: t?.level ?? 0, youSpeaking: t?.youSpeaking ?? false }, seconds);
   }, []);
 
   const busy = phase === "connecting" || phase === "waiting" || phase === "retrying";

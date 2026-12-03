@@ -213,6 +213,14 @@ export class AvatarSession {
     return this.talk?.weights() ?? {};
   }
 
+  /**
+   * What the avatar's body motion reads each frame (@avatar/player/conversation): the agent's
+   * state, its audio level and whether the caller is speaking. Call after weights().
+   */
+  motion(): { state: AgentState | null; level: number; youSpeaking: boolean } {
+    return { state: this.state, level: this.talk?.level ?? 0, youSpeaking: this.talk?.youSpeaking ?? false };
+  }
+
   /** Ends the call. Safe to call twice. */
   async end(): Promise<void> {
     await this.finish("user");
