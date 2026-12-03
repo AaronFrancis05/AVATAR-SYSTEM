@@ -1,3 +1,4 @@
+import { AccountActions, StartLink } from "./_landing/account";
 import { CookieSettingsLink } from "./_landing/cookie-notice";
 import { LogoMark } from "./_landing/icons";
 import s from "./_landing/landing.module.css";
@@ -49,8 +50,10 @@ export default function Home() {
             <a href="/docs/api">Developers</a>
           </nav>
           <div className={s.navActions}>
-            <a className={`${s.btn} ${s.btnSm} ${s.ghost}`} href="/login">Sign in</a>
-            <a className={`${s.btn} ${s.btnSm} ${s.primary}`} href="/start">Join the pilot</a>
+            <AccountActions cls={{ ghost: `${s.btn} ${s.btnSm} ${s.ghost}`, primary: `${s.btn} ${s.btnSm} ${s.primary}` }}>
+              <a className={`${s.btn} ${s.btnSm} ${s.ghost}`} href="/login">Sign in</a>
+              <a className={`${s.btn} ${s.btnSm} ${s.primary}`} href="/start">Join the pilot</a>
+            </AccountActions>
           </div>
         </div>
       </header>
@@ -70,7 +73,7 @@ export default function Home() {
             a voice and captions, in about a second and a half.
           </p>
           <div className={s.ctas}>
-            <Magnet padding={60} magnetStrength={4}><a className={`${s.btn} ${s.primary}`} href="/start">Start free</a></Magnet>
+            <Magnet padding={60} magnetStrength={4}><StartLink className={`${s.btn} ${s.primary}`}>Start free</StartLink></Magnet>
             <a className={`${s.btn} ${s.secondary}`} href="#audiences">See who it is for</a>
           </div>
           <HeroStage />
@@ -152,7 +155,7 @@ export default function Home() {
             <Prop name="star" className={s.pilotStar} />
             <h2 id="pilot-title" className={`${s.head} ${s.h2}`}>30 live minutes and 5 video minutes, free.</h2>
             <p>For schools, clinics, media teams and shops in Uganda while we test with real people. Test mode only: no card needed, nothing is charged.</p>
-            <Magnet padding={70} magnetStrength={4}><a className={`${s.btn} ${s.light}`} href="/start">Start free</a></Magnet>
+            <Magnet padding={70} magnetStrength={4}><StartLink className={`${s.btn} ${s.light}`}>Start free</StartLink></Magnet>
           </div>
         </section>
       </main>

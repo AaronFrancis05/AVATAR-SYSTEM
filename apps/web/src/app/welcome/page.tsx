@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
+import { accountTag } from "@/server/auth-policy";
 import { membership } from "@/server/dashboard";
 import { platformOrgId } from "@/server/db";
+import { env } from "@/server/env";
 import { requireUser } from "@/server/session";
 import { catalog, portrait } from "@/server/workspace";
+import { SessionGuard } from "../_auth/session-sync";
 import { WelcomeFlow } from "./welcome-flow";
 
 export const metadata = { title: "Welcome" };
@@ -16,5 +19,10 @@ export default async function WelcomePage() {
   const stock = avatars.filter((a) => a.type === "stock").map((a) => ({
     id: a.id, name: a.name, ready: a.status === "ready", portrait: portrait(a), spec: a.spec,
   }));
-  return <WelcomeFlow avatars={stock} />;
+  return (
+    <>
+      <SessionGuard acct={accountTag(env.supabaseSecretKey, who.id)} />
+      <WelcomeFlow avatars={stock} />
+    </>
+  );
 }

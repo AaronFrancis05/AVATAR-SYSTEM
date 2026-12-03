@@ -1,4 +1,5 @@
 import s from "../_app/app.module.css";
+import { AccountActions } from "../_landing/account";
 import { Icon, LogoMark } from "../_landing/icons";
 
 export const metadata = { title: "Pricing" };
@@ -37,8 +38,10 @@ export default function PricingPage() {
       <header className={s.topbar}>
         <a className={s.brand} href="/"><LogoMark size={28} /><span className={s.brandText}>Remwa Avatars</span></a>
         <div className={s.pills}>
-          <a className={`${s.btn} ${s.sm} ${s.ghost}`} href="/login">Sign in</a>
-          <a className={`${s.btn} ${s.sm} ${s.primary}`} href="/start">Join the pilot</a>
+          <AccountActions cls={{ ghost: `${s.btn} ${s.sm} ${s.ghost}`, primary: `${s.btn} ${s.sm} ${s.primary}` }}>
+            <a className={`${s.btn} ${s.sm} ${s.ghost}`} href="/login">Sign in</a>
+            <a className={`${s.btn} ${s.sm} ${s.primary}`} href="/start">Join the pilot</a>
+          </AccountActions>
         </div>
       </header>
       <main className={s.pricing}>

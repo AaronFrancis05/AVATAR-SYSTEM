@@ -1,5 +1,6 @@
 import { Archivo, Atkinson_Hyperlegible } from "next/font/google";
 import type { ReactNode } from "react";
+import { SessionSync } from "./_auth/session-sync";
 import { CookieNotice } from "./_landing/cookie-notice";
 import "./globals.css";
 
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {children}
         <CookieNotice />
+        <SessionSync />
       </body>
     </html>
   );

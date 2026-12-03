@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
+import { accountTag } from "@/server/auth-policy";
 import { membership } from "@/server/dashboard";
+import { env } from "@/server/env";
 import { requireUser } from "@/server/session";
 import { liveMinutesThisMonth } from "@/server/workspace";
 import s from "../_app/app.module.css";
+import { SessionGuard } from "../_auth/session-sync";
 import { Rail } from "../_app/rail";
 import { Icon, LogoMark } from "../_landing/icons";
 
@@ -15,6 +18,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const used = m ? await liveMinutesThisMonth(user, m.orgId) : 0;
   return (
     <div className={`${s.root} ${s.shell}`}>
+      <SessionGuard acct={accountTag(env.supabaseSecretKey, who.id)} />
       <Rail email={who.email ?? ""} />
       <div className={s.main}>
         <header className={s.topbar}>
