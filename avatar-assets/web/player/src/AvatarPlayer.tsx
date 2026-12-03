@@ -1,6 +1,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
-import { AnimationMixer, LoopRepeat, type AnimationAction, type AnimationClip, type Bone, type Object3D } from "three";
+import {
+  AnimationMixer, AnimationUtils, LoopOnce, LoopRepeat, type AnimationAction, type AnimationClip, type Bone,
+  type KeyframeTrack, type Object3D,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { Blinker } from "./blink";
@@ -13,6 +16,13 @@ export interface AvatarHandle {
   bone(name: string): Bone | undefined;
   /** Clip names from the motion file, empty without one. */
   clips: string[];
+  /** Gesture clip names from the gesture file (MO-GES-*), empty without one. */
+  gestures: string[];
+  /**
+   * Play a gesture once on top of the idle clip. Returns false, and plays nothing, while another
+   * gesture is running, when no idle clip is playing, or for an unknown name.
+   */
+  playGesture(name: string): boolean;
 }
 
 export interface AvatarPlayerProps {
@@ -22,6 +32,11 @@ export interface AvatarPlayerProps {
   rigUrl: string;
   /** A motion set from export_motion.py, such as idle.motion.glb. Bone names must match the avatar. */
   motionUrl?: string;
+  /**
+   * A gesture set from export_motion.py (gestures.motion.glb, M3). Each clip starts and ends in the
+   * idle clips' arm pose, so it plays additively over whichever idle loop runs.
+   */
+  gestureUrl?: string;
   /** The clip to loop (MO-IDLE-01 to 04); none leaves the avatar in its rest pose. */
   clip?: string;
   /** Seconds to blend from one clip to the next. */
@@ -49,7 +64,7 @@ interface Loaded {
  * rig rules set the twist bones and corrective keys from the pose, then the blink layer.
  */
 export function AvatarPlayer({
-  avatarUrl, rigUrl, motionUrl, clip, fade = 0.4, rules = true, blink = true, onReady, onFrame,
+  avatarUrl, rigUrl, motionUrl, gestureUrl, clip, fade = 0.4, rules = true, blink = true, onReady, onFrame,
 }: AvatarPlayerProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const callbacks = useRef({ onReady, onFrame });
@@ -63,20 +78,38 @@ export function AvatarPlayer({
     playing.current = null;
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const motion: Promise<AnimationClip[]> = motionUrl ? loader.loadAsync(motionUrl).then((g) => g.animations) : Promise.resolve([]);
-    Promise.all([loader.loadAsync(avatarUrl), fetch(rigUrl).then((r) => r.json() as Promise<RigRules>), motion]).then(
-      ([gltf, rules, clips]) => {
+    // A gesture that fails to load leaves the avatar working without gestures.
+    const gestureClips: Promise<AnimationClip[]> = gestureUrl
+      ? loader.loadAsync(gestureUrl).then((g) => g.animations).catch((e) => (console.warn("gestures did not load:", e), []))
+      : Promise.resolve([]);
+    Promise.all([loader.loadAsync(avatarUrl), fetch(rigUrl).then((r) => r.json() as Promise<RigRules>), motion, gestureClips]).then(
+      ([gltf, rules, clips, gestures]) => {
         if (!live) return;
         const bones = new Map<string, Bone>();
         gltf.scene.traverse((node) => {
           if ((node as Bone).isBone) bones.set(node.name, node as Bone);
           node.frustumCulled = false; // a skinned mesh's bounds are its rest pose
         });
-        const handle: AvatarHandle = {
-          root: gltf.scene, rig: new RigDriver(gltf.scene, rules), bone: (n) => bones.get(n), clips: clips.map((c) => c.name),
-        };
-        if (handle.rig.missing.length) console.warn("rig.json names things this file lacks:", handle.rig.missing);
         const mixer = new AnimationMixer(gltf.scene);
         const actions = new Map(clips.map((c) => [c.name, mixer.clipAction(c).setLoop(LoopRepeat, Infinity)]));
+        const gestureActions = new Map(gestures.map((c) => {
+          const additive = AnimationUtils.makeClipAdditive(movingTracksOnly(c));
+          const action = mixer.clipAction(additive).setLoop(LoopOnce, 1);
+          action.clampWhenFinished = false;
+          return [c.name, action] as const;
+        }));
+        const handle: AvatarHandle = {
+          root: gltf.scene, rig: new RigDriver(gltf.scene, rules), bone: (n) => bones.get(n), clips: clips.map((c) => c.name),
+          gestures: [...gestureActions.keys()],
+          playGesture: (name) => {
+            const action = gestureActions.get(name);
+            if (!action || !playing.current) return false;
+            if ([...gestureActions.values()].some((a) => a.isRunning())) return false;
+            action.reset().play();
+            return true;
+          },
+        };
+        if (handle.rig.missing.length) console.warn("rig.json names things this file lacks:", handle.rig.missing);
         const rest = new Map([...bones.values()].map((b) => [b, { position: b.position.clone(), quaternion: b.quaternion.clone(), scale: b.scale.clone() }]));
         setLoaded({ handle, mixer, actions, rest });
         callbacks.current.onReady?.(handle);
@@ -85,7 +118,7 @@ export function AvatarPlayer({
     return () => {
       live = false;
     };
-  }, [avatarUrl, rigUrl, motionUrl]);
+  }, [avatarUrl, rigUrl, motionUrl, gestureUrl]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -115,4 +148,20 @@ export function AvatarPlayer({
   });
 
   return loaded ? <primitive object={loaded.handle.root} /> : null;
+}
+
+/**
+ * The clip without tracks that hold one value throughout. The exporter samples every bone, but a
+ * gesture moves an arm or two; the rest would only add zero on top of the idle clip each frame.
+ */
+function movingTracksOnly(clip: AnimationClip): AnimationClip {
+  const moves = (track: KeyframeTrack) => {
+    const { values } = track;
+    const size = track.getValueSize();
+    for (let i = size; i < values.length; i++) if (Math.abs(values[i] - values[i % size]) > 1e-5) return true;
+    return false;
+  };
+  const kept = clip.clone();
+  kept.tracks = kept.tracks.filter(moves);
+  return kept;
 }

@@ -15,7 +15,12 @@ import type { AvatarHandle } from "./AvatarPlayer";
  * a damped spring, beats are velocity kicks, and the head lags the chest. Springs settle within
  * 1 s of motion stopping (PH3's bar). Live listening clips (M2) are made here instead of keyframed
  * in Blender: they have to react to the caller's pauses and the agent's voice, which a fixed clip
- * cannot. Hands and arms are untouched; gestures stay with M3.
+ * cannot.
+ *
+ * Gestures (M3, gestures.motion.glb) are cued here and played by the player: only while speaking, on
+ * a strong beat at least `gestureAfter` into the turn and `gestureGap` after the last one. The first
+ * reply of a call gets the welcome; after that open palms and explain take turns. The two indicating
+ * gestures point somewhere, so they are never cued at random: call playGesture for them.
  *
  * Angles are radians in the avatar's own axes (x right, y up, z towards the viewer): +x pitches
  * the head forward (a nod down), +y turns it to the avatar's left, +z rolls it to her right.
@@ -35,6 +40,8 @@ export interface ConversationInput {
 type Vec = [number, number, number];
 
 export interface ConversationFrame {
+  /** A gesture to start now (a clip name), or null. */
+  gesture: string | null;
   chest: Vec;
   neck: Vec;
   head: Vec;
@@ -49,6 +56,15 @@ export const FACE_KEYS = [
 type FaceKey = (typeof FACE_KEYS)[number];
 
 const DEG = Math.PI / 180;
+
+/** The M3 placeholder gestures (make_gestures.py), by what they do. */
+export const GESTURES = {
+  openPalms: "MO-GES-01-placeholder",
+  indicateRight: "MO-GES-02-placeholder",
+  indicateLeft: "MO-GES-03-placeholder",
+  explain: "MO-GES-04-placeholder",
+  welcome: "MO-GES-05-placeholder",
+} as const;
 
 /** One damped spring per axis. `hz` is the natural frequency, `zeta` the damping ratio. */
 export class Spring3 {
@@ -95,6 +111,12 @@ export interface ConversationOptions {
   beatGap?: number;
   /** Seconds of caller speech before a pause earns a nod. */
   nodAfter?: number;
+  /** Least and most seconds between the starts of two cued gestures (picked at random between). */
+  gestureGap?: [number, number];
+  /** Seconds into a speaking turn before a gesture can start. */
+  gestureAfter?: number;
+  /** Cue gestures at all (off: head, chest and face only). */
+  gestures?: boolean;
 }
 
 export class ConversationMotion {
@@ -124,9 +146,15 @@ export class ConversationMotion {
   /** Beats so far, for tests and tuning. */
   beats = 0;
   nods = 0;
+  /** Speaking turns so far in this call, and the cue for this step. */
+  private turns = 0;
+  private cue: string | null = null;
+  private nextGesture = 0;
+  private lastGesture: string | null = null;
 
   constructor(private readonly random: () => number = Math.random, options: ConversationOptions = {}) {
-    this.o = { speechLevel: 0.01, beatRatio: 1.5, beatGap: 0.32, nodAfter: 0.8, ...options };
+    this.o = { speechLevel: 0.01, beatRatio: 1.5, beatGap: 0.32, nodAfter: 0.8, gestureGap: [6, 11], gestureAfter: 0.6,
+      gestures: true, ...options };
   }
 
   private enter(state: ConversationState | null): void {
@@ -134,6 +162,23 @@ export class ConversationMotion {
     this.since = 0;
     if (state === "listening") this.tilt = this.random() < 0.5 ? -1 : 1;
     if (state === "thinking") this.side = this.random() < 0.5 ? -1 : 1;
+    if (state === "speaking") this.turns += 1;
+    if (state === null) { // the call ended; the next one greets again
+      this.turns = 0;
+      this.lastGesture = null;
+      this.nextGesture = 0;
+    }
+  }
+
+  /** Pick a gesture for a strong beat now, or none. */
+  private gesture(): string | null {
+    if (!this.o.gestures || this.since < this.o.gestureAfter || this.t < this.nextGesture) return null;
+    const name = this.turns === 1 && this.lastGesture === null ? GESTURES.welcome
+      : this.lastGesture === GESTURES.openPalms ? GESTURES.explain : GESTURES.openPalms;
+    const [low, high] = this.o.gestureGap;
+    this.nextGesture = this.t + low + (high - low) * this.random();
+    this.lastGesture = name;
+    return name;
   }
 
   private nod(size = 1): void {
@@ -146,6 +191,7 @@ export class ConversationMotion {
   /** Advance by `dt` seconds. Pure: no three.js objects. */
   step(dt: number, input: ConversationInput): ConversationFrame {
     if (input.state !== this.state) this.enter(input.state);
+    this.cue = null;
     // Substeps keep the stiffest spring stable when a frame is long (a tab coming back, 20 fps).
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = Math.min(dt, 0.25) / n;
@@ -172,6 +218,9 @@ export class ConversationMotion {
       this.head.kick([1.3 * strength, turn * strength, (this.random() - 0.5) * 0.5 * strength]);
       this.chest.kick([0.25 * strength, turn * 0.3 * strength, 0]);
       if (strength > 0.7) this.brow = Math.max(this.brow, strength);
+      // The welcome takes the first beat it can, while the greeting is still being said.
+      const greeting = this.turns === 1 && this.lastGesture === null;
+      if ((strength > 0.5 || greeting) && this.cue === null) this.cue = this.gesture();
       this.lastBeat = this.t;
       this.beats += 1;
     }
@@ -251,7 +300,7 @@ export class ConversationMotion {
   }
 
   private frame(): ConversationFrame {
-    return { chest: [...this.chest.x], neck: [...this.neck.x], head: [...this.head.x], face: { ...this.face } };
+    return { gesture: this.cue, chest: [...this.chest.x], neck: [...this.neck.x], head: [...this.head.x], face: { ...this.face } };
   }
 
   /**
@@ -271,6 +320,7 @@ export class ConversationMotion {
     turn("neck_01", f.neck);
     turn("head", f.head);
     for (const key of FACE_KEYS) avatar.rig.setKey(key, f.face[key]);
+    if (f.gesture) avatar.playGesture(f.gesture);
     return f;
   }
 }

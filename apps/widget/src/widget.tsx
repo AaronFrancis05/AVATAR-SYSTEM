@@ -161,6 +161,7 @@ export function Widget({ config }: { config: WidgetConfig }) {
           <directionalLight position={[0, 2.2, -2.5]} intensity={1.2} />
           <Framing />
           <AvatarPlayer avatarUrl={`${base}/lod1.glb`} rigUrl={`${base}/rig.json`} motionUrl={`${base}/idle.motion.glb`}
+            gestureUrl={still ? undefined : `${base}/gestures.motion.glb`}
             clip={still ? undefined : "MO-IDLE-01"} blink={!still} onFrame={onFrame} />
         </Canvas>
         {/* FR-RTS-11, NFR-CMP-02: always on screen, during and outside a call. */}

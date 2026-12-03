@@ -1,7 +1,7 @@
 import { Bone, Object3D, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { seeded } from "../src/blink";
-import { ConversationMotion, turnInAvatar, type ConversationFrame, type ConversationInput } from "../src/conversation";
+import { ConversationMotion, GESTURES, turnInAvatar, type ConversationFrame, type ConversationInput } from "../src/conversation";
 
 const DT = 1 / 60;
 const DEG = 180 / Math.PI;
@@ -109,6 +109,55 @@ describe("ConversationMotion", () => {
         expect(Math.abs(total(f, axis))).toBeLessThan(10);
       }
     }
+  });
+});
+
+describe("gesture cues", () => {
+  /** Cues with their times over a run of speech (one turn), after `before` seconds of other states. */
+  function cues(motion: ConversationMotion, seconds: number, from = 0) {
+    const random = seeded(21), loud: number[] = [];
+    const out: { t: number; name: string }[] = [];
+    for (let t = from; t < from + seconds; t += DT) {
+      const f = motion.step(DT, { state: "speaking", level: voice(t, random, loud), youSpeaking: false });
+      if (f.gesture) out.push({ t, name: f.gesture });
+    }
+    return out;
+  }
+
+  it("cues nothing while listening, thinking or idle", () => {
+    const motion = new ConversationMotion(seeded(12));
+    for (const state of ["listening", "thinking", "idle", null] as const) {
+      for (const f of run(motion, 10, (t) => ({ state, level: 0.1 * Math.abs(Math.sin(t * 9)), youSpeaking: true }))) {
+        expect(f.gesture).toBeNull();
+      }
+    }
+  });
+
+  it("opens the first reply with the welcome, then spaces the rest 6 to 11 s apart, never twice running", () => {
+    const motion = new ConversationMotion(seeded(13));
+    const got = cues(motion, 60);
+    expect(got[0].name).toBe(GESTURES.welcome);
+    expect(got[0].t).toBeGreaterThanOrEqual(0.6);
+    expect(got[0].t).toBeLessThan(2.5); // on an early beat, while the greeting is still being said
+    const gaps = got.slice(1).map((c, i) => c.t - got[i].t);
+    for (const gap of gaps) {
+      expect(gap).toBeGreaterThanOrEqual(6 - DT);
+      expect(gap).toBeLessThan(13); // 11 s, then the next strong beat
+    }
+    expect(got.length).toBeGreaterThanOrEqual(5);
+    for (let i = 1; i < got.length; i++) expect(got[i].name).not.toBe(got[i - 1].name);
+    const used = new Set(got.map((c) => c.name));
+    expect(used.has(GESTURES.indicateLeft) || used.has(GESTURES.indicateRight)).toBe(false);
+    expect([...used].filter((n) => n === GESTURES.welcome)).toHaveLength(1);
+    expect(got.filter((c) => c.name === GESTURES.welcome)).toHaveLength(1);
+  });
+
+  it("greets again in the next call, and can be turned off", () => {
+    const motion = new ConversationMotion(seeded(14));
+    cues(motion, 20);
+    motion.step(DT, { state: null, level: 0, youSpeaking: false });
+    expect(cues(motion, 20, 30)[0].name).toBe(GESTURES.welcome);
+    expect(cues(new ConversationMotion(seeded(15), { gestures: false }), 30)).toHaveLength(0);
   });
 });
 

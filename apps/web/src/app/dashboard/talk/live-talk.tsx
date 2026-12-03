@@ -14,7 +14,7 @@ import { endTalk, retryAgent, startTalk } from "./actions";
 // agent says it is an AI at the start (services/agent persona.with_disclosure); this view keeps a
 // visible AI label up for the whole call (FR-RTS-11, NFR-CMP-02). The head and chest move with the
 // conversation (ConversationMotion: beats while speaking, nods while listening, a glance while
-// thinking; FR-RTS-05).
+// thinking; FR-RTS-05), and the arms gesture now and then while it speaks (M3 placeholders).
 
 const VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "aa", "E", "ih", "oh", "ou"];
 /** Avatars whose web export is in public/avatars/<spec> (LOD1, rig rules, idle motion). */
@@ -148,6 +148,7 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
             <directionalLight position={[0, 2.2, -2.5]} intensity={1.2} />
             <Framing />
             <AvatarPlayer avatarUrl={`${model}/lod1.glb`} rigUrl={`${model}/rig.json`} motionUrl={`${model}/idle.motion.glb`}
+              gestureUrl={`${model}/gestures.motion.glb`}
               clip="MO-IDLE-01" onFrame={onFrame} />
           </Canvas>
         ) : (

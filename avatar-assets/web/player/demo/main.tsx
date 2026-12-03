@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Quaternion, Vector3 } from "three";
 import { AvatarPlayer, type AvatarHandle } from "../src/AvatarPlayer";
-import { ConversationMotion, type ConversationInput } from "../src/conversation";
+import { ConversationMotion, GESTURES, type ConversationInput } from "../src/conversation";
 import { BENCH, BENCH_ORDER, FrameRecorder, useBenchStep, type Sample } from "./bench";
 import { Talk } from "./talk";
 
@@ -15,7 +15,8 @@ const FINGERS = ["index", "middle", "ring", "pinky"];
 const FIST = [80, 95, 55];
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
-const VIEWS = { body: [0, 1.1, 2.6, 1.05], arm: [0.45, 1.15, 0.9, 1.1], face: [0, 1.56, 0.55, 1.56] } as const;
+// "quarter" sees depth that the front view hides: a gesture reaching forward reads as sideways from the front.
+const VIEWS = { body: [0, 1.1, 2.6, 1.05], quarter: [1.5, 1.2, 2.0, 1.05], arm: [0.45, 1.15, 0.9, 1.1], face: [0, 1.56, 0.55, 1.56] } as const;
 
 const IDLES = ["MO-IDLE-01", "MO-IDLE-02", "MO-IDLE-03", "MO-IDLE-04"];
 /** Conversation motion without the agent: a made-up voice level, a caller who talks then pauses. */
@@ -61,7 +62,7 @@ function Camera({ view }: { view: keyof typeof VIEWS }) {
   useFrame(({ camera }) => {
     const [x, y, z, lookY] = VIEWS[view];
     camera.position.set(x, y, z);
-    camera.lookAt(x, lookY, 0);
+    camera.lookAt(view === "quarter" ? 0 : x, lookY, 0);
   });
   return null;
 }
@@ -80,6 +81,8 @@ function App() {
   const rest = useRef(new Map<string, Quaternion>());
   const talk = useRef<Talk | null>(null);
   const motion = useRef(new ConversationMotion());
+  const handle = useRef<AvatarHandle | null>(null);
+  const [gestureNote, setGestureNote] = useState("");
   const [talkStatus, setTalkStatus] = useState("");
   const [talking, setTalking] = useState(false);
   const [leads, setLeads] = useState("");
@@ -125,6 +128,7 @@ function App() {
   }, []);
 
   const onReady = (avatar: AvatarHandle) => {
+    handle.current = avatar;
     rest.current.clear();
     avatar.root.traverse((node) => rest.current.set(node.name, node.quaternion.clone()));
     setInfo(avatar.rig.missing.length ? `rig.json mismatch: ${avatar.rig.missing.join(", ")}` : "loaded, rig rules match the file");
@@ -219,6 +223,15 @@ function App() {
             {TALK_STATES.map((name) => <option key={name} value={name}>{name}{name === "speaking" ? " (made-up voice)" : name === "listening" ? " (caller pauses every 5 s)" : ""}</option>)}
           </select>
         </label>
+        <p style={{ margin: "8px 0 4px" }}>Gestures (M3 placeholders, over the idle loop)</p>
+        <p style={{ margin: 0 }}>
+          {Object.entries(GESTURES).map(([what, name]) => (
+            <button key={name} title={name} onClick={() => setGestureNote(handle.current?.playGesture(name) ? `playing ${name}` : "busy, or no idle loop")}>
+              {what}
+            </button>
+          ))}
+        </p>
+        <p style={{ margin: "4px 0 8px" }}>{gestureNote}</p>
         <label style={{ display: "block" }}>
           <input type="checkbox" checked={controls.blink} onChange={(e) => setControls({ ...controls, blink: e.target.checked })} /> Blink
         </label>
@@ -241,7 +254,7 @@ function App() {
         <Camera view={view} />
         <Fps report={setFps} />
         {BENCH && <FrameRecorder sample={sample} device={setDevice} />}
-        <AvatarPlayer avatarUrl={`/AV-01_Amara_LOD${lod}.glb`} rigUrl="/AV-01.rig.json" motionUrl="/idle.motion.glb"
+        <AvatarPlayer avatarUrl={`/AV-01_Amara_LOD${lod}.glb`} rigUrl="/AV-01.rig.json" motionUrl="/idle.motion.glb" gestureUrl="/gestures.motion.glb"
           clip={controls.idle || undefined} rules={controls.rules} blink={controls.blink} onReady={onReady} onFrame={onFrame} />
       </Canvas>
     </div>
