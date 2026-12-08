@@ -95,3 +95,14 @@ SMPLX-TEMPLATE:
   files: [avatars/SMPLX_template/SMPLX_template.blend]
   fetch: scripts/blender/avatars/build_smplx_template.py (file git-ignored)
   note: rig for internal sign previews (M6) only; never exported or shown publicly
+LANDING-PHOTOS:
+  source: Wikimedia Commons (originals via Special:FilePath)
+  licence: CC0 / public domain (no attribution required, so no credit on the site)
+  date: 2026-12-08
+  files: [third_party/photos/classroom.jpg, third_party/photos/clinic.jpg, third_party/photos/market.jpg]
+  fetch: tools/design/publish_landing_v6.py (folder git-ignored; web copies in apps/web/public/landing/v6)
+  photos:
+    classroom: "School Health Reading Program, Uganda (24768454277)", USAID in Africa, public domain, https://commons.wikimedia.org/wiki/File:School_Health_Reading_Program,_Uganda_(24768454277).jpg
+    clinic: "Uganda Nutrition (41809766381)", USAID in Africa, public domain, https://commons.wikimedia.org/wiki/File:Uganda_Nutrition_(41809766381).jpg
+    market: "Kampala Market", Kevin Gabbert (Wikivoyage), public domain, https://commons.wikimedia.org/wiki/File:Kampala_Market.jpg
+  note: landing v6 use-case and sign-in panel photos; they show the setting, never presented as customers or as the product in use
