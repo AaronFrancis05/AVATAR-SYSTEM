@@ -1,6 +1,6 @@
 "use client";
 
-import { ConversationMotion } from "@avatar/player/conversation";
+import { ConversationMotion, DEFAULT_EXPRESSION } from "@avatar/player/conversation";
 import { AvatarPlayer, type AvatarHandle } from "@avatar/player/player";
 import { type AgentState, type Caption, Talk } from "@avatar/player/talk";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -117,7 +117,7 @@ export function LiveTalk({ personaId, spec, name, language = "en" }: {
     }
   }
 
-  const motion = useRef(new ConversationMotion());
+  const motion = useRef(new ConversationMotion(Math.random, { expression: DEFAULT_EXPRESSION }));
   const onFrame = useCallback((avatar: AvatarHandle, seconds: number) => {
     const t = talk.current;
     const w = t?.weights() ?? {};

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { Quaternion, Vector3 } from "three";
 import { AvatarPlayer, type AvatarHandle } from "../src/AvatarPlayer";
 import { ConversationMotion, GESTURES, type ConversationInput } from "../src/conversation";
+import { EXPRESSIONS, type ExpressionName } from "../src/expressions";
 import { BENCH, BENCH_ORDER, FrameRecorder, useBenchStep, type Sample } from "./bench";
 import { Talk } from "./talk";
 
@@ -83,6 +84,10 @@ function App() {
   const motion = useRef(new ConversationMotion());
   const handle = useRef<AvatarHandle | null>(null);
   const [gestureNote, setGestureNote] = useState("");
+  const [face, setFace] = useState<{ name: ExpressionName; strength: number }>({
+    name: (QUERY.get("face") ?? "neutral") as ExpressionName, strength: Number(QUERY.get("strength") ?? 1),
+  });
+  useEffect(() => motion.current.setExpression(face.name, face.strength), [face]);
   const [talkStatus, setTalkStatus] = useState("");
   const [talking, setTalking] = useState(false);
   const [leads, setLeads] = useState("");
@@ -232,6 +237,17 @@ function App() {
           ))}
         </p>
         <p style={{ margin: "4px 0 8px" }}>{gestureNote}</p>
+        <label style={{ display: "block" }}>
+          Expression (M4){" "}
+          <select value={face.name} onChange={(e) => setFace({ ...face, name: e.target.value as ExpressionName })}>
+            {Object.keys(EXPRESSIONS).map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        <label style={{ display: "block", marginBottom: 8 }}>
+          Strength: {face.strength.toFixed(2)}
+          <input type="range" min={0} max={1} step={0.05} value={face.strength} style={{ width: "100%" }}
+            onChange={(e) => setFace({ ...face, strength: Number(e.target.value) })} />
+        </label>
         <label style={{ display: "block" }}>
           <input type="checkbox" checked={controls.blink} onChange={(e) => setControls({ ...controls, blink: e.target.checked })} /> Blink
         </label>

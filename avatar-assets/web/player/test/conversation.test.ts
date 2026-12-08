@@ -161,6 +161,20 @@ describe("gesture cues", () => {
   });
 });
 
+describe("expression under the conversation", () => {
+  it("keeps the eyes but drops the smile while speaking, and adds to the listening smile without passing 1", () => {
+    const random = seeded(31), loud: number[] = [];
+    const motion = new ConversationMotion(seeded(32));
+    motion.setExpression("warm", 1);
+    const speaking = run(motion, 3, (t) => ({ state: "speaking", level: voice(t, random, loud), youSpeaking: false })).at(-1)!;
+    expect(speaking.face.eyeSquintLeft).toBeCloseTo(0.5, 2);
+    expect(speaking.face.mouthSmileLeft).toBeLessThan(0.05);
+    const listening = run(motion, 3, () => ({ ...quiet, state: "listening" }), 3).at(-1)!;
+    expect(listening.face.mouthSmileLeft).toBeGreaterThan(0.6); // the preset's 0.6 plus the listening smile
+    for (const value of Object.values(listening.face)) expect(value).toBeLessThanOrEqual(1);
+  });
+});
+
 describe("turnInAvatar", () => {
   it("turns about the avatar's axis whatever the parent's rotation", () => {
     const avatar = new Object3D();

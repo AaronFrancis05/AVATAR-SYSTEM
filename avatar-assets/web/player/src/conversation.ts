@@ -1,5 +1,6 @@
 import { Quaternion, Euler, type Bone, type Object3D } from "three";
 import type { AvatarHandle } from "./AvatarPlayer";
+import { ExpressionLayer, type ExpressionName } from "./expressions";
 
 /**
  * Conversational body motion for live talk (FR-RTS-05 idle and listening motion, plan M2 and PH3).
@@ -21,6 +22,10 @@ import type { AvatarHandle } from "./AvatarPlayer";
  * a strong beat at least `gestureAfter` into the turn and `gestureGap` after the last one. The first
  * reply of a call gets the welcome; after that open palms and explain take turns. The two indicating
  * gestures point somewhere, so they are never cued at random: call playGesture for them.
+ *
+ * An expression preset (M4, expressions.ts) sits under all of this: setExpression(name, strength).
+ * Its brows and eyes stay on while speaking; its smile or press only while the avatar is silent.
+ * Where it and this layer use the same face key the two add, capped at 1.
  *
  * Angles are radians in the avatar's own axes (x right, y up, z towards the viewer): +x pitches
  * the head forward (a nod down), +y turns it to the avatar's left, +z rolls it to her right.
@@ -45,7 +50,7 @@ export interface ConversationFrame {
   chest: Vec;
   neck: Vec;
   head: Vec;
-  /** Face keys this layer owns (brows, eye look, smile); visemes and blinks stay on top. */
+  /** Face keys this layer sets (brows, eyes, eye look, smile, expression); visemes and blinks stay on top. */
   face: Record<string, number>;
 }
 
@@ -117,14 +122,19 @@ export interface ConversationOptions {
   gestureAfter?: number;
   /** Cue gestures at all (off: head, chest and face only). */
   gestures?: boolean;
+  /** The expression preset to start from (default neutral); setExpression changes it later. */
+  expression?: { name: ExpressionName; strength: number };
 }
+
+/** The live talk page and widget's resting expression (Aaron's call, 2026-12-08). */
+export const DEFAULT_EXPRESSION: { name: ExpressionName; strength: number } = { name: "warm", strength: 0.5 };
 
 export class ConversationMotion {
   readonly chest = new Spring3(1.4, 0.65);
   readonly neck = new Spring3(2.0, 0.6);
   readonly head = new Spring3(2.6, 0.55);
   private readonly face: Record<FaceKey, number> = Object.fromEntries(FACE_KEYS.map((k) => [k, 0])) as Record<FaceKey, number>;
-  private readonly o: Required<ConversationOptions>;
+  private readonly o: Required<Omit<ConversationOptions, "expression">>;
   private t = 0;
   private last: number | null = null;
   private state: ConversationState | null = null;
@@ -155,6 +165,7 @@ export class ConversationMotion {
   constructor(private readonly random: () => number = Math.random, options: ConversationOptions = {}) {
     this.o = { speechLevel: 0.01, beatRatio: 1.5, beatGap: 0.32, nodAfter: 0.8, gestureGap: [6, 11], gestureAfter: 0.6,
       gestures: true, ...options };
+    if (options.expression) this.expression.set(options.expression.name, options.expression.strength);
   }
 
   private enter(state: ConversationState | null): void {
@@ -188,6 +199,14 @@ export class ConversationMotion {
     this.nods += 1;
   }
 
+  /** The expression preset under the conversation's own motion (M4). */
+  readonly expression = new ExpressionLayer();
+
+  /** Ease to an expression preset at a strength from 0 to 1 ("neutral" fades the last one out). */
+  setExpression(name: ExpressionName, strength = 1): void {
+    this.expression.set(name, strength);
+  }
+
   /** Advance by `dt` seconds. Pure: no three.js objects. */
   step(dt: number, input: ConversationInput): ConversationFrame {
     if (input.state !== this.state) this.enter(input.state);
@@ -196,7 +215,13 @@ export class ConversationMotion {
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = Math.min(dt, 0.25) / n;
     for (let i = 0; i < n; i++) this.tick(h, input);
-    return this.frame();
+    // Speaking for the mouth rule: the agent says so, or its voice is audible (the state can lag it).
+    const speaking = input.state === "speaking" || input.level > this.o.speechLevel;
+    const frame = this.frame();
+    for (const [key, value] of Object.entries(this.expression.step(Math.min(dt, 0.25), speaking))) {
+      frame.face[key] = Math.min(1, (frame.face[key] ?? 0) + value);
+    }
+    return frame;
   }
 
   private tick(dt: number, input: ConversationInput): void {
@@ -319,7 +344,7 @@ export class ConversationMotion {
     turn("spine_03", f.chest, 0.5);
     turn("neck_01", f.neck);
     turn("head", f.head);
-    for (const key of FACE_KEYS) avatar.rig.setKey(key, f.face[key]);
+    for (const [key, value] of Object.entries(f.face)) avatar.rig.setKey(key, value);
     if (f.gesture) avatar.playGesture(f.gesture);
     return f;
   }
