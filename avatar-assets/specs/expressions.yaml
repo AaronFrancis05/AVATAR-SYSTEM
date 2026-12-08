@@ -1,0 +1,71 @@
+# Facial expression presets MO-FACE-* (prompt M4). One recipe for every avatar: weights on the
+# shared ARKit shape keys (MPFB faceunits01), so a new stock avatar needs no change here.
+#
+# Each expression has a single strength from 0 to 1; a key's weight is its recipe weight times
+# the strength. Two parts:
+#   face               brows and eyes. Always on, also while the avatar speaks. These must leave
+#                      the mouth free for the visemes (M4 STOP IF): make_expressions.py measures
+#                      how far each moves the lips (the vertices the lip-shaping visemes move)
+#                      and stops above `mouth_limit_mm`. No cheek keys here: in faceunits01
+#                      cheekSquint pulls the mouth corners, 8.8 mm on the lips at full weight
+#                      (measured on AV-01, 2026-12-03), so it goes with the smile.
+#   mouth_when_silent  a light smile, cheek raise or press, only while the avatar is not
+#                      speaking. The player fades it out when speech starts: visemes always win
+#                      on the mouth (development plan, layers at runtime).
+#
+# Read by scripts/blender/motion/make_expressions.py (actions, measures, contact sheet) and by
+# the web player (web/player/src/expressions.ts, checked against this file by its tests).
+mouth_limit_mm: 1.0
+expressions:
+  neutral:
+    # The rest face. Choosing it fades any other expression out.
+    face: {}
+    mouth_when_silent: {}
+  warm:
+    # Friendly, at ease: a soft squint (the eye part of a real smile), brows a touch up and open;
+    # when silent, the smile with its cheek raise.
+    face:
+      eyeSquintLeft: 0.50
+      eyeSquintRight: 0.50
+      browInnerUp: 0.15
+      browOuterUpLeft: 0.20
+      browOuterUpRight: 0.20
+    mouth_when_silent:
+      mouthSmileLeft: 0.60
+      mouthSmileRight: 0.60
+      cheekSquintLeft: 0.60
+      cheekSquintRight: 0.60
+  encouraging:
+    # Engaged and inviting: brows lifted, eyes a little wider; when silent, a small smile.
+    face:
+      browInnerUp: 0.50
+      browOuterUpLeft: 0.60
+      browOuterUpRight: 0.60
+      eyeWideLeft: 0.25
+      eyeWideRight: 0.25
+    mouth_when_silent:
+      mouthSmileLeft: 0.45
+      mouthSmileRight: 0.45
+      cheekSquintLeft: 0.35
+      cheekSquintRight: 0.35
+  concerned:
+    # Sympathy, not alarm: the inner brows up and drawn together, a slight squint; when silent,
+    # the lips pressed a little.
+    face:
+      browInnerUp: 0.90
+      browDownLeft: 0.45
+      browDownRight: 0.45
+      eyeSquintLeft: 0.25
+      eyeSquintRight: 0.25
+    mouth_when_silent:
+      mouthPressLeft: 0.25
+      mouthPressRight: 0.25
+  surprised:
+    # Brows high across their whole length, eyes wide.
+    face:
+      browInnerUp: 0.90
+      browOuterUpLeft: 1.00
+      browOuterUpRight: 1.00
+      eyeWideLeft: 0.90
+      eyeWideRight: 0.90
+    mouth_when_silent: {}

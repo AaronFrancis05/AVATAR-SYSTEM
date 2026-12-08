@@ -25,6 +25,13 @@ MO-GES:
   date: 2026-12-03
   files: [motion/master/gestures.blend, avatars/AV-01_Amara/export/gestures.motion.glb]
   note: keyframed by script on AV-01's rig, no outside motion data; placeholder actions MO-GES-01 to 05 until motion capture
+MO-FACE:
+  source: scripts/blender/motion/make_expressions.py, recipe specs/expressions.yaml
+  licence: project-owned
+  author: AaronFrancis05
+  date: 2026-12-08
+  files: [motion/master/expressions.blend]
+  note: weights on the avatars' existing ARKit shape keys (MPFB faceunits01, CC0), no new shapes; actions MO-FACE-NEUTRAL, WARM, ENCOURAGING, CONCERNED, SURPRISED
 POLYHAVEN-PROPS:
   source: https://polyhaven.com (models, glTF 1k)
   licence: CC0
