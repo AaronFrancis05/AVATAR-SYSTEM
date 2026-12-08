@@ -7,6 +7,7 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { Blinker } from "./blink";
+import type { ListeningFace } from "./listening";
 import { RigDriver } from "./RigDriver";
 import type { RigRules } from "./rig";
 
@@ -23,6 +24,12 @@ export interface AvatarHandle {
    * gesture is running, when no idle clip is playing, or for an unknown name.
    */
   playGesture(name: string): boolean;
+  /** Listening clip names (MO-LIS-*, M2), empty without a listening file. */
+  listening: string[];
+  /** The listening clips' face curves (listening.face.json), or null without one. */
+  listeningFace: ListeningFace | null;
+  /** Play a listening clip's head turn once over the idle clip; false while another runs or with no idle clip. */
+  playListening(name: string): boolean;
 }
 
 export interface AvatarPlayerProps {
@@ -37,6 +44,10 @@ export interface AvatarPlayerProps {
    * idle clips' arm pose, so it plays additively over whichever idle loop runs.
    */
   gestureUrl?: string;
+  /** The listening set (listening.motion.glb, M2): head turns, played additively like gestures. */
+  listeningUrl?: string;
+  /** Its face curves (listening.face.json); ConversationMotion plays them in step with the head. */
+  listeningFaceUrl?: string;
   /** The clip to loop (MO-IDLE-01 to 04); none leaves the avatar in its rest pose. */
   clip?: string;
   /** Seconds to blend from one clip to the next. */
@@ -64,7 +75,7 @@ interface Loaded {
  * rig rules set the twist bones and corrective keys from the pose, then the blink layer.
  */
 export function AvatarPlayer({
-  avatarUrl, rigUrl, motionUrl, gestureUrl, clip, fade = 0.4, rules = true, blink = true, onReady, onFrame,
+  avatarUrl, rigUrl, motionUrl, gestureUrl, listeningUrl, listeningFaceUrl, clip, fade = 0.4, rules = true, blink = true, onReady, onFrame,
 }: AvatarPlayerProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const callbacks = useRef({ onReady, onFrame });
@@ -82,8 +93,15 @@ export function AvatarPlayer({
     const gestureClips: Promise<AnimationClip[]> = gestureUrl
       ? loader.loadAsync(gestureUrl).then((g) => g.animations).catch((e) => (console.warn("gestures did not load:", e), []))
       : Promise.resolve([]);
-    Promise.all([loader.loadAsync(avatarUrl), fetch(rigUrl).then((r) => r.json() as Promise<RigRules>), motion, gestureClips]).then(
-      ([gltf, rules, clips, gestures]) => {
+    const listeningClips: Promise<AnimationClip[]> = listeningUrl
+      ? loader.loadAsync(listeningUrl).then((g) => g.animations).catch((e) => (console.warn("listening clips did not load:", e), []))
+      : Promise.resolve([]);
+    const listeningFace: Promise<ListeningFace | null> = listeningFaceUrl
+      ? fetch(listeningFaceUrl).then((r) => (r.ok ? (r.json() as Promise<ListeningFace>) : null)).catch(() => null)
+      : Promise.resolve(null);
+    Promise.all([loader.loadAsync(avatarUrl), fetch(rigUrl).then((r) => r.json() as Promise<RigRules>), motion, gestureClips,
+      listeningClips, listeningFace]).then(
+      ([gltf, rules, clips, gestures, listening, face]) => {
         if (!live) return;
         const bones = new Map<string, Bone>();
         gltf.scene.traverse((node) => {
@@ -92,22 +110,27 @@ export function AvatarPlayer({
         });
         const mixer = new AnimationMixer(gltf.scene);
         const actions = new Map(clips.map((c) => [c.name, mixer.clipAction(c).setLoop(LoopRepeat, Infinity)]));
-        const gestureActions = new Map(gestures.map((c) => {
-          const additive = AnimationUtils.makeClipAdditive(movingTracksOnly(c));
-          const action = mixer.clipAction(additive).setLoop(LoopOnce, 1);
+        const once = (c: AnimationClip) => {
+          const action = mixer.clipAction(AnimationUtils.makeClipAdditive(movingTracksOnly(c))).setLoop(LoopOnce, 1);
           action.clampWhenFinished = false;
           return [c.name, action] as const;
-        }));
+        };
+        const gestureActions = new Map(gestures.map(once));
+        const listeningActions = new Map(listening.map(once));
+        const playOnce = (set: Map<string, AnimationAction>, name: string) => {
+          const action = set.get(name);
+          if (!action || !playing.current) return false;
+          if ([...set.values()].some((a) => a.isRunning())) return false;
+          action.reset().play();
+          return true;
+        };
         const handle: AvatarHandle = {
           root: gltf.scene, rig: new RigDriver(gltf.scene, rules), bone: (n) => bones.get(n), clips: clips.map((c) => c.name),
           gestures: [...gestureActions.keys()],
-          playGesture: (name) => {
-            const action = gestureActions.get(name);
-            if (!action || !playing.current) return false;
-            if ([...gestureActions.values()].some((a) => a.isRunning())) return false;
-            action.reset().play();
-            return true;
-          },
+          playGesture: (name) => playOnce(gestureActions, name),
+          listening: [...listeningActions.keys()],
+          listeningFace: face,
+          playListening: (name) => playOnce(listeningActions, name),
         };
         if (handle.rig.missing.length) console.warn("rig.json names things this file lacks:", handle.rig.missing);
         const rest = new Map([...bones.values()].map((b) => [b, { position: b.position.clone(), quaternion: b.quaternion.clone(), scale: b.scale.clone() }]));
@@ -118,7 +141,7 @@ export function AvatarPlayer({
     return () => {
       live = false;
     };
-  }, [avatarUrl, rigUrl, motionUrl, gestureUrl]);
+  }, [avatarUrl, rigUrl, motionUrl, gestureUrl, listeningUrl, listeningFaceUrl]);
 
   useEffect(() => {
     if (!loaded) return;

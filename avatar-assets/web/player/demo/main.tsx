@@ -5,6 +5,8 @@ import { Quaternion, Vector3 } from "three";
 import { AvatarPlayer, type AvatarHandle } from "../src/AvatarPlayer";
 import { ConversationMotion, GESTURES, type ConversationInput } from "../src/conversation";
 import { EXPRESSIONS, type ExpressionName } from "../src/expressions";
+// The listening clips' face curves live beside the master clips, not in the export folder this page serves.
+import listeningFaceUrl from "../../../assets/motion/master/listening.face.json?url";
 import { BENCH, BENCH_ORDER, FrameRecorder, useBenchStep, type Sample } from "./bench";
 import { Talk } from "./talk";
 
@@ -271,6 +273,7 @@ function App() {
         <Fps report={setFps} />
         {BENCH && <FrameRecorder sample={sample} device={setDevice} />}
         <AvatarPlayer avatarUrl={`/AV-01_Amara_LOD${lod}.glb`} rigUrl="/AV-01.rig.json" motionUrl="/idle.motion.glb" gestureUrl="/gestures.motion.glb"
+          listeningUrl="/listening.motion.glb" listeningFaceUrl={listeningFaceUrl}
           clip={controls.idle || undefined} rules={controls.rules} blink={controls.blink} onReady={onReady} onFrame={onFrame} />
       </Canvas>
     </div>

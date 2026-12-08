@@ -1,6 +1,7 @@
 import { Quaternion, Euler, type Bone, type Object3D } from "three";
 import type { AvatarHandle } from "./AvatarPlayer";
 import { ExpressionLayer, type ExpressionName } from "./expressions";
+import { isMouthKey, LISTENING, sampleFace, type ListeningFace } from "./listening";
 
 /**
  * Conversational body motion for live talk (FR-RTS-05 idle and listening motion, plan M2 and PH3).
@@ -22,6 +23,12 @@ import { ExpressionLayer, type ExpressionName } from "./expressions";
  * a strong beat at least `gestureAfter` into the turn and `gestureGap` after the last one. The first
  * reply of a call gets the welcome; after that open palms and explain take turns. The two indicating
  * gestures point somewhere, so they are never cued at random: call playGesture for them.
+ *
+ * Listening clips (M2, listening.ts): when the avatar has them, its moments are played as authored
+ * clips instead of spring kicks: mm-hm or a double nod when the caller pauses, a slow nod or the
+ * tilt with raised brows while they talk on, the thinking glance when the agent starts thinking,
+ * and a warm smile when it hands the turn back (the first time and every third after). The
+ * springs still add the follow-through. Without clips the procedural nods and glance stand in.
  *
  * An expression preset (M4, expressions.ts) sits under all of this: setExpression(name, strength).
  * Its brows and eyes stay on while speaking; its smile or press only while the avatar is silent.
@@ -47,6 +54,8 @@ type Vec = [number, number, number];
 export interface ConversationFrame {
   /** A gesture to start now (a clip name), or null. */
   gesture: string | null;
+  /** A listening clip to start now (MO-LIS-*), or null. */
+  listen: string | null;
   chest: Vec;
   neck: Vec;
   head: Vec;
@@ -161,6 +170,15 @@ export class ConversationMotion {
   private cue: string | null = null;
   private nextGesture = 0;
   private lastGesture: string | null = null;
+  /** Listening clips: whether the avatar has them, their face curves, this step's cue, the one playing. */
+  private clips = false;
+  private listenFace: ListeningFace | null = null;
+  private listenCue: string | null = null;
+  private faceClip: { name: string; start: number } | null = null;
+  private mouthGate = 1;
+  private backchannels = 0;
+  private talkOns = 0;
+  private handbacks = 0;
 
   constructor(private readonly random: () => number = Math.random, options: ConversationOptions = {}) {
     this.o = { speechLevel: 0.01, beatRatio: 1.5, beatGap: 0.32, nodAfter: 0.8, gestureGap: [6, 11], gestureAfter: 0.6,
@@ -169,7 +187,12 @@ export class ConversationMotion {
   }
 
   private enter(state: ConversationState | null): void {
+    const before = this.state;
     this.state = state;
+    if (this.clips && state === "thinking") this.listenCue = LISTENING.thinkingGlance;
+    if (this.clips && state === "listening" && before === "speaking" && this.handbacks++ % 3 === 0) {
+      this.listenCue = LISTENING.warmSmile;
+    }
     this.since = 0;
     if (state === "listening") this.tilt = this.random() < 0.5 ? -1 : 1;
     if (state === "thinking") this.side = this.random() < 0.5 ? -1 : 1;
@@ -178,6 +201,38 @@ export class ConversationMotion {
       this.turns = 0;
       this.lastGesture = null;
       this.nextGesture = 0;
+      this.handbacks = 0;
+      this.faceClip = null;
+    }
+  }
+
+  /**
+   * Whether the avatar has listening clips, and their face curves. drive() sets this from the
+   * avatar every frame; call it yourself only when stepping without an avatar (tests).
+   */
+  setListening(available: boolean, face: ListeningFace | null = null): void {
+    this.clips = available;
+    this.listenFace = face;
+  }
+
+  /** A listening clip's head turn has started: play its face curves from now. */
+  listeningStarted(name: string): void {
+    this.faceClip = { name, start: this.t };
+  }
+
+  /** A backchannel moment: a clip when the avatar has them, a spring nod otherwise. */
+  private backchannel(kind: "pause" | "on"): void {
+    if (this.clips) {
+      const name = kind === "pause"
+        ? (this.backchannels++ % 2 === 0 ? LISTENING.mmHm : LISTENING.nod)
+        : (this.talkOns++ % 2 === 0 ? LISTENING.slowNod : LISTENING.tilt);
+      if (this.listenCue === null) this.listenCue = name;
+      if (name !== LISTENING.tilt) this.nods += 1;
+    } else if (kind === "pause") {
+      this.nod(1);
+      this.pendingNod = this.t + 0.38;
+    } else {
+      this.nod(0.6);
     }
   }
 
@@ -209,8 +264,9 @@ export class ConversationMotion {
 
   /** Advance by `dt` seconds. Pure: no three.js objects. */
   step(dt: number, input: ConversationInput): ConversationFrame {
-    if (input.state !== this.state) this.enter(input.state);
     this.cue = null;
+    this.listenCue = null;
+    if (input.state !== this.state) this.enter(input.state);
     // Substeps keep the stiffest spring stable when a frame is long (a tab coming back, 20 fps).
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = Math.min(dt, 0.25) / n;
@@ -218,8 +274,14 @@ export class ConversationMotion {
     // Speaking for the mouth rule: the agent says so, or its voice is audible (the state can lag it).
     const speaking = input.state === "speaking" || input.level > this.o.speechLevel;
     const frame = this.frame();
-    for (const [key, value] of Object.entries(this.expression.step(Math.min(dt, 0.25), speaking))) {
-      frame.face[key] = Math.min(1, (frame.face[key] ?? 0) + value);
+    const add = (key: string, value: number) => { frame.face[key] = Math.min(1, (frame.face[key] ?? 0) + value); };
+    for (const [key, value] of Object.entries(this.expression.step(Math.min(dt, 0.25), speaking))) add(key, value);
+    // A listening clip's face: its mouth keys close off fast when speech starts (visemes win).
+    this.mouthGate += ((speaking ? 0 : 1) - this.mouthGate) * Math.min(1, Math.min(dt, 0.25) / (speaking ? 0.06 : 0.3));
+    if (this.faceClip && this.listenFace) {
+      const weights = sampleFace(this.listenFace, this.faceClip.name, this.t - this.faceClip.start);
+      if (weights) for (const [key, value] of Object.entries(weights)) add(key, isMouthKey(key) ? value * this.mouthGate : value);
+      else this.faceClip = null;
     }
     return frame;
   }
@@ -256,12 +318,11 @@ export class ConversationMotion {
       if (input.youSpeaking) {
         this.youFor += dt;
         if (this.youFor > 4 && this.t > this.nextNod) {
-          this.nod(0.6);
+          this.backchannel("on");
           this.nextNod = this.t + 3 + 3 * this.random();
         }
       } else if (this.youWas && this.youFor >= this.o.nodAfter && this.t > this.nextNod) {
-        this.nod(1);
-        this.pendingNod = this.t + 0.38;
+        this.backchannel("pause");
         this.nextNod = this.t + 1.5;
       }
       if (!input.youSpeaking) this.youFor = 0;
@@ -277,7 +338,7 @@ export class ConversationMotion {
 
     // Held posture for the state, with slow drift.
     const d = (a: number, b: number) => drift(this.t, a, b);
-    const glance = thinking ? (this.since < 1.6 ? 1 : 0.45) : 0;
+    const glance = thinking && !this.clips ? (this.since < 1.6 ? 1 : 0.45) : 0; // the clip glances instead
     const chest: Vec = speaking ? [1.2 * DEG, 1.0 * DEG * d(0.31, 0.53), 0]
       : listening ? [2.0 * DEG, 0, 0] : thinking ? [-0.5 * DEG, 0, 0] : [0, 0, 0];
     const head: Vec = speaking ? [0.5 * DEG * d(0.47, 0.71), 3.0 * DEG * d(0.23, 0.37), 1.5 * DEG * d(0.29, 0.61)]
@@ -312,8 +373,8 @@ export class ConversationMotion {
     ease("browOuterUpLeft", 0.6 * browUp, 0.08);
     ease("browOuterUpRight", 0.6 * browUp, 0.08);
     const smile = listening ? 0.12 + 0.18 * Math.min(1, this.smile) : 0;
-    ease("mouthSmileLeft", smile, 0.25);
-    ease("mouthSmileRight", smile, 0.25);
+    ease("mouthSmileLeft", smile, speaking ? 0.06 : 0.25); // off fast when speech starts: visemes win
+    ease("mouthSmileRight", smile, speaking ? 0.06 : 0.25); // off fast when speech starts: visemes win
     // Eyes lead the head (fast), up and to the avatar's left (side +1) or right (side -1).
     const up = 0.45 * glance, across = 0.5 * glance;
     ease("eyeLookUpLeft", up, 0.06);
@@ -325,7 +386,7 @@ export class ConversationMotion {
   }
 
   private frame(): ConversationFrame {
-    return { gesture: this.cue, chest: [...this.chest.x], neck: [...this.neck.x], head: [...this.head.x], face: { ...this.face } };
+    return { gesture: this.cue, listen: this.listenCue, chest: [...this.chest.x], neck: [...this.neck.x], head: [...this.head.x], face: { ...this.face } };
   }
 
   /**
@@ -335,6 +396,7 @@ export class ConversationMotion {
   drive(avatar: AvatarHandle, input: ConversationInput, seconds: number): ConversationFrame {
     const dt = this.last === null ? 0 : Math.max(0, seconds - this.last);
     this.last = seconds;
+    this.setListening(avatar.listening.length > 0, avatar.listeningFace);
     const f = this.step(dt, input);
     const turn = (name: string, v: Vec, share = 1) => {
       const bone = avatar.bone(name);
@@ -346,6 +408,7 @@ export class ConversationMotion {
     turn("head", f.head);
     for (const [key, value] of Object.entries(f.face)) avatar.rig.setKey(key, value);
     if (f.gesture) avatar.playGesture(f.gesture);
+    if (f.listen && avatar.playListening(f.listen)) this.listeningStarted(f.listen);
     return f;
   }
 }

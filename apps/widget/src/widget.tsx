@@ -162,6 +162,8 @@ export function Widget({ config }: { config: WidgetConfig }) {
           <Framing />
           <AvatarPlayer avatarUrl={`${base}/lod1.glb`} rigUrl={`${base}/rig.json`} motionUrl={`${base}/idle.motion.glb`}
             gestureUrl={still ? undefined : `${base}/gestures.motion.glb`}
+            listeningUrl={still ? undefined : `${base}/listening.motion.glb`}
+            listeningFaceUrl={still ? undefined : `${base}/listening.face.json`}
             clip={still ? undefined : "MO-IDLE-01"} blink={!still} onFrame={onFrame} />
         </Canvas>
         {/* FR-RTS-11, NFR-CMP-02: always on screen, during and outside a call. */}
