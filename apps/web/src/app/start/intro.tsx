@@ -5,7 +5,7 @@ import s from "../_app/app.module.css";
 import { LogoMark } from "../_landing/icons";
 
 // Public intro carousel (onboarding A, Figma 119:180): three slides, then sign in.
-const TILES = [["Teach", "notebook"], ["Inform", "heart"], ["Present", "megaphone"], ["Serve", "bag"]] as const;
+const TILES = ["Teach", "Inform", "Present", "Serve"] as const;
 const SLIDES = [
   { title: "An avatar that talks with your people.", body: "Lessons, clinic notices, presenters and help desks, answered face to face, any hour.", bg: "sky" },
   { title: "In the languages they speak.", body: "Luganda, Swahili and English, with captions in the same language as every reply.", bg: "sand" },
@@ -28,17 +28,13 @@ export function Intro() {
           <div className={`${s.introBg} ${s[slide.bg]}`} />
           {i === 0 && (
             <div className={s.tiles}>
-              {TILES.map(([t, prop]) => (
-                <div key={t} className={s.tile}><img src={`/landing/v5/props/${prop}.webp`} alt="" width={160} height={160} />{t}</div>
+              {TILES.map((t) => (
+                <div key={t} className={s.tile}>{t}</div>
               ))}
             </div>
           )}
           {i === 1 && (
             <>
-              <img className={`${s.prop} ${s.float}`} src="/landing/v5/props/chat-bubble.webp" alt="" width={320} height={320}
-                style={{ left: "4%", top: "18%", width: "9rem", rotate: "-8deg" }} />
-              <img className={`${s.prop} ${s.float}`} src="/landing/v5/props/mic.webp" alt="" width={320} height={320}
-                style={{ right: "6%", top: "40%", width: "8.5rem", rotate: "10deg" }} />
               <div style={{ position: "absolute", left: "1.25rem", right: "1.25rem", bottom: "1.25rem", display: "grid", gap: "0.5rem" }}>
                 <span className={`${s.bubble} ${s.bubbleDark}`} lang="lg">Oli otya? Nkuyambe ntya leero?</span>
                 <span className={s.bubble} lang="sw" style={{ justifySelf: "end" }}>Karibu! Nikusaidie vipi leo?</span>
@@ -46,12 +42,7 @@ export function Intro() {
             </>
           )}
           {i === 2 && (
-            <>
-              <img className={`${s.prop} ${s.float}`} src="/landing/v5/props/shield.webp" alt="" width={320} height={320}
-                style={{ left: "50%", top: "22%", width: "11rem", translate: "-50% 0" }} />
-              <img className={`${s.prop} ${s.float}`} src="/landing/v5/props/file-text.webp" alt="" width={320} height={320}
-                style={{ left: "6%", top: "50%", width: "6.5rem", rotate: "-10deg" }} />
-            </>
+            <img className={s.introAvatar} src="/landing/v6/amara-poster.webp" alt="" width={720} height={720} />
           )}
         </div>
 

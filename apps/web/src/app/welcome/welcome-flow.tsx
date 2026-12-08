@@ -8,10 +8,10 @@ import { finishWelcome, type WelcomeState } from "./actions";
 // One form across four steps, so the last step submits every answer; earlier steps are hidden,
 // not unmounted. Each step checks its own answers before moving on.
 const USE_CASES = [
-  ["education", "Education and training", "Lessons, revision, staff induction", "notebook"],
-  ["health", "Health and public info", "Clinic front desk, campaigns, notices", "heart"],
-  ["media", "Media and marketing", "Presenters, ads, product videos", "megaphone"],
-  ["service", "Customer service", "Banks, telecoms, shops, help desks", "bag"],
+  ["education", "Education and training", "Lessons, revision, staff induction"],
+  ["health", "Health and public info", "Clinic front desk, campaigns, notices"],
+  ["media", "Media and marketing", "Presenters, ads, product videos"],
+  ["service", "Customer service", "Banks, telecoms, shops, help desks"],
 ] as const;
 const LANGS = [
   ["lg", "Luganda", "Oli otya? Nkuyambe ntya leero?"],
@@ -26,12 +26,8 @@ const STEPS = [
   { title: "Tell us about your organisation.", sub: "So the avatar can introduce itself properly. You become the owner.", art: "sage" },
   { title: "Pick your first avatar.", sub: "Start with one of ours. You can add more, or ask for a new one, later.", art: "clay" },
 ] as const;
-const ART: Record<string, [string, number, number, number, number][]> = { // prop, left %, top %, width rem, rotate
-  sky: [["notebook", 10, 16, 11, -10], ["heart", 56, 30, 9.5, 8], ["megaphone", 12, 54, 10.5, 6], ["bag", 58, 64, 9.5, -6]],
-  sand: [["chat-bubble", 8, 14, 11.5, -8], ["mic", 56, 38, 10, 10], ["calender", 14, 62, 10, -6]],
-  sage: [["map-pin", 34, 10, 11, 0], ["computer", 6, 40, 12, -6], ["link", 56, 60, 10, 8]],
-  clay: [["rocket", 60, 8, 8.5, 12], ["star", 10, 16, 6, -10]],
-};
+// One documentary photo per step's tint (landing v6, LICENSES.yaml LANDING-PHOTOS); the last step shows the avatar.
+const ART: Record<string, string | null> = { sky: "classroom", sand: "market", sage: "clinic", clay: null };
 
 type Stock = { id: string; name: string; ready: boolean; portrait: string | null; spec: string | null };
 
@@ -73,10 +69,9 @@ export function WelcomeFlow({ avatars }: { avatars: Stock[] }) {
         <fieldset hidden={step !== 0} className={s.formBody} style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="sr-only">Use cases</legend>
           <div className={s.options}>
-            {USE_CASES.map(([key, name, ex, prop]) => (
+            {USE_CASES.map(([key, name, ex]) => (
               <label key={key} className={s.option}>
                 <input type="checkbox" name="use_cases" value={key} />
-                <img className={`${s.prop} ${s.optProp}`} src={`/landing/v5/props/${prop}.webp`} alt="" width={160} height={160} />
                 <span className={s.optCheck} aria-hidden="true"><Icon name="check" size={14} /></span>
                 <strong>{name}</strong><span>{ex}</span>
               </label>
@@ -150,10 +145,7 @@ export function WelcomeFlow({ avatars }: { avatars: Stock[] }) {
             {["It only shapes your starter jobs.", "Every reply is captioned in the language it is spoken in.", "Invites for teammates come after the pilot.", "Takes about five minutes."][step]}
           </p>
         </div>
-        {ART[st.art].map(([prop, l, t, w, r]) => (
-          <img key={prop} className={`${s.prop} ${s.float}`} src={`/landing/v5/props/${prop}.webp`} alt="" width={320} height={320}
-            style={{ left: `${l}%`, top: `${t}%`, width: `${w}rem`, rotate: `${r}deg` }} />
-        ))}
+        {ART[st.art] && <img className={s.artPhoto} src={`/landing/v6/${ART[st.art]}-1600.webp`} srcSet={`/landing/v6/${ART[st.art]}-800.webp 800w, /landing/v6/${ART[st.art]}-1600.webp 1600w`} sizes="50vw" alt="" width={1600} height={1066} />}
         {step === 3 && firstReady?.portrait && (
           <img src={firstReady.portrait} alt="" width={640} height={740}
             style={{ position: "absolute", bottom: 0, left: "50%", translate: "-50% 0", width: "min(88%, 30rem)", height: "auto" }} />

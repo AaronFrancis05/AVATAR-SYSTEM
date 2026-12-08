@@ -15,17 +15,17 @@ export const metadata = pageMeta({
 // Day 5", so they show no prices.
 const PLANS = [
   {
-    name: "Pilot", tag: "OPEN NOW", price: "Free", note: "Every month during the pilot", prop: "rocket", featured: true,
+    name: "Pilot", tag: "OPEN NOW", price: "Free", note: "Every month during the pilot", featured: true,
     items: ["30 minutes of live talk", "5 minutes of video", "Stock avatars", "Luganda, Swahili and English, with captions", "API keys for your own app"],
     cta: { label: "Join the pilot", href: "/start" },
   },
   {
-    name: "Team", tag: "AFTER THE PILOT", price: "Prepaid", note: "Buy minutes as you need them", prop: "star", featured: false,
+    name: "Team", tag: "AFTER THE PILOT", price: "Prepaid", note: "Buy minutes as you need them", featured: false,
     items: ["Everything in the pilot", "More live and video minutes", "Teammates in one workspace"],
     cta: null,
   },
   {
-    name: "Organisation", tag: "AFTER THE PILOT", price: "Talk to us", note: "For larger rollouts", prop: "computer", featured: false,
+    name: "Organisation", tag: "AFTER THE PILOT", price: "Talk to us", note: "For larger rollouts", featured: false,
     items: ["Everything in Team", "An avatar of your own spokesperson, with their consent on record", "Help with setup"],
     cta: null,
   },
@@ -62,7 +62,6 @@ export default function PricingPage() {
         <div className={s.plans}>
           {PLANS.map((p) => (
             <section key={p.name} className={`${s.plan} ${p.featured ? s.planFeatured : ""}`} aria-labelledby={`plan-${p.name}`}>
-              <img className={`${s.prop} ${s.planProp}`} src={`/landing/v5/props/${p.prop}.webp`} alt="" width={160} height={160} />
               <div className={s.planTop}>
                 <h2 id={`plan-${p.name}`} className={s.head} style={{ fontSize: "1.5rem" }}>{p.name}</h2>
               </div>

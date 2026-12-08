@@ -7,13 +7,13 @@ import s from "../_app/app.module.css";
 // marked data-tour. Seen-state is a per-browser convenience in localStorage; if storage is
 // blocked the tour simply shows again next time. Esc or "Skip tour" closes it.
 const STEPS = [
-  { target: "prompt", prop: "chat-bubble", title: "Describe the job in plain words",
+  { target: "prompt", title: "Describe the job in plain words",
     body: "Say what the avatar should help with and in which language. You check everything before anyone sees it." },
-  { target: "starters", prop: "bulb", title: "Or start from a starter",
+  { target: "starters", title: "Or start from a starter",
     body: "Ready-made jobs for clinics, schools, banks and media. Each one opens the setup with the instructions filled in." },
-  { target: "avatars", prop: "notebook", title: "Your avatar library",
+  { target: "avatars", title: "Your avatar library",
     body: "Amara and the other stock avatars live here. An avatar of a real person is made only with their consent." },
-  { target: "usage", prop: "calender", title: "Your pilot minutes",
+  { target: "usage", title: "Your pilot minutes",
     body: "The pilot includes 30 live minutes a month. Nothing is charged while we are in test mode." },
 ] as const;
 const KEY = "remwa-tour-done";
@@ -77,7 +77,6 @@ export function Tour() {
         {box && <div className={s.tourHole} style={box} />}
       </div>
       <div className={s.tourTip} role="dialog" aria-modal="false" aria-labelledby="tour-title" style={{ top, left }}>
-        <img className={`${s.prop} ${s.tipProp}`} src={`/landing/v5/props/${st.prop}.webp`} alt="" width={160} height={160} />
         <p className={s.overline} style={{ color: "var(--primary)" }}>Tip {step + 1} of {STEPS.length}</p>
         <h2 id="tour-title" className={s.head}>{st.title}</h2>
         <p>{st.body}</p>
