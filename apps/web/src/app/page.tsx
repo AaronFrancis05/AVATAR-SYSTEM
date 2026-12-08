@@ -3,19 +3,15 @@ import { AccountActions, StartLink } from "./_landing/account";
 import { CookieSettingsLink } from "./_landing/cookie-notice";
 import { LogoMark } from "./_landing/icons";
 import s from "./_landing/landing.module.css";
-import { AudienceTour } from "./_landing/motion/audience-tour";
-import { HeroStage } from "./_landing/motion/hero-stage";
-import { SmoothScroll } from "./_landing/motion/smooth-scroll";
-import AnimatedContent from "./_landing/reactbits/AnimatedContent";
-import Magnet from "./_landing/reactbits/Magnet";
-import RotatingText from "./_landing/reactbits/RotatingText";
-import ScrollStack, { ScrollStackItem } from "./_landing/reactbits/ScrollStack";
+import { LazyVideo, Reveal } from "./_landing/media";
 
-// Landing v5 (Aaron, 2026-11-19): same warm tinted ground, richer outside assets and motion.
-// 3D scenes: avatar-assets/scripts/blender/export/render_audience_scenes.py (Poly Haven props, CC0);
-// floating props: 3dicons (CC0); motion: GSAP ScrollTrigger + Lenis + React Bits components.
-// Media copied in by tools/design/publish_landing_v5.py. Facts only from PRODUCT.md: no customers,
-// logos or prices beyond the free pilot are claimed.
+// Landing v6 (2026-12-08), after an outside review called v5 "AI template": the 3D islands, clay icons,
+// rotating headline word, pinned and stacked scroll scenes and footer wordmark are gone. In their place:
+// a live-session frame with Amara's rendered loop, real documentary photographs of Uganda (CC0 or public
+// domain, LICENSES.yaml LANDING-PHOTOS, so no credit line), Daniel's rendered lesson as the video example,
+// and the trust section straight after the hero. Media from tools/design/publish_landing_v6.py.
+// Facts only from PRODUCT.md and PLAN.md: no customers, quotes or logos are claimed. The 1.8 s badge is
+// the hosted agent's measured median (1,853 ms, PLAN.md 2026-11-20), not the 1.3 s eu-north-1 figure.
 
 export const metadata = pageMeta({
   title: `${SITE_NAME} · ${SITE_TAGLINE}`,
@@ -24,141 +20,189 @@ export const metadata = pageMeta({
   path: "/",
 });
 
-const STEPS = [
-  { n: "01", prop: "computer", tint: "sky", title: "Pick an avatar",
-    body: "Start with Amara or Daniel, our own 3D avatars, and choose the languages it speaks." },
-  { n: "02", prop: "file-text", tint: "sand", title: "Give it what it knows",
-    body: "Upload your FAQ, lesson notes or price list. It answers from those and says when it does not know." },
-  { n: "03", prop: "link", tint: "sage", title: "Share a link or embed it",
-    body: "Send the link, put it on a kiosk, or paste one line of code to add it to your website." },
+const TRUST = [
+  { title: "A real face only with consent.",
+    body: "An avatar of a real person needs them on camera reading a random phrase. One link revokes it: within 10 minutes it stops working and its files are deleted." },
+  { title: "Labelled as AI, every time.",
+    body: "Every avatar says it is an AI, and every exported video carries content credentials (C2PA) that show how it was made." },
+  { title: "Stored in Stockholm, EU.",
+    body: "Storage and our speech and video servers run in Sweden. The privacy page lists every provider.", link: { href: "/privacy", text: "Read the privacy page" } },
+  { title: "No generated signs.",
+    body: "We never generate sign language. Every sign clip will be recorded by a credited signer, after the pilot." },
+  { title: "Every minute counted.",
+    body: "Minutes, reply times and cost per session, per avatar, in one place. Credits stop at zero; nothing runs up a bill." },
 ] as const;
 
-function Prop({ name, className = "" }: { name: string; className?: string }) {
-  return <img className={`${s.propStatic} ${className}`} src={`/landing/v5/props/${name}.webp`} width={320} height={320} alt="" loading="lazy" />;
+type UseCase = {
+  key: string; title: string; body: string; uses: string;
+  sample: { lang: string; langCode?: string; line: string; gloss?: string };
+  media: { kind: "photo"; src: string; alt: string; caption: string } | { kind: "video"; name: string; poster: string; label: string; caption: string };
+};
+
+const USES: UseCase[] = [
+  {
+    key: "education", title: "Lessons that answer back.",
+    body: "A tutor that explains, quizzes and repeats in the learner's language, in class or at home. Load your lesson notes and it teaches from them, not from the internet.",
+    uses: "Revision and practice, staff induction, explainer videos.",
+    sample: { lang: "English", line: "Today: how plants make food from light." },
+    media: { kind: "photo", src: "classroom", caption: "A reading lesson at a primary school in Uganda.",
+      alt: "A teacher stands at a blackboard with Luganda reading words while a class of pupils in uniform raise their hands." },
+  },
+  {
+    key: "health", title: "“When does the clinic open?” Answered out loud.",
+    body: "Opening hours, directions and how to prepare for a visit, answered from your own notes so staff can stay with patients. Campaign messages for clinics, NGOs and councils.",
+    uses: "Clinic reception, health campaigns, public notices.",
+    sample: { lang: "Luganda", langCode: "lg", line: "Oli otya? Nkuyambe ntya leero?", gloss: "Hello, how can I help you today?" },
+    media: { kind: "photo", src: "clinic", caption: "An antenatal clinic at Jinja Regional Referral Hospital.",
+      alt: "A nurse in a pink uniform ties a measuring band around a young woman's upper arm at a clinic desk." },
+  },
+  {
+    key: "media", title: "Paste a script, get a captioned video.",
+    body: "News, lessons, product launches and public notices, rendered with captions and content credentials attached. No camera, no studio booking.",
+    uses: "News readers, product videos, event promos.",
+    sample: { lang: "English", line: "Add one more quarter, and that makes three quarters." },
+    media: { kind: "video", name: "lesson", poster: "/landing/v6/lesson-poster.webp", caption: "Daniel, rendered from a nine-second script.",
+      label: "Daniel, a Remwa 3D avatar in a grey suit, stands beside a whiteboard showing one half plus one quarter equals three quarters, and gestures toward it." },
+  },
+  {
+    key: "service", title: "Price questions, answered at the counter.",
+    body: "Banks, telecoms and shops put it on a kiosk, a website or a shared link. It answers from your price list and hands over to staff when it does not know.",
+    uses: "Bank branches, telecom help, shops and markets.",
+    sample: { lang: "Swahili", langCode: "sw", line: "Karibu! Nikusaidie vipi leo?", gloss: "Welcome! How can I help you today?" },
+    media: { kind: "photo", src: "market", caption: "A market in central Kampala.",
+      alt: "Seen from above, a busy Kampala market: stalls under umbrellas and sheets, bananas, shoppers, and two-storey shops behind." },
+  },
+];
+
+const STEPS = [
+  { title: "Pick an avatar", body: "Start with Amara or Daniel, our own 3D avatars, and choose the languages it speaks." },
+  { title: "Give it what it knows", body: "Upload your FAQ, lesson notes or price list. It answers from those and says when it does not know." },
+  { title: "Share a link or embed it", body: "Send the link, put it on a kiosk, or paste one line of code to add it to your website." },
+] as const;
+
+function Sample({ sample }: { sample: UseCase["sample"] }) {
+  return (
+    <figure className={s.chip}>
+      <figcaption className={s.chipLang}><span className={s.liveDot} aria-hidden="true" />{sample.lang}</figcaption>
+      <blockquote lang={sample.langCode}>{sample.line}</blockquote>
+      {sample.gloss && <p className={s.chipGloss}>{sample.gloss}</p>}
+    </figure>
+  );
 }
 
 export default function Home() {
   return (
     <div className={s.page}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(productJsonLd()) }} />
-      <SmoothScroll />
       <header className={s.navWrap}>
         <div className={s.nav}>
           <a className={s.brand} href="/"><LogoMark />Remwa Avatars</a>
           <nav className={s.links} aria-label="Main">
+            <a href="#consent">Safety</a>
             <a href="#audiences">Use cases</a>
             <a href="#how">How it works</a>
-            <a href="#consent">Safety</a>
             <a href="/pricing">Pricing</a>
             <a href="/docs/api">Developers</a>
           </nav>
           <div className={s.navActions}>
             <AccountActions cls={{ ghost: `${s.btn} ${s.btnSm} ${s.ghost}`, primary: `${s.btn} ${s.btnSm} ${s.primary}` }}>
               <a className={`${s.btn} ${s.btnSm} ${s.ghost}`} href="/login">Sign in</a>
-              <a className={`${s.btn} ${s.btnSm} ${s.primary}`} href="/start">Join the pilot</a>
+              <a className={`${s.btn} ${s.btnSm} ${s.primary}`} href="/start">Start free</a>
             </AccountActions>
           </div>
         </div>
       </header>
 
-      <main>
+      <main className={s.main}>
         <section className={s.hero} aria-labelledby="hero-title">
-          <h1 id="hero-title" className={`${s.head} ${s.h1}`}>
-            <span className={s.h1Row}>Avatars that
-              <RotatingText texts={["teach", "inform", "present", "serve"]} mainClassName={s.rotate}
-                staggerFrom="last" staggerDuration={0.025} rotationInterval={2400} effect="slide"
-                splitLevelClassName={s.rotateSplit} />
-            </span>
-            in Luganda, Swahili and English.
-          </h1>
-          <p className={s.lede}>
-            Pick an avatar, give it what your team knows, and share a link. It answers out loud, with a face,
-            a voice and captions, in about a second and a half.
-          </p>
-          <div className={s.ctas}>
-            <Magnet padding={60} magnetStrength={4}><StartLink className={`${s.btn} ${s.primary}`}>Start free</StartLink></Magnet>
-            <a className={`${s.btn} ${s.secondary}`} href="#audiences">See who it is for</a>
+          <div className={s.heroCopy}>
+            <h1 id="hero-title" className={`${s.head} ${s.h1}`}>An avatar that answers in Luganda.</h1>
+            <p className={s.lede}>
+              And in Swahili and English. Give it your FAQ, lesson notes or price list, and it answers out loud,
+              with a face, a voice and captions, in under two seconds.
+            </p>
+            <div className={s.ctas}>
+              <StartLink className={`${s.btn} ${s.primary}`}>Start free</StartLink>
+              <a className={`${s.btn} ${s.secondary}`} href="#how">See how it works</a>
+            </div>
           </div>
-          <HeroStage />
+
+          <div className={s.session}>
+            <LazyVideo name="amara-loop" poster="/landing/v6/amara-poster.webp" width={720} height={720} className={s.sessionVideo}
+              label="Amara, a Remwa 3D avatar in a teal top, listens and breathes in a live session." />
+            <p className={s.sessionTag}>AI avatar · Amara</p>
+            <p className={s.sessionTime}>Replied in 1.8 s</p>
+            <div className={s.sessionCaption}>
+              <Sample sample={{ lang: "Luganda", langCode: "lg", line: "Oli otya? Nkuyambe ntya leero?", gloss: "Hello, how can I help you today?" }} />
+            </div>
+          </div>
         </section>
 
-        <AudienceTour />
+        <section id="consent" className={s.trust} aria-labelledby="trust-title">
+          <div className={s.trustInner}>
+            <div className={s.trustHead}>
+              <h2 id="trust-title" className={`${s.head} ${s.h2}`}>Consent first, and you can take it back.</h2>
+              <p className={s.note}>The rules we built in before the first customer, not after.</p>
+            </div>
+            <Reveal as="ul" className={s.trustList}>
+              {TRUST.map((t) => (
+                <li key={t.title}>
+                  <h3 className={`${s.head} ${s.h3}`}>{t.title}</h3>
+                  <p>{t.body}{"link" in t && <> <a href={t.link.href}>{t.link.text}</a>.</>}</p>
+                </li>
+              ))}
+            </Reveal>
+          </div>
+        </section>
+
+        <section id="audiences" className={s.section} aria-labelledby="uses-title">
+          <div className={s.sectionHead}>
+            <h2 id="uses-title" className={`${s.head} ${s.h2}`}>One avatar, four kinds of work.</h2>
+            <p className={s.note}>The same avatar, voice and languages, set up for the room it works in.</p>
+          </div>
+          <div className={s.uses}>
+            {USES.map((u) => (
+              <Reveal key={u.key} className={s.use}>
+                <figure className={s.useMedia}>
+                  {u.media.kind === "photo"
+                    ? <img src={`/landing/v6/${u.media.src}-1600.webp`} srcSet={`/landing/v6/${u.media.src}-800.webp 800w, /landing/v6/${u.media.src}-1600.webp 1600w`}
+                        sizes="(min-width: 960px) 58vw, 100vw" width={1600} height={1066} alt={u.media.alt} loading="lazy" decoding="async" />
+                    : <LazyVideo name={u.media.name} poster={u.media.poster} width={1600} height={900} label={u.media.label} />}
+                  <figcaption>{u.media.caption}</figcaption>
+                </figure>
+                <div className={s.useCopy}>
+                  <h3 id={`use-${u.key}`} className={`${s.head} ${s.h3}`}>{u.title}</h3>
+                  <p>{u.body}</p>
+                  <p className={s.useFor}>{u.uses}</p>
+                  <Sample sample={u.sample} />
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </section>
 
         <section id="how" className={s.section} aria-labelledby="how-title">
           <div className={s.sectionHead}>
-            <div>
-              <p className={s.overline}>How it works</p>
-              <h2 id="how-title" className={`${s.head} ${s.h2}`}>Live in an afternoon.</h2>
-            </div>
-            <p className={s.note}>Three steps, no code needed. Developers get an API and a widget too.</p>
+            <h2 id="how-title" className={`${s.head} ${s.h2}`}>Set up in an afternoon, without code.</h2>
+            <p className={s.note}>Developers get an <a href="/docs/api">API</a> and a one-line widget too.</p>
           </div>
-          <ScrollStack useWindowScroll smoothScroll={false} itemDistance={120} itemStackDistance={28}
-            stackPosition="18%" itemScale={0.04} baseScale={0.88} dimAmount={0.04} className={s.stack}>
+          <Reveal as="ol" className={s.steps}>
             {STEPS.map((st) => (
-              <ScrollStackItem key={st.n} itemClassName={`${s.stepCard} ${s[st.tint]}`}>
-                <div className={s.stepCopy}>
-                  <span className={`${s.head} ${s.stepNum}`}>{st.n}</span>
-                  <h3 className={`${s.head} ${s.h3}`}>{st.title}</h3>
-                  <p>{st.body}</p>
-                </div>
-                <Prop name={st.prop} className={s.stepProp} />
-              </ScrollStackItem>
+              <li key={st.title}>
+                <h3 className={`${s.head} ${s.h3}`}>{st.title}</h3>
+                <p>{st.body}</p>
+              </li>
             ))}
-          </ScrollStack>
-        </section>
-
-        <section id="consent" className={s.section} aria-labelledby="box-title">
-          <div className={s.sectionHead}>
-            <div>
-              <p className={s.overline}>Built for East Africa</p>
-              <h2 id="box-title" className={`${s.head} ${s.h2}`}>What comes in the box.</h2>
-            </div>
-          </div>
-          <div className={s.bento}>
-            <AnimatedContent className={`${s.tile} ${s.tileWide} ${s.sky}`} distance={60} duration={0.9} ease="power3.out">
-              <Prop name="chat-bubble" className={s.tileProp} />
-              <p className={s.overline}>Captions</p>
-              <h3 className={`${s.head} ${s.h3}`}>Every reply, captioned in three languages.</h3>
-              <ul className={s.captions}>
-                <li className={s.captionOn}><span>LUGANDA</span><span lang="lg">Oli otya? Nkuyambe ntya leero?</span></li>
-                <li><span>SWAHILI</span><span lang="sw">Habari! Nikusaidie vipi leo?</span></li>
-                <li><span>ENGLISH</span><span>Hello, how can I help you today?</span></li>
-              </ul>
-            </AnimatedContent>
-            <AnimatedContent className={`${s.tile} ${s.clay}`} distance={60} duration={0.9} delay={0.1} ease="power3.out">
-              <Prop name="shield" className={s.tileProp} />
-              <p className={s.overline}>Consent</p>
-              <h3 className={`${s.head} ${s.h3}`}>A real face only with consent.</h3>
-              <p>An avatar of a real person needs them on camera reading a random phrase. One link revokes it, and within 10 minutes it stops working and its files are deleted.</p>
-            </AnimatedContent>
-            <AnimatedContent className={`${s.tile} ${s.surface}`} distance={60} duration={0.9} ease="power3.out">
-              <Prop name="bulb" className={s.tileProp} />
-              <p className={s.overline}>Sign language</p>
-              <h3 className={`${s.head} ${s.h3}`}>From real signers, after the pilot.</h3>
-              <p>We never generate signs. Every clip will be recorded by a credited signer.</p>
-            </AnimatedContent>
-            <AnimatedContent className={`${s.tile} ${s.sage}`} distance={60} duration={0.9} delay={0.1} ease="power3.out">
-              <Prop name="calender" className={s.tileProp} />
-              <p className={s.overline}>Usage</p>
-              <h3 className={`${s.head} ${s.h3}`}>Every minute, counted.</h3>
-              <p>Minutes, reply times and cost per session, per avatar, in one place.</p>
-            </AnimatedContent>
-            <AnimatedContent className={`${s.tile} ${s.surface}`} distance={60} duration={0.9} delay={0.2} ease="power3.out">
-              <Prop name="map-pin" className={s.tileProp} />
-              <p className={s.overline}>Where data lives</p>
-              <h3 className={`${s.head} ${s.h3}`}>Stored in Stockholm, EU.</h3>
-              <p>Storage and our speech and video servers run in Sweden. <a href="/privacy">The privacy page</a> lists every provider.</p>
-            </AnimatedContent>
-          </div>
+          </Reveal>
         </section>
 
         <section id="pilot" className={s.pilotWrap} aria-labelledby="pilot-title">
           <div className={s.pilot}>
-            <Prop name="rocket" className={s.pilotRocket} />
-            <Prop name="star" className={s.pilotStar} />
-            <h2 id="pilot-title" className={`${s.head} ${s.h2}`}>30 live minutes and 5 video minutes, free.</h2>
-            <p>For schools, clinics, media teams and shops in Uganda while we test with real people. Test mode only: no card needed, nothing is charged.</p>
-            <Magnet padding={70} magnetStrength={4}><StartLink className={`${s.btn} ${s.light}`}>Start free</StartLink></Magnet>
+            <h2 id="pilot-title" className={`${s.head} ${s.h2}`}>30 live and 5 video minutes, free.</h2>
+            <div className={s.pilotBody}>
+              <p>For schools, clinics, media teams and shops in Uganda while we test with real people. No card needed, nothing is charged.</p>
+              <StartLink className={`${s.btn} ${s.light}`}>Start free</StartLink>
+            </div>
           </div>
         </section>
       </main>
@@ -179,7 +223,6 @@ export default function Home() {
         <div className={s.footMeta}>
           <span>© 2026 Remwa Avatars.</span>
         </div>
-        <p className={`${s.head} ${s.bigMark}`} aria-hidden="true">REMWA AVATARS</p>
       </footer>
     </div>
   );
